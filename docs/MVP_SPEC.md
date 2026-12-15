@@ -29,6 +29,7 @@ The target user is a volunteer board secretary or small-organization executive d
 | Support | **GitHub Issues** on the repo plus the public support email **anthonyp@outlook.com**. |
 | Privacy policy | Hosted on **GitHub Pages** from the repo once it is public; Claude Code writes the text. |
 | Public repo | Anthony makes it public when he is ready. No GitHub Support purge is needed: the new repo has no old history. |
+| Settings | **No Advanced settings section** (decided 15 Dec 2026). The engine choice is automatic: tested once, remembered, and switched to the processor by itself if the graphics card fails (at start or part way). Words per part and context size are fixed. Where the app keeps its files (with an Open folder button) is shown in the About box. |
 | Slow computers | Accepted for the MVP: show the time estimate up front, keep the computer awake, and say in the listing that a graphics card makes it much faster. |
 | Out of scope (confirmed) | Transcripts from recordings, French, a web version, and the 8B model stay out of the MVP. |
 | Language | English only. |
@@ -70,7 +71,7 @@ class ModelProvider(Protocol):
 - Keep the server running while the app is open, so the second meeting starts quickly.
 
 ### 4.3 GPU/CPU selection
-At first run, try the Vulkan build with a short test prompt. If it fails to start, crashes, or is slower than CPU, fall back to the CPU build. Save the choice. Allow changing it under Advanced.
+At first run, try the Vulkan build with a short test prompt. If it fails to start, crashes, or is slower than CPU, fall back to the CPU build. Save the choice. There is no setting to change it (no Advanced section, see section 2); if the graphics card later fails at start or part way through a meeting, switch to the CPU build automatically and save that.
 
 ### 4.4 Where files live
 - The MSIX install folder is read-only. Settings, logs, and models go in the user's app-data folder (`%LOCALAPPDATA%\MeetingMinutes\...`; under MSIX this is redirected into the package's private storage and is removed on uninstall — that is the intended behaviour).
@@ -132,13 +133,13 @@ Boards often go "in camera" (closed session). Minutes of the open meeting should
 
 ## 9. Errors, logs, support
 
-- All error messages in plain language with a suggested next step (e.g. "The AI engine stopped unexpectedly. Click Try again. If it keeps happening, switch to 'Use processor only' in Settings → Advanced.").
+- All error messages in plain language with a suggested next step (e.g. "The graphics card stopped working while making the minutes. From now on the app will use the processor instead. Click Generate minutes to try again.").
 - Local log file in the app-data folder, rotated, **never containing meeting text**.
-- "Create support report" button: saves a .txt with app version, Windows version, RAM, CPU/GPU choice, model, speed test result, and the last error — no transcript or minutes content. The user emails it themselves; the app sends nothing.
+- "Create support report" button (in the About box, as there is no Advanced section): saves a .txt with app version, Windows version, RAM, CPU/GPU choice, model, speed test result, and the last error — no transcript or minutes content. The user emails it themselves; the app sends nothing.
 
 ## 10. Settings → Advanced
 
-Engine (Vulkan / processor only), model (load from file), context size, "Show model activity", re-run setup. Everything technical lives here and nowhere else.
+**Dropped** (15 Dec 2026, see section 2): there is no Advanced section. The engine choice is automatic, context size and words per part are fixed, "Show model activity" stays a checkbox in the main window, "load model from file" is offered when the model is missing, and the data folder is shown in the About box.
 
 ## 11. Packaging and Microsoft Store
 
@@ -183,7 +184,7 @@ Stop and check in with Anthony at the end of each step.
 4. First-run setup screen (5).
 5. Main-window additions: estimate, progress, keep-awake, notification, DRAFT header (6).
 6. VTT import (7) and in-camera handling (8).
-7. Errors, logs, support report, Advanced settings (9–10).
+7. Errors, logs, support report (9). No Advanced settings (10).
 8. PyInstaller + MSIX packaging, local install test, WACK (11.1–11.3).
 9. Docs and Store listing materials (11.4–12).
 10. Hardware testing on three laptops (13), then Anthony submits to the Store.

@@ -30,8 +30,9 @@ and are tested on the made-up meetings in `tests/fixtures/synthetic/` only.
     with a random API key passed by environment variable (not on the command line), `--jinja -c 16384 -np 1
     --no-webui --offline`; waits for `/health`; Windows Job Object so the engine dies with the app (Linux:
     PDEATHSIG, for development). `choose_backend` times a ~700-word read plus a short reply on each build and
-    keeps the faster one that works; the app saves the choice (Advanced: Automatic / Graphics card /
-    Processor only, and Test again). Automatic falls back to the processor if the graphics card fails to start.
+    keeps the faster one that works; the app saves the choice. **No Advanced section** (Anthony, 15 Dec 2026):
+    the app falls back to the processor by itself if the graphics card fails at start or part way through,
+    and the data folder is shown in the About box.
   - `minutes/llm_client.py`: the engine client (streaming, JSON schema, thinking off, Cancel, activity).
     Cancel shuts down and closes the socket directly (on Windows, shutdown alone does not wake the reader).
   - `minutes/model_files.py`: Qwen3 4B Q4_K_M pinned to Hugging Face revision bc640142… and its SHA-256;
@@ -62,5 +63,5 @@ and are tested on the made-up meetings in `tests/fixtures/synthetic/` only.
 
 ## Next build steps (from the spec)
 4. First-run setup screen (welcome with the privacy promise, model download with progress/resume, load from file).
-5. Main-window additions. 6. VTT import + in-camera handling. 7. Errors/logs/support report/Advanced.
+5. Main-window additions. 6. VTT import + in-camera handling. 7. Errors/logs/support report (no Advanced section).
 8. PyInstaller + MSIX via GitHub Actions. 9. Docs and Store materials (privacy first). 10. Hardware testing.

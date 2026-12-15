@@ -37,9 +37,7 @@ MEETING_TYPES = ["Board of Directors", "Annual General Meeting", "Special Genera
 STALL_BEFORE_FIRST_WORD = 300  # seconds (loading a model on a slow computer takes a while)
 STALL_WHILE_WRITING = 120  # seconds
 SLOW_SPEED = 2.0  # tokens per second
-SAVED_FIELDS = ("org_name", "meeting_type", "terms", "acronyms", "engine_choice", "engine_backend", "chunk_words",
-                "last_folder", "show_activity")
-CHOICE_BY_LABEL = {label: key for key, label in BACKEND_LABELS.items()}
+SAVED_FIELDS = ("org_name", "meeting_type", "terms", "acronyms", "engine_backend", "last_folder", "show_activity")
 
 
 class _Run:
@@ -85,9 +83,7 @@ class App:
             "location": tk.StringVar(),
             "terms": tk.StringVar(),
             "acronyms": tk.StringVar(),
-            "engine_choice": tk.StringVar(value="auto"),  # auto, vulkan or cpu
             "engine_backend": tk.StringVar(value=""),  # what the automatic test picked on this computer
-            "chunk_words": tk.StringVar(value="1800"),
             "last_folder": tk.StringVar(value=str(Path.home())),
             "show_activity": tk.BooleanVar(value=False),
         }
@@ -163,33 +159,7 @@ class App:
                                 "clear them.\nClick Edit... to see the whole list, change it or clear it.",
                   foreground="#666").grid(row=9, column=0, columnspan=2, sticky="w", padx=8)
 
-        # Advanced settings: hidden until asked for.
-        self.adv_shown = False
-        self.adv_btn = ttk.Button(main, text="Show advanced settings \u25b8", command=self._toggle_advanced)
-        self.adv_btn.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
         ttk.Button(main, text="About", command=self._about).grid(row=3, column=2, sticky="e", pady=(10, 0))
-        adv = ttk.LabelFrame(main, text="Advanced settings", padding=8)
-        self.adv_frame = adv
-        adv.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(6, 0))
-        adv.columnconfigure(1, weight=1)
-        ttk.Label(adv, text="AI engine runs on:").grid(row=0, column=0, sticky="w", **pad)
-        self.choice_label = tk.StringVar(value=BACKEND_LABELS.get(self.vars["engine_choice"].get(),
-                                                                  BACKEND_LABELS["auto"]))
-        choice_box = ttk.Combobox(adv, textvariable=self.choice_label, state="readonly", width=26,
-                                  values=[BACKEND_LABELS[k] for k in ("auto", "vulkan", "cpu")])
-        choice_box.grid(row=0, column=1, sticky="w", **pad)
-        choice_box.bind("<<ComboboxSelected>>", self._engine_choice_changed)
-        ttk.Button(adv, text="Test again", command=self._test_engine).grid(row=0, column=2, sticky="ew", **pad)
-        self.engine_note = ttk.Label(adv, text=self._engine_note_text(), foreground="#666")
-        self.engine_note.grid(row=1, column=0, columnspan=3, sticky="w", **pad)
-        ttk.Label(adv, text="Words per part:").grid(row=2, column=0, sticky="w", **pad)
-        ttk.Entry(adv, textvariable=self.vars["chunk_words"], width=10).grid(row=2, column=1, sticky="w", **pad)
-        ttk.Label(adv, text=f"Your settings, names and acronyms, the AI model and the logs are kept on this "
-                            f"computer in:\n{paths.data_dir()}",
-                  foreground="#666", justify="left").grid(row=3, column=0, columnspan=2, sticky="w", **pad)
-        ttk.Button(adv, text="Open folder", command=lambda: _open_file(str(paths.data_dir()))).grid(
-            row=3, column=2, sticky="ew", **pad)
-        adv.grid_remove()
 
         buttons = ttk.Frame(main)
         buttons.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(12, 4))
@@ -262,34 +232,19 @@ class App:
 
     # ----------------------------------------------------------------- actions
     # ------------------------------------------------------------ AI engine
-    def _engine_note_text(self) -> str:
-        choice = self.vars["engine_choice"].get()
-        picked = self.vars["engine_backend"].get()
-        if choice != "auto":
-            return f"Always uses the {BACKEND_LABELS[choice].lower()}."
-        if picked:
-            return f"Automatic: this computer uses the {BACKEND_LABELS[picked].lower()} (it was faster)."
-        return "Automatic: the first run tests which is faster on this computer."
-
-    def _engine_choice_changed(self, _event=None):
-        self.vars["engine_choice"].set(CHOICE_BY_LABEL.get(self.choice_label.get(), "auto"))
-        self.engine_note.configure(text=self._engine_note_text())
-        self._save_settings()
-        if self.active_client is None:
-            self._stop_engine()  # the next run starts the engine the new way
-
     def _stop_engine(self):
         with self.engine_lock:
             engine, self.engine = self.engine, None
         if engine is not None:
             engine.stop()
 
-    def _get_engine(self, cancel: threading.Event, choice: str, picked: str, post) -> LlamaServerEngine:
+    def _get_engine(self, cancel: threading.Event, picked: str, post) -> LlamaServerEngine:
         """Return a running engine, starting it (and on first use testing the graphics card) if needed.
-        Runs on the worker thread."""
+        There is no setting for this: the app tests once and remembers, and falls back to the processor
+        by itself if the graphics card stops working. Runs on the worker thread."""
         model = model_files.model_path()
         with self.engine_lock:
-            wanted = choice if choice != "auto" else picked
+            wanted = picked
             current = self.engine
             if current is not None and current.is_running() and (not wanted or current.backend == wanted):
                 return current
@@ -309,7 +264,7 @@ class App:
         try:
             engine.start(cancel)
         except EngineError:
-            if choice != "auto" or wanted != "vulkan" or "cpu" not in engines.available_backends():
+            if wanted != "vulkan" or "cpu" not in engines.available_backends():
                 raise
             post(("log", "The graphics card did not work this time, so the processor will be used."))
             post(("backend", "cpu"))
@@ -319,30 +274,6 @@ class App:
             self.engine = engine
         post(("log", f"The AI engine is running on the {BACKEND_LABELS[engine.backend].lower()}."))
         return engine
-
-    def _test_engine(self):
-        """Advanced > Test again: forget the saved choice and test both ways now."""
-        if self.active_client is not None or self.busy_with_model:
-            messagebox.showinfo("Please wait", "Please wait until the current work has finished.")
-            return
-        if not model_files.is_installed():
-            messagebox.showinfo("AI model needed", "The AI model has to be downloaded first. "
-                                "Click 'Generate minutes' to download it.")
-            return
-        self._stop_engine()
-        self.busy_with_model = True
-        self.generate_btn.configure(state="disabled")
-        self.status.configure(text="Testing the AI engine on this computer...", fg="#1f3a5f")
-
-        def work():
-            post = lambda message: self.messages.put((None,) + message)  # noqa: E731
-            try:
-                best, results = choose_backend(model_files.model_path(), report=lambda m: post(("log", m)))
-                lines = [f"{BACKEND_LABELS[r.backend]}: {r.describe()}" for r in results]
-                post(("tested", best, "\n".join(lines)))
-            except EngineError as exc:
-                post(("tested", None, str(exc)))
-        threading.Thread(target=work, daemon=True).start()
 
     # ---------------------------------------------------------- AI model file
     def _ensure_model(self) -> bool:
@@ -416,7 +347,6 @@ class App:
             location=self.vars["location"].get(),
             terms=self.vars["terms"].get(),
             acronyms=self.vars["acronyms"].get(),
-            chunk_words=max(300, _int(self.vars["chunk_words"].get(), 1800)),
         )
         # Each run gets its own cancel flag and client, so a cancelled run that is
         # still winding down cannot interfere with a new one.
@@ -434,18 +364,17 @@ class App:
         self.run_expected = None
         self.eta_text = ""
         self.eta_updated = 0.0
-        choice = self.vars["engine_choice"].get()
         picked = self.vars["engine_backend"].get()
         # Speeds are remembered per engine type: the graphics card is much faster than the processor.
-        self.run_model = f"{model_files.MODEL.name} ({choice if choice != 'auto' else picked or 'auto'})"
+        self.run_model = f"{model_files.MODEL.name} ({picked or 'auto'})"
         self._tick(reschedule=False)
         self.worker = threading.Thread(
             target=self._run, daemon=True,
             args=(self.run_id, self.cancel_event, transcript_path, self.vars["agenda"].get().strip(),
-                  output, settings, run, choice, picked))
+                  output, settings, run, picked))
         self.worker.start()
 
-    def _run(self, run_id, cancel_event, transcript_path, agenda_path, output, settings, run, choice, picked):
+    def _run(self, run_id, cancel_event, transcript_path, agenda_path, output, settings, run, picked):
         def post(message):
             self.messages.put((run_id,) + message)
 
@@ -460,7 +389,7 @@ class App:
                 post(("log", "No agenda given: headings will be taken from the discussion."))
             post(("log", f"Transcript has about {len(transcript.split()):,} words."))
             post(("words", len(transcript.split())))
-            engine = self._get_engine(cancel_event, choice, picked, post)
+            engine = self._get_engine(cancel_event, picked, post)
             client = engine.client()
             run.set_client(client)
             minutes = generate_minutes(client, transcript, agenda, settings,
@@ -472,7 +401,18 @@ class App:
             post(("done", str(path)))
         except (Cancelled, RequestAborted):
             post(("error", None))
-        except (ReadError, EngineError) as exc:
+        except EngineError as exc:
+            message = str(exc)
+            with self.engine_lock:
+                broken = self.engine is not None and self.engine.backend == "vulkan" and not self.engine.is_running()
+            if broken and "cpu" in engines.available_backends():
+                # The graphics card stopped working part way: use the processor from now on.
+                post(("backend", "cpu"))
+                message = ("The graphics card stopped working while making the minutes. From now on the app "
+                           "will use the processor instead (slower, but reliable). Click 'Generate minutes' "
+                           "to try again.")
+            post(("error", message))
+        except ReadError as exc:
             post(("error", str(exc)))
         except PermissionError:
             post(("error", f"Could not save {output}. Is it open in Word? Close it and try again."))
@@ -542,7 +482,6 @@ class App:
                 # leave the one-time test out of it.
                 self.run_model = f"{model_files.MODEL.name} ({message[1]})"
                 self.run_setup = time.monotonic() - self.run_started
-            self.engine_note.configure(text=self._engine_note_text())
             self._save_settings()
         elif kind == "model_progress":
             self.progress["value"] = message[1] * 100
@@ -560,20 +499,6 @@ class App:
             else:
                 self._log("Error: " + message[1])
                 messagebox.showerror("AI model", message[1])
-        elif kind == "tested":
-            self.busy_with_model = False
-            self._finish()
-            if message[1]:
-                self.vars["engine_backend"].set(message[1])
-                self.engine_note.configure(text=self._engine_note_text())
-                self._save_settings()
-                self._log("Engine test:\n" + message[2])
-                messagebox.showinfo("AI engine", f"{message[2]}\n\nAutomatic will use the "
-                                    f"{BACKEND_LABELS[message[1]].lower()}.")
-            else:
-                self._log("Error: " + message[2])
-                messagebox.showerror("AI engine", message[2])
-
     def _finish(self, status: str = "Ready.", color: str = "#000000"):
         self.generate_btn.configure(state="normal")
         self.cancel_btn.configure(state="disabled")
@@ -612,8 +537,7 @@ class App:
                       "which can take a minute or two.")
             if waited > STALL_BEFORE_FIRST_WORD:
                 detail = (f"No answer from the AI engine for {_clock(waited)}. It may be stuck, or this computer "
-                          "may be very slow. You can click Cancel and try a smaller 'Words per part' "
-                          "(e.g. 1000) under Advanced settings.")
+                          "may be very slow. You can click Cancel and try again.")
                 color = "#b35900"
         else:
             writing_for = max(activity.last_token_at - activity.first_token_at, 0.001)
@@ -675,6 +599,12 @@ class App:
         link = tk.Label(frame, text=SOURCE_URL, fg="#0645ad", cursor="hand2", font=("TkDefaultFont", 10, "underline"))
         link.pack(anchor="w")
         link.bind("<Button-1>", lambda _e: _open_file(SOURCE_URL))
+        ttk.Label(frame, justify="left", text=(
+            "\nYour settings, saved names and acronyms, the AI model and the logs are kept\n"
+            f"only on this computer, in:\n{paths.data_dir()}\n"
+            "Deleting settings.json there resets the app.")).pack(anchor="w")
+        ttk.Button(frame, text="Open that folder", command=lambda: _open_file(str(paths.data_dir()))).pack(
+            anchor="w", pady=(4, 0))
         here = Path(__file__).resolve().parent
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
@@ -703,15 +633,6 @@ class App:
         scroll.pack(side="right", fill="y")
         text.insert("1.0", content)
         text.configure(state="disabled")
-
-    def _toggle_advanced(self):
-        self.adv_shown = not self.adv_shown
-        if self.adv_shown:
-            self.adv_frame.grid()
-            self.adv_btn.configure(text="Hide advanced settings \u25be")
-        else:
-            self.adv_frame.grid_remove()
-            self.adv_btn.configure(text="Show advanced settings \u25b8")
 
     def _edit_list(self, key: str, title: str):
         """A larger window for a saved list (names or acronyms), one entry per line."""
@@ -893,13 +814,6 @@ def _default_output(transcript_path: str) -> str:
         candidate = transcript.with_name(f"Minutes - {transcript.stem} ({number}).docx")
         number += 1
     return str(candidate)
-
-
-def _int(value: str, default: int) -> int:
-    try:
-        return int(str(value).strip())
-    except ValueError:
-        return default
 
 
 def _open_file(path: str):

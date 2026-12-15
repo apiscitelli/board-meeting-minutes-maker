@@ -64,16 +64,11 @@ While it runs, the line under the progress bar shows the time elapsed, an estima
 
 **Cancel** stops the model straight away, and you can start again immediately.
 
-## Advanced settings
+## Settings
 
-Click **Show advanced settings** to see these. Most people never need to change them.
+There are no technical settings to manage. The app decides by itself whether to run the AI on the graphics card or the processor: it tests once, remembers the faster one, and switches to the processor on its own if the graphics card ever stops working.
 
-| Setting | Default | When to change it |
-|---|---|---|
-| AI engine runs on | Automatic | **Automatic** tests once and uses whichever is faster on this computer. Choose **Graphics card** or **Processor only** to force one (for example, if the graphics card causes problems). **Test again** repeats the test, e.g. after a driver update. |
-| Words per part | `1800` | Long transcripts are read in parts of this many words. Smaller parts = more detail but slower. |
-
-Advanced settings also shows the folder where the app keeps your settings, names and acronyms, the AI model and its logs (on Windows, `%LOCALAPPDATA%\MeetingMinutes`), with an **Open folder** button. Deleting `settings.json` there resets everything to the defaults.
+The **About** button shows the folder where the app keeps your settings, saved names and acronyms, the AI model and its logs, only on this computer (on Windows, `%LOCALAPPDATA%\MeetingMinutes`), with an **Open that folder** button. Deleting `settings.json` there resets everything to the defaults.
 
 ## Tips for best results
 

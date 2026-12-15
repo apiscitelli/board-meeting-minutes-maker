@@ -11,7 +11,7 @@ a Job Object, so it closes when the app closes, even if the app crashes.
 
 The first time, the app tries the graphics card with a short test and keeps it
 only if it works and is faster than the processor (choose_backend). The choice
-is saved; it can be changed under Advanced.
+is saved, and the app switches to the processor by itself if the graphics card later fails.
 
 For development, MEETING_MINUTES_ENGINE_DIR can point at a folder holding one
 llama-server build; it is then used for both choices (the processor choice adds
