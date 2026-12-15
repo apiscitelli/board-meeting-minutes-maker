@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -62,8 +63,16 @@ def main() -> None:
     makepri = sdk_tool("makepri.exe")
     config = ROOT / "build" / "priconfig.xml"
     subprocess.run([makepri, "createconfig", "/cf", str(config), "/dq", "en-US", "/pv", "10.0.0", "/o"], check=True)
+    # One resources.pri for a single package: drop the config's split into per-scale resource packs
+    # (resources.scale-200.pri and so on), which only a bundle can hold; makeappx rejects them.
+    text = config.read_text(encoding="utf-8")
+    text = re.sub(r"<packaging>.*?</packaging>", "", text, flags=re.S)
+    config.write_text(text, encoding="utf-8")
     subprocess.run([makepri, "new", "/pr", str(layout), "/cf", str(config), "/of", str(layout / "resources.pri"),
                     "/mn", str(layout / "AppxManifest.xml"), "/o"], check=True)
+
+    for extra in layout.glob("resources.*.pri"):
+        extra.unlink()
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
