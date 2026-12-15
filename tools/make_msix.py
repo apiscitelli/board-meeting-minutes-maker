@@ -52,7 +52,9 @@ def main() -> None:
     layout = ROOT / "build" / "msix-layout"
     shutil.rmtree(layout, ignore_errors=True)
     shutil.copytree(app, layout)
-    shutil.copytree(ROOT / "assets" / "store", layout / "Assets")
+    # The app already has an "assets" folder (its icons); Windows names ignore case, so the
+    # Store tile images go into the same folder.
+    shutil.copytree(ROOT / "assets" / "store", layout / "Assets", dirs_exist_ok=True)
     manifest = (ROOT / "packaging" / "AppxManifest.xml").read_text(encoding="utf-8").replace("{VERSION}", version)
     (layout / "AppxManifest.xml").write_text(manifest, encoding="utf-8")
 
