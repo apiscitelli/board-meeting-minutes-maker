@@ -398,7 +398,8 @@ _PROCEDURAL_TASK = re.compile(
     r"(?:move|second)\b.*\b(?:that|to)\b|adjourn|call\b.*\bto order|vote\b|"
     r"confirm(?:ing)?\s+(?:that\s+)?(?:the\s+|a\s+)?quorum|"
     r"(?:approve|adopt|accept|amend)\s+(?:the\s+)?(?:agenda|minutes)|"
-    r"(?:pause|stop|start|end|resume)\s+(?:the\s+)?recording|(?:move|go|went)\s+(?:in|into)\s+camera)",
+    r"(?:pause|stop|start|end|resume)\s+(?:the\s+)?recording|(?:leave|exit|head\s+out|step\s+out)\b|"
+    r"announce\s+(?:the\s+)?(?:date\s+of\s+the\s+)?next\s+meeting|(?:move|go|went)\s+(?:in|into)\s+camera)",
     re.I)
 
 
@@ -936,13 +937,13 @@ def _owners_fit(a: ActionItem, b: ActionItem) -> bool:
 def _same_task_group(a: ActionItem, b: ActionItem) -> bool:
     """True when two action items are parts of one task: taken on in the same words, or by the same
     person with mostly the same subject."""
-    if not _owners_fit(a, b):
+    # Only one named person's own steps are grouped: a task for someone else in the same breath
+    # ("I'll bring it to the board. Robert, could you write a summary?") stays separate.
+    if not (a.owner and b.owner and a.owner.lower() == b.owner.lower()):
         return False
     if a.quote and b.quote and (_similar(a.quote, b.quote, 0.8) or a.quote.lower() in b.quote.lower()
                                 or b.quote.lower() in a.quote.lower()):
         return True
-    if not (a.owner and b.owner):
-        return False
     wa, wb = _content_words(a.task), _content_words(b.task)
     return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= 0.4
 
