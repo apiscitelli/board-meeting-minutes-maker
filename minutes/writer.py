@@ -27,6 +27,20 @@ def meeting_title(meeting_type: str) -> str:
     return name if name.lower().endswith("meeting") else f"{name} Meeting"
 
 
+_PLAIN_DUE = re.compile(r"^(?:by|before|at|on|in|as|this|next|end|within|after|during|until|asap|soon|today|"
+                        r"tomorrow|tonight|the)\b", re.I)
+
+
+def due_phrase(due: str) -> str:
+    """'by Friday', 'as soon as possible', 'by the end of November', 'this week' (no 'by As soon...')."""
+    due = due.strip()
+    if _PLAIN_DUE.match(due):
+        due = due[0].lower() + due[1:]
+        return due if re.match(r"(?:by|before|at|on|in|as|this|within|after|during|until|asap|soon|today|"
+                               r"tomorrow|tonight)\b", due) else f"by {due}"
+    return f"by {due}"
+
+
 def write_in_camera_docx(minutes: Minutes, path: str | Path) -> Path | None:
     """The separate, confidential document with the in-camera minutes (None if there are none)."""
     if not minutes.in_camera_sections:
@@ -107,7 +121,7 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
     # An agenda may open with e.g. a land acknowledgement before the call to order.
     if not confidential and not any(is_call_to_order(s.title) for s in sections[:3]):
         sections.insert(0, Section(number="", title="Call to Order"))
-    if not confidential and not any(is_adjournment(s.title) for s in sections):
+    if not confidential and not minutes.ended_in_camera and not any(is_adjournment(s.title) for s in sections):
         sections.append(Section(number="", title="Adjournment"))
     if numbered_by_us and not confidential:
         for i, section in enumerate(sections, start=1):
@@ -250,9 +264,7 @@ def _write_section_body(doc: Document, section: Section) -> None:
         if item.owner:
             detail += f" – {item.owner}"
         if item.due:
-            due = item.due[0].lower() + item.due[1:] if item.due[:3].lower() == "by " else item.due
-            detail += f" ({due})" if due.lower().startswith(("by ", "before ", "at ", "on ", "in ")) \
-                else f" (by {due})"
+            detail += f" ({due_phrase(item.due)})"
         if item.confirm:
             detail += f" {CONFIRM_ACTION}"
         _add_text(p, detail)

@@ -93,6 +93,9 @@ class Minutes:
     model: str = ""
     # In-camera sections for a separate, confidential document (empty unless that setting is on).
     in_camera_sections: list[Section] = field(default_factory=list)
+    # The board never clearly returned to open session, so the meeting ended in camera: the regular
+    # minutes get no Adjournment item of their own (it is in the in-camera write-up).
+    ended_in_camera: bool = False
 
     def all_action_items(self) -> list[ActionItem]:
         return [a for s in self.sections for a in s.action_items]
@@ -161,6 +164,13 @@ def generate_minutes(
     open_transcript, in_camera_parts = (incamera.split(transcript, detection.sessions) if handle_in_camera
                                         else (transcript, []))
     chunks = split_into_chunks(open_transcript, settings.chunk_words, settings.overlap_words)
+    ended_in_camera = handle_in_camera and any(x.no_return for x in detection.sessions)
+    # The open-session transcript is read against the open-session agenda items only: the in-camera
+    # item, its sub-items and (if the board never came back to open session) everything after it are
+    # left out, so nothing from open session can be filed under them, and nothing is written for them.
+    full_agenda = agenda_sections
+    if handle_in_camera:
+        agenda_sections = _open_agenda(agenda_sections, ended_in_camera)
 
     # Rough share of the progress bar: extraction 70%, summaries 25%.
     info = MeetingInfo()
@@ -209,6 +219,8 @@ def generate_minutes(
     check_cancel()
     if use_agenda:
         sections = _file_under_agenda(raw_sections, agenda_sections)
+        if handle_in_camera:  # put the in-camera agenda item back, empty, where it belongs
+            _restore_in_camera_items(sections, full_agenda)
     else:
         progress(0.71, "Organizing topics into headings...")
         sections = _consolidate_topics(client, raw_sections, len(transcript.split()))
@@ -228,6 +240,7 @@ def generate_minutes(
         info.date = agenda_date  # the agenda's date beats one guessed from a transcript title
 
     # Write a formal summary for each heading.
+    source = source_stems(open_transcript + "\n" + (agenda or ""))
     to_summarize = [s for s in sections if s.key_points or s.decisions]
     for index, section in enumerate(to_summarize, start=1):
         check_cancel()
@@ -244,10 +257,10 @@ def generate_minutes(
             paragraphs = [str(p).strip() for p in reply.get("paragraphs") or [] if str(p).strip()]
         except ValueError:
             reply, paragraphs = None, []
-        paragraphs = tidy_summary(paragraphs, section)
+        paragraphs = tidy_summary(paragraphs, section, source)
         if not paragraphs and not (reply is not None and (routine or section.motions)):
             # No usable summary: fall back to the notes (tidied the same way).
-            paragraphs = tidy_summary([" ".join(_sentence(p) for p in section.key_points)], section)
+            paragraphs = tidy_summary([" ".join(_sentence(p) for p in section.key_points)], section, source)
         section.paragraphs = paragraphs
 
     in_camera_sections: list[Section] = []
@@ -256,15 +269,19 @@ def generate_minutes(
             check_cancel()
             progress(0.98, f"Writing in-camera session {index} of {len(detection.sessions)}...")
             in_camera_sections.append(_in_camera_section(client, part, session, level, names_note, speakers))
+        placed: list[tuple[Section, object]] = []
         if settings.in_camera_separate:
             for session, section in zip(detection.sessions, in_camera_sections):
                 marker = Section(number="", title=incamera.TITLE,
                                  paragraphs=[incamera.open_session_sentence(session)])
                 _place_in_camera(sections, marker, session.ends_meeting)
+                placed.append((marker, session))
         else:
             for session, section in zip(detection.sessions, in_camera_sections):
                 _place_in_camera(sections, section, session.ends_meeting)
+                placed.append((section, session))
             in_camera_sections = []
+        _drop_in_camera_items(sections, placed)
     elif detection.unclear and not detection.sessions and level != "normal":
         _place_in_camera(sections, Section(number="", title=incamera.TITLE, paragraphs=[incamera.UNCLEAR_NOTE]))
 
@@ -296,6 +313,7 @@ def generate_minutes(
         used_agenda=use_agenda,
         model=getattr(client, "model", ""),
         in_camera_sections=in_camera_sections,
+        ended_in_camera=ended_in_camera,
     )
 
 
@@ -323,11 +341,63 @@ def _in_camera_section(client, excerpt: str, session, level: str, names_note: st
             paragraphs = [str(p).strip() for p in reply.get("paragraphs") or [] if str(p).strip()]
         except ValueError:
             paragraphs = []
-        section.paragraphs = tidy_summary(paragraphs, section) or tidy_summary(
-            [" ".join(_sentence(p) for p in section.key_points)], section)
+        source = source_stems(excerpt)
+        section.paragraphs = tidy_summary(paragraphs, section, source) or tidy_summary(
+            [" ".join(_sentence(p) for p in section.key_points)], section, source)
     _dedupe(section)
     incamera.apply_level(section, level, session, str(data.get("topic", "")), speakers)
     return section
+
+
+def _open_agenda(agenda: list[Section], ended_in_camera: bool) -> list[Section]:
+    """The agenda items dealt with in open session."""
+    out: list[Section] = []
+    closed_prefix = None
+    for item in agenda:
+        if incamera.is_in_camera_title(item.title):
+            closed_prefix = f"{item.number}." if item.number else ""
+            if ended_in_camera:
+                break
+            continue
+        if closed_prefix and item.number.startswith(closed_prefix):
+            continue
+        out.append(item)
+    return out
+
+
+def _restore_in_camera_items(sections: list[Section], full_agenda: list[Section]) -> None:
+    """Add the (first) in-camera agenda item back, empty, in its agenda position."""
+    order = [a.number for a in full_agenda]
+    for item in full_agenda:
+        if not incamera.is_in_camera_title(item.title):
+            continue
+        slot = Section(number=item.number, title=item.title)
+        mine = order.index(item.number) if item.number in order else len(order)
+        at = next((i for i, x in enumerate(sections) if x.number in order and order.index(x.number) > mine),
+                  len(sections))
+        sections.insert(at, slot)
+        return
+
+
+def _drop_in_camera_items(sections: list[Section], placed: list) -> None:
+    """Take out of the regular minutes the agenda items that were dealt with in camera: the
+    in-camera item's sub-items (5.1, 5.2 under "5. In Camera"), and, when the board never clearly
+    returned to open session, every item after it. Their content is in the in-camera write-up."""
+    for section, session in placed:
+        if section not in sections:
+            continue
+        at = sections.index(section)
+        prefix = f"{section.number}." if section.number else None
+        keep = []
+        for i, s in enumerate(sections):
+            sub_item = prefix is not None and s.number.startswith(prefix)
+            after = getattr(session, "no_return", False) and i > at
+            if s is section or not (sub_item or after):
+                keep.append(s)
+        sections[:] = keep
+
+
+_GOING_IN = incamera.MENTION
 
 
 def _place_in_camera(sections: list[Section], new: Section, ends_meeting: bool = False) -> None:
@@ -335,11 +405,13 @@ def _place_in_camera(sections: list[Section], new: Section, ends_meeting: bool =
     otherwise after the item where the board moved in camera, otherwise before the adjournment
     (or after it, when the closed session came at the end of the meeting)."""
     slot = next((s for s in sections if incamera.is_in_camera_title(s.title)
-                 and not (s.paragraphs and s.paragraphs[0].startswith("The board "))), None)
+                 and not getattr(s, "_in_camera_done", False)), None)
+    new._in_camera_done = True
     if slot is not None:
         new.number, new.title = slot.number, slot.title
-        # Anything the open-session reading filed here (e.g. the motion to go in camera) stays.
-        new.motions = slot.motions + [m for m in new.motions if m not in slot.motions]
+        # The motion to go in camera is open-session business: keep it with the in-camera item.
+        going_in = _take_going_in_motions(sections, keep=slot)
+        new.motions = going_in + slot.motions + [m for m in new.motions if m not in slot.motions]
         sections[sections.index(slot)] = new
         return
     if ends_meeting:
@@ -348,11 +420,34 @@ def _place_in_camera(sections: list[Section], new: Section, ends_meeting: bool =
         last = max(i for i, s in enumerate(sections) if is_adjournment(s.title))
         sections.insert(last + 1, new)
         return
-    after = next((i for i, s in enumerate(sections)
-                  if any(re.search(r"\bcamera\b|closed session", m.text, re.I) for m in s.motions)), None)
-    if after is None:
-        after = next((i for i, s in enumerate(sections) if is_adjournment(s.title)), len(sections)) - 1
+    after = next((i for i, s in enumerate(sections) if any(_GOING_IN.search(m.text) for m in s.motions)), None)
+    if after is not None:
+        holder = sections[after]
+        new.motions = _take_going_in_motions(sections) + new.motions
+        if holder not in sections:  # it held nothing but the motion to go in camera: the in-camera item replaces it
+            sections.insert(after, new)
+            return
+        sections.insert(sections.index(holder) + 1, new)
+        return
+    after = next((i for i, s in enumerate(sections) if is_adjournment(s.title)), len(sections)) - 1
     sections.insert(after + 1, new)
+
+
+def _take_going_in_motions(sections: list[Section], keep: Section | None = None) -> list:
+    """Remove the motion(s) to go in camera from the sections and return them. A heading the model made up
+    (no agenda number) that held nothing else, e.g. "Other Business: the motion was accepted", is removed."""
+    taken = []
+    for other in list(sections):
+        if other is keep:
+            continue
+        moved = [m for m in other.motions if _GOING_IN.search(m.text)]
+        if not moved:
+            continue
+        other.motions = [m for m in other.motions if m not in moved]
+        taken += moved
+        if not other.number and not other.motions and not other.action_items:
+            sections.remove(other)
+    return taken
 
 
 # -------------------------------------------------------------------- agenda
@@ -781,6 +876,7 @@ _ABSENCE = re.compile(
     r"\b(?:board|members|directors|committee|meeting|session|group|it|they)\s+(?:did not|didn't|had no)\s+"
     r"(?:address|identify|discuss|engage|raise|add|consider|note|take|propose|make|require|need|have|"
     r"bring|ask|express|report|further|elaborate|provide|give|offer|share|mention|go\s+into|specify|disclose)\b|"
+    r"\b(?:was|were)\s+not\s+(?:elaborated|specified|discussed|detailed|mentioned|provided|addressed)\b|"
     r"\bno\s+(?:further|additional|other|specific|major|significant|new|more)\s+(?:\w+\s+){0,2}?"
     r"(?:actions?|discussions?|debate|points?|matters?|questions?|concerns?|issues?|items?|comments?|business|"
     r"obstacles?|clarification|dissent|input|changes?|motions?|details?|resolutions?|decisions?)\b|"
@@ -795,13 +891,52 @@ _FILLER_CLAUSE = re.compile(r",\s*(?:indicating|signal+ing)\b[^.;]*", re.I)
 _PLACEHOLDER = re.compile(r"\s*\[(?:to be confirmed|tbc|check[^\]]*)\]\s*", re.I)
 
 
-def tidy_summary(paragraphs: list[str], section: Section) -> list[str]:
+# Words that say nothing about what was actually discussed: a summary sentence made only of these and
+# words not found in the transcript was invented by the model.
+_GENERIC_WORDS = set("""about above after again against also among another around because been before being between
+both could during each either even every from further have having here into itself just made make many more most
+much must never only other over same should since some such than that their them then there these they this those
+through under until upon very were what when where which while will with within without would your board members
+member meeting meetings discussed discussion noted reviewed review acknowledged agreed considered presented provided
+report reports reported update updates item items matter matters regarding including included concern concerns
+raised additional need needs needed ensure ensuring organization current currently ongoing potential overall key
+focus focused emphasized highlighted important importance continued continue process point points general specific
+specifically related particularly proposed proposal suggested suggestion details detail information committee year
+next summary""".split())
+
+
+def _meaning_words(text: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z][a-z']+", text.lower()) if len(w) >= 4 and w not in _GENERIC_WORDS]
+
+
+def source_stems(text: str) -> set[str]:
+    """Word stems found in the transcript, for checking that summary sentences come from it."""
+    return {w[:5] for w in re.findall(r"[a-z][a-z']+", (text or "").lower())}
+
+
+def _grounded(sentence: str, source: set[str] | None) -> bool:
+    """False if most of a sentence's meaningful words appear nowhere in the transcript."""
+    if not source:
+        return True
+    words = _meaning_words(sentence)
+    if len(words) < 4:
+        return True
+    return sum(1 for w in words if w[:5] in source) / len(words) >= 0.25
+
+
+def _repeats(sentence: str, earlier: list[set[str]]) -> bool:
+    words = set(_meaning_words(sentence))
+    return len(words) >= 3 and any(len(words & e) / len(words | e) >= 0.6 for e in earlier)
+
+
+def tidy_summary(paragraphs: list[str], section: Section, source: set[str] | None = None) -> list[str]:
     """Remove padding from a section's discussion summary (any organization, any meeting):
     statements of what was not discussed, sentences that only repeat the heading or describe the
     moving and voting already shown in the motion, the call-to-order and adjournment lines the
     minutes already write, and stray [to be confirmed] marks."""
     title = section.title.strip().strip("'\"").lower()
     out = []
+    seen: list[set[str]] = []
     for paragraph in paragraphs:
         kept = []
         cleaned = _FILLER_CLAUSE.sub("", _PLACEHOLDER.sub(" ", paragraph)).strip()
@@ -821,15 +956,18 @@ def tidy_summary(paragraphs: list[str], section: Section) -> list[str]:
             if re.search(r"\bmotion to adjourn\b", text, re.I):
                 continue
             # Going in and out of camera is stated in the in-camera section itself.
-            if not incamera.is_in_camera_title(section.title) and re.search(
-                    r"\b(?:in|out\s+of)[- ]?camera\b|\b(?:private|closed|confidential|executive)\s+(?:session|meeting)\b",
-                    text, re.I):
+            if not incamera.is_in_camera_title(section.title) and (
+                    re.search(r"\bout\s+of\s+camera\b", text, re.I) or incamera.MENTION.search(text)):
                 continue
             if is_call_to_order(section.title) and re.search(r"\bcalled to order\b", text, re.I):
                 continue
             if is_adjournment(section.title) and re.search(
                     r"\b(?:adjourn\w*|concluded|came to (?:an|a) (?:end|close)|ended|closed)\b", text, re.I):
                 continue
+            # Invented (most words appear nowhere in the transcript) or a repeat of an earlier sentence.
+            if not _grounded(text, source) or _repeats(text, seen):
+                continue
+            seen.append(set(_meaning_words(text)))
             kept.append(text)
         if is_routine(section.title):
             kept = kept[:3]

@@ -433,3 +433,17 @@ def test_reminder_said_in_the_meeting_is_not_an_action_item():
     assert not _keep_action({"quote": "Just a reminder that the board self-evaluation survey closes on December 1st.",
                              "owner": "Kevin Brown"})
     assert _keep_action({"quote": "I'll send a reminder to everyone on Friday.", "owner": "Kevin Brown"})
+
+
+def test_invented_and_repeated_summary_sentences_are_removed():
+    from minutes.pipeline import Section, source_stems, tidy_summary
+    transcript = ("Rita Santos: We have 412 players registered for spring. The U10 division is full and we have a "
+                  "waiting list of 22 kids. I'll put a call out for volunteer coaches in the newsletter.")
+    paragraphs = ["412 players registered for spring, and the U10 division is full with a waiting list of 22 kids. "
+                  "It was noted that the process had been streamlined to reduce administrative burden, with a focus "
+                  "on improving onboarding efficiency. Rita Santos will put out a newsletter call for volunteer coaches.",
+                  "The U10 division is full and has a waiting list of 22 kids."]
+    out = tidy_summary(paragraphs, Section(number="3", title="Registration Update"), source_stems(transcript))
+    text = " ".join(out)
+    assert "412 players" in text and "newsletter" in text
+    assert "streamlined" not in text and text.count("waiting list") == 1

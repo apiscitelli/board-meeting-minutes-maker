@@ -48,7 +48,7 @@ STALL_BEFORE_FIRST_WORD = 300  # seconds (loading a model on a slow computer tak
 STALL_WHILE_WRITING = 120  # seconds
 SLOW_SPEED = 2.0  # tokens per second
 SAVED_FIELDS = ("org_name", "meeting_type", "terms", "acronyms", "engine_backend", "last_folder", "show_activity",
-                "in_camera", "in_camera_separate", "show_details")
+                "in_camera", "in_camera_separate")
 
 
 class _Run:
@@ -174,13 +174,12 @@ class App:
         self.drop_hot = False
         self._file_row(files, 1, "Transcript:", "transcript", self._pick_transcript)
         self._file_row(files, 2, "Agenda (optional):", "agenda", self._pick_agenda)
-        self._file_row(files, 3, "Save minutes as:", "output", self._pick_output)
         self.estimate = tk.StringVar()
         self.estimate_label = tk.Label(files, textvariable=self.estimate, anchor="w", justify="left", fg="#1D4ED8")
         self.estimate_label.grid(row=4, column=0, columnspan=3, sticky="ew", padx=8)
         files.bind("<Configure>", lambda e: self.estimate_label.configure(wraplength=max(e.width - 24, 200)))
 
-        # Meeting details: folded away by default (they are remembered), with a one-line summary.
+        # Meeting details: always folded when the app starts (they are remembered), with a one-line summary.
         self.details_link = tk.Label(main, cursor="hand2", fg="#1D4ED8", font=("TkDefaultFont", 10, "bold"))
         self.details_link.bind("<Button-1>", lambda _e: self._toggle_details())
         box = ttk.LabelFrame(main, labelwidget=self.details_link, padding=8)
@@ -214,10 +213,24 @@ class App:
         ttk.Label(details, text="Both optional: leave them blank to take the date and location from the transcript.",
                   foreground="#666").grid(row=3, column=0, columnspan=2, sticky="w", padx=8)
 
+        # Where the minutes are saved: filled in from the transcript's name and folder; "Change..." to pick another.
+        ttk.Label(details, text="Save minutes to:").grid(row=4, column=0, sticky="nw", padx=8, pady=(8, 4))
+        save_row = ttk.Frame(details)
+        save_row.grid(row=4, column=1, sticky="ew", padx=4, pady=(8, 4))
+        save_row.columnconfigure(0, weight=1)
+        self.save_text = tk.StringVar()
+        self.save_label = tk.Label(save_row, textvariable=self.save_text, anchor="w", justify="left")
+        self.save_label.grid(row=0, column=0, sticky="ew")
+        save_row.bind("<Configure>", lambda e: self.save_label.configure(wraplength=max(e.width - 110, 150)))
+        self.change_btn = ttk.Button(save_row, text="Change...", command=self._pick_output)
+        self.change_btn.grid(row=0, column=1, sticky="ne", padx=(6, 0))
+        self.vars["output"].trace_add("write", lambda *_: self._show_save_state())
+        self._show_save_state()
+
         # Names, acronyms and in-camera settings are saved between meetings, so they live in their own
         # small window (this also keeps the main window short enough for small laptop screens).
         more_row = ttk.Frame(details)
-        more_row.grid(row=4, column=0, columnspan=2, sticky="ew", padx=4, pady=(6, 0))
+        more_row.grid(row=5, column=0, columnspan=2, sticky="ew", padx=4, pady=(6, 0))
         ttk.Button(more_row, text="More options...", command=self._more_options).pack(side="left")
         self.more_summary = tk.StringVar()
         ttk.Label(more_row, textvariable=self.more_summary, foreground="#666").pack(side="left", padx=(8, 0))
@@ -277,8 +290,6 @@ class App:
         self.vars["transcript"].trace_add("write", lambda *_: self._update_generate())
         for key in ("org_name", "meeting_type", "date", "location"):
             self.vars[key].trace_add("write", lambda *_: self._show_details_state())
-        if not self.vars["org_name"].get().strip():
-            self.vars["show_details"].set(True)  # nothing to summarize yet
         self._show_details_state()
         self._update_generate()
 
@@ -310,8 +321,11 @@ class App:
                      values=[incamera.LEVEL_LABELS[k] for k in incamera.LEVELS]).grid(row=8, column=1, sticky="w", **pad)
         ttk.Checkbutton(frame, text="Put them in a separate, confidential document",
                         variable=self.vars["in_camera_separate"]).grid(row=9, column=1, sticky="w", **pad)
-        ttk.Label(frame, text="Brief: the times, the general topic, motions and action items, with no discussion.\n"
-                              "Motions only: the times and the motions. Normal: written like any other item.",
+        ttk.Label(frame, text="In camera, closed, private, secret, board-only and \"PP\" sessions all mean the same here.\n"
+                              "Brief: the times, the general topic, motions and action items, with no discussion.\n"
+                              "Motions only: the times and the motions. Normal: written like any other item.\n"
+                              "Everything after the board goes in camera stays in camera until someone clearly\n"
+                              "returns to open session (e.g. \"move out of camera\", \"back in open session\").",
                   foreground="#666").grid(row=10, column=0, columnspan=2, sticky="w", padx=8)
 
         def close():
@@ -441,7 +455,7 @@ class App:
         if not hasattr(self, "details_summary"):
             return
         open_ = bool(self.vars["show_details"].get())
-        self.details_link.configure(text=("\u25BE" if open_ else "\u25B8") + " Meeting details")
+        self.details_link.configure(text=("\u25BE" if open_ else "\u25B8") + " Meeting details (optional)")
         if open_:
             self.details_summary.pack_forget()
             self.details_frame.pack(fill="x")
@@ -453,6 +467,17 @@ class App:
                  ", ".join(when) if when else "date and location from the transcript"]
         self.details_summary.configure(text="   \u00B7   ".join(parts) + "      (click to change)")
         self.details_summary.pack(fill="x", padx=4)
+
+    def _show_save_state(self):
+        if not hasattr(self, "save_text"):
+            return
+        out = self.vars["output"].get().strip()
+        if out:
+            self.save_text.set(f"{Path(out).name}\nFolder: {Path(out).parent}")
+            self.save_label.configure(fg="black")
+        else:
+            self.save_text.set("Chosen automatically: next to the transcript, named \"Minutes - (transcript name)\".")
+            self.save_label.configure(fg="#666666")
 
     def _update_generate(self):
         """The Generate button is blue and clickable once there is a transcript and nothing is running."""
@@ -554,7 +579,8 @@ class App:
     def _pick_output(self):
         path = self._ask(filedialog.asksaveasfilename, title="Save minutes as", defaultextension=".docx",
                                             filetypes=[("Word document", "*.docx")],
-                                            initialdir=self.vars["last_folder"].get(),
+                                            initialdir=(str(Path(self.vars["output"].get()).parent)
+                                                        if self.vars["output"].get() else self.vars["last_folder"].get()),
                                             initialfile=Path(self.vars["output"].get() or "Minutes.docx").name)
         if path:
             self.vars["output"].set(os.path.normpath(path))

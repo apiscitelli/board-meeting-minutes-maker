@@ -55,7 +55,8 @@ In the window:
 
 1. Drag the transcript file onto the dashed box at the top of the window (it turns blue), or click **Browse…** next to *Transcript*. The window then shows its length and how long it should take on this computer, for example *About 9,000 words. Estimated time on this computer: about 50 minutes.*
 2. Optionally add the *Agenda* the same way. If you drag both files at once, the one with "agenda" in its name goes in *Agenda*.
-3. **Meeting details** is folded into one grey line showing the organization and meeting type. Click it to open it and fill in the organization name and meeting type (these are remembered for next time). Date and location are optional: if blank, they're taken from the transcript.
+3. **Meeting details (optional)** is folded into one grey line every time the app starts. Click it to open it and fill in the organization name and meeting type (these are remembered for next time). Date and location are optional: if blank, they're taken from the transcript.
+   **Save minutes to** (also in Meeting details) shows where the minutes will be saved: next to the transcript, named *Minutes - (transcript name).docx*. Click **Change...** to choose another name or folder.
    To add, remove or reorder meeting types, click **Edit list…** next to *Meeting type*. You can also just type a meeting type that isn't in the list.
    **More options...** holds the saved names and acronyms and the in-camera settings; the line next to it shows what is saved. Under each box, the blue line lists only what you added this time, with the total; **Edit list...** shows the whole list.
 4. Click the blue **Generate minutes ▶** button on the right. It stays grey until a transcript is chosen. The progress bar, time left and activity log appear only after you click it. While it works, everything except **Cancel**, **About** and **Show model activity** is greyed out. You can use other programs meanwhile: the computer won't go to sleep while it works (the screen may still turn off), and when the minutes are ready you'll hear a sound and, if the window is in the background, get a Windows notification and a flashing taskbar button. You'll then be asked whether to open the document.
@@ -86,13 +87,35 @@ The **About** button shows the folder where the app keeps your settings, saved n
 
 ## In-camera (closed) sessions
 
-The app always looks for in-camera sessions. In camera, closed session and private session (and executive session) are all treated the same: an agenda item with one of those names, or words in the transcript such as "move in camera", "go into closed session", "we are now in private session", then "move out of camera", "back in open session" or "that ends the private session". It also counts as in camera when the board **adjourns to in camera**, or adjourns the regular meeting and then goes in camera: the minutes then say the open session ended and the board met in camera, without claiming it came back. If the agenda has an in-camera item and the chair simply moves on to it ("next item", "item 7") with no motion, the app takes that part as in camera, up to "back in open session" or the next item, and marks it in yellow for checking. If the recording was paused during the session, the times are still recorded. The activity log says whether a session was found; if the separate document is ticked and none was found, it says so. Choose how they are written in **In-camera sessions** (under **More options...**):
+**In camera, closed session, private session, confidential session, executive session, secret session, non-public session, board-only (or directors-only, trustees-only) session and *huis clos* all mean the same thing here**, and so do the nicknames "private private" (or "private private private") and "P", "PP" or "PPP" session ("double P", "triple P"). "Committee of the whole", "in committee" and "members-only" are **not** treated as closed, because they often aren't.
+
+### How the app finds the closed session
+
+The app always looks for one, whatever your settings. It starts where the board goes in camera:
+
+- a motion or words such as "move in camera", "moving on to in-camera business", "go into closed session", "we are now in private session";
+- **adjourning to in camera**, or adjourning the regular meeting and then going in camera;
+- or, if the agenda has an item with one of those names and the chair just moves on to it with no motion, where that item is reached.
+
+The motion to go in camera, and who moved and seconded it, stay in the regular minutes.
+
+**The rule for where it ends:** everything after the board goes in camera is treated as in camera **until someone clearly returns to open session**, with words such as "move out of camera", "back in open session", "back in public session" or "that ends the private session". If no one does, the rest of the meeting, including the adjournment, is in camera. The app never guesses that the board came back.
+
+When the agenda has an in-camera item, its sub-items (for example 5.1 and 5.2 under "5. In Camera") are in camera too, and so is every item after it if the board never returned to open session. None of them appear in the regular minutes.
+
+If the recording was paused during the session, the times are still recorded. The activity log says when a session was found; if you asked for a separate document and none was found, it says that too.
+
+### How it is written
+
+Choose under **More options...**, *In-camera sessions*:
 
 - **Brief** (the default): the times the board met in camera, the general topic in a few words (for example "a personnel matter"), the motions and the action items. No discussion summary, no names of people discussed.
 - **Motions only**: the times and the motions, nothing else.
 - **Normal**: written like any other item.
 
-Tick **Put them in a separate, confidential document** to get a second Word file, *In-camera minutes - (name).docx*, marked CONFIDENTIAL – IN CAMERA, with the same heading and attendance. The regular minutes then say only when the board moved in camera and returned to open session. The in-camera part of the transcript is read on its own, so none of it reaches the regular minutes. If the transcript doesn't show clearly where the session ended, the minutes say so in yellow; check what is included. Both settings are remembered.
+Tick **Put them in a separate, confidential document** to get a second Word file, *In-camera minutes - (name).docx*, marked CONFIDENTIAL – IN CAMERA, with the same heading and attendance. The regular minutes then keep the in-camera agenda item with just the motion to go in camera and one sentence, such as "The board moved in camera at 6:50 and returned to open session at 7:12." The in-camera part of the transcript is read on its own, so none of it reaches the regular minutes.
+
+**Always check both documents before circulating them.** Both settings are remembered.
 
 ## Tips for best results
 
