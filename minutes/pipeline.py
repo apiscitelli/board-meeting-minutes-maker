@@ -1021,6 +1021,8 @@ def split_into_chunks(text: str, chunk_words: int, overlap_words: int) -> list[t
 def merge_info(info: MeetingInfo, data: dict) -> None:
     for name in ("date", "location", "chair", "recorder", "called_to_order_time", "quorum"):
         value = _clean(data.get(name))
+        if name == "quorum":
+            value = tidy_quorum(value)
         if value and not getattr(info, name):
             setattr(info, name, value)
     adjourned = _clean(data.get("adjourned_time"))
@@ -1090,6 +1092,49 @@ def _name_in(name: str, names: list[str]) -> bool:
                for n in names)
 
 
+_CALL_TO_ORDER_MOTION = re.compile(r"\b(?:call(?:ed|ing)?\b.{0,30}\bto\s+order|(?:open|start)(?:ed|ing)?\s+the\s+meeting)\b",
+                                   re.I)
+
+
+def _is_unmoved_call_to_order(m: dict) -> bool:
+    """Calling a meeting to order is the chair's act, not a motion. Some models invent a "motion" for it;
+    drop one that nobody moved or seconded (a board that really moves it keeps it)."""
+    return bool(_CALL_TO_ORDER_MOTION.search(_clean(m.get("motion")))) and not _clean(m.get("moved_by")) \
+        and not _clean(m.get("seconded_by"))
+
+
+_NUMBER_WORDS = {w: str(i) for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty".split())}
+_QUORUM_COUNT = re.compile(
+    r"\b(\d+|" + "|".join(_NUMBER_WORDS) + r")\s+(?:out\s+)?of\s+(?:our\s+|the\s+)?(\d+|"
+    + "|".join(_NUMBER_WORDS) + r")\b(?:\s+(directors|members|trustees|board members|voting members))?", re.I)
+_QUORUM_NO = re.compile(r"\b(?:no|not|don'?t|do not|lack|without|short of)\b[^.]{0,20}\bquorum\b|"
+                        r"\bquorum\b[^.]{0,20}\b(?:not|wasn'?t|isn'?t)\b", re.I)
+_SPOKEN = re.compile(r"\b(?:we|we'?ve|we'?re|i|i'?m|our|us|so|okay|ok|great|good|yes)\b", re.I)
+
+
+def tidy_quorum(text: str) -> str:
+    """Turn what was said about quorum into minute-style wording.
+
+    "We have seven of our nine directors here, so we do have quorum" becomes
+    "Present (7 of 9 directors)." Text that already reads like a minute is left alone; a spoken line
+    that isn't clearly yes or no is kept, since rewording it could change its meaning."""
+    text = text.strip()
+    if not text or not _SPOKEN.search(text):
+        return text
+    if _QUORUM_NO.search(text):
+        return text
+    if not re.search(r"\bquorum\b", text, re.I) and not _QUORUM_COUNT.search(text):
+        return text
+    count = _QUORUM_COUNT.search(text)
+    if count:
+        a, b = (_NUMBER_WORDS.get(x.lower(), x) for x in count.group(1, 2))
+        who = count.group(3) or "members"
+        return f"Present ({a} of {b} {who.lower()})."
+    return "Present."
+
+
 def _clean(value) -> str:
     if value is None:
         return ""
@@ -1112,6 +1157,8 @@ def _add_content(section: Section, data: dict) -> None:
     section.decisions += [_clean(d) for d in data.get("decisions") or [] if _clean(d)]
     for m in data.get("motions") or []:
         if isinstance(m, dict) and _clean(m.get("motion")):
+            if _is_unmoved_call_to_order(m):
+                continue
             section.motions.append(Motion(
                 text=_clean(m.get("motion")),
                 moved_by=_clean(m.get("moved_by")),

@@ -447,3 +447,22 @@ def test_invented_and_repeated_summary_sentences_are_removed():
     text = " ".join(out)
     assert "412 players" in text and "newsletter" in text
     assert "streamlined" not in text and text.count("waiting list") == 1
+
+
+def test_spoken_quorum_becomes_minute_wording():
+    from minutes.pipeline import tidy_quorum
+    assert tidy_quorum("We have seven of our nine directors here, so we do have quorum.") == \
+        "Present (7 of 9 directors)."
+    assert tidy_quorum("Yes, we have quorum.") == "Present."
+    # A "no" or anything unclear is left exactly as said.
+    assert tidy_quorum("We do not have quorum yet.") == "We do not have quorum yet."
+    assert tidy_quorum("Quorum present (6 of 8).") == "Quorum present (6 of 8)."
+
+
+def test_invented_call_to_order_motion_is_dropped():
+    from minutes.pipeline import Section, _add_content
+    section = Section(number="1", title="Call to Order")
+    _add_content(section, {"motions": [
+        {"motion": "That the meeting is called to order.", "result": "Carried"},
+        {"motion": "That the meeting be called to order.", "moved_by": "Ann Lee", "result": "Carried"}]})
+    assert [m.moved_by for m in section.motions] == ["Ann Lee"]

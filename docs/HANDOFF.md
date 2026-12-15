@@ -77,6 +77,14 @@ and are tested on the made-up meetings in `tests/fixtures/synthetic/` only.
    The model goes in `~/.local/share/MeetingMinutes/models/` (or set `MEETING_MINUTES_DATA`); the app downloads it.
 4. Test tool: `python tools/baseline.py tests/fixtures/synthetic --both --engine cpu -o <results>`.
 
+## Release status (15 Dec 2026)
+- Steps 3 to 9 are done; the latest build tested well on Anthony's PC (notification, flashing taskbar and
+  the blocked main window during Browse all confirmed).
+- Microsoft Store only, no code-signing certificate. Partner Center account: anthonyp@outlook.com,
+  product 9P09JFJ35TF7. How to release: `docs/release.md`. Listing text: `docs/store-listing.md`.
+- Remaining: Anthony makes the repo public and turns on Pages; submits; the three-laptop test runs in
+  parallel with Microsoft's review.
+
 ## Next build steps (from the spec)
 4. DONE: first-run setup window (`setup_wizard.py`): Welcome, Computer check, AI model, Test this computer, Your organization. No practice run. Setup button reopens it.
 5. Main-window additions. 6. VTT import + in-camera handling. 7. Errors/logs/support report (no Advanced section).

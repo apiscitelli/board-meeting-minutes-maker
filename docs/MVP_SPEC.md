@@ -187,9 +187,9 @@ Stop and check in with Anthony at the end of each step.
 5. Main-window additions: estimate, progress, keep-awake, notification, DRAFT header (6). *(DONE 15 Dec 2026: drag and drop with tkinterdnd2 0.7.0 (MIT; TkDND BSD-style), checked in the packaged app's self-test; length and time estimate shown as soon as a transcript is chosen, with the plug-in advice above 45 minutes; keep-awake for minutes and the model download; sound, plus a Windows notification and flashing taskbar button when the window is in the background; "DRAFT – subject to approval" in the page header of every page (worded for committees too). Names, acronyms and in-camera settings moved to a "More options..." window and Setup/About onto the Generate row, so the main window is about 610 px tall and fits 1366 x 768 screens; on shorter screens the activity log shrinks first.)*
 6. VTT import (7) and in-camera handling (8). *(DONE 15 Dec 2026: Teams Word downloads (both formats) and VTT/SRT; in-camera detection, the three levels enforced in code, the separate confidential document, settings in the app, command line and test tool; tests for all six combinations. Caption files give times relative to the recording, not clock times, so start/end times still come from what is said.)*
 7. Errors, logs, support report (9). No Advanced settings (10). *(DONE 15 Dec 2026: plain-language messages with a next step for every error the user can see (making minutes, model download, computer test); `logs/app.log` rotated at 1 MB x 3, events only, errors logged by type and code location without their message; engine log rotated at 2 MB; "Create support report..." in the About box, plus GitHub Issues and the support email; tests check that neither the log nor the report contains meeting content.)*
-8. PyInstaller + MSIX packaging, local install test, WACK (11.1–11.3). *(PyInstaller part done early, 15 Dec 2026, so testers need no Python: `tools/build_app.py` and the Actions zip.)*
-9. Docs and Store listing materials (11.4–12).
-10. Hardware testing on three laptops (13), then Anthony submits to the Store.
+8. PyInstaller + MSIX packaging, local install test, WACK (11.1–11.3). *(DONE 15 Dec 2026: `tools/make_msix.py` and `packaging/AppxManifest.xml`; every push builds the Store package, installs a test-signed copy on GitHub's Windows machine, runs the self-test through it, checks its data folder and uninstall. Downloads: Store-package (for Partner Center) and Test-install. **Decision (Anthony, 15 Dec 2026): Microsoft Store only, no paid code-signing certificate**; the Store signs the package. See `docs/release.md`.)*
+9. Docs and Store listing materials (11.4–12). *(DONE 15 Dec 2026: `docs/store-listing.md`; website and privacy policy in `site/`, published by the Website workflow once Pages is on; screenshots made on Windows by `tools/store_screenshots.py` in every build.)*
+10. Hardware testing on three laptops (13), then Anthony submits to the Store. *(Decision 15 Dec 2026: submit first; test the three laptops while Microsoft reviews it, and fix anything found in an update.)*
 
 ## 16. Things Claude Code needs from Anthony
 
@@ -206,5 +206,6 @@ Stop and check in with Anthony at the end of each step.
 - DONE: Anthony's PC has Intel graphics only (no separate card). It is the test machine for the Vulkan path on integrated graphics, the most common non-profit case; a laptop with an NVIDIA/AMD card is still needed in step 10.
 - DONE (15 Dec 2026): new repo `apiscitelli/board-meeting-minutes-maker` with one clean starting commit. TO DO: Anthony deletes the old
   `apiscitelli/meeting-minutes` repo (and withdraws the GitHub Support purge request, now not needed), makes the new repo public
-  when ready, then switches on GitHub Pages for the privacy policy (step 9).
+  when ready, then switches on GitHub Pages for the privacy policy (step 9): Settings, Pages, Source "GitHub Actions".
+  Anthony chose (15 Dec 2026) to make it public now; the whole history was scanned for real-meeting names first and was clean.
 - Three borrowed test laptops: 8 GB with no graphics card, an ordinary 16 GB laptop, one with a graphics card (step 10).
