@@ -19,6 +19,8 @@ It turns a meeting transcript into **formal non-profit board minutes** in Word (
 
 Anything the transcript doesn't make clear (e.g. who seconded a motion) is written as **[to be confirmed]** and highlighted in yellow, so you can fill it in before the minutes are approved.
 
+An action item where it isn't clear that anyone firmly took the task on (for example "maybe I'll look into it") is kept, not dropped, and marked **[confirm action item]** in yellow. Check it with the chair, then delete the mark or the item. Ideas that nobody took on ("we should…", "it would be good to…") are left out.
+
 ## One-time setup
 
 This version runs on **Windows** (10 or 11, 64-bit).
