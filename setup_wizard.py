@@ -40,6 +40,7 @@ class SetupWizard:
         self.first_run = first_run
         self.win = tk.Toplevel(app.root)
         self.win.title(f"Set up {APP_NAME}")
+        self.win.after_idle(self._grab)  # nothing else in the app can be clicked while setup is open
         self._k = ui_scale(app.root)
         self.win.minsize(int(640 * self._k), int(460 * self._k))
         self.win.protocol("WM_DELETE_WINDOW", self._close)
@@ -381,6 +382,13 @@ class SetupWizard:
         self.app._save_settings()
         self._done()
         self.app._log("Setup is finished. Choose a transcript and click 'Generate minutes'.")
+
+    def _grab(self, tries=20):
+        try:
+            self.win.grab_set()
+        except tk.TclError:
+            if tries and self.win.winfo_exists():
+                self.win.after(50, lambda: self._grab(tries - 1))
 
     def _close(self):
         if self.busy:

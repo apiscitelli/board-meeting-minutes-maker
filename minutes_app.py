@@ -128,6 +128,7 @@ class App:
         self.eta_updated = 0.0
         self.estimate_after = None  # pending word count for the time estimate
         self.busy = False
+        self.dialog_open = False  # a Browse or Save dialog is open
         self.notifier = winsys.Notifier(root, os.path.join(ASSETS_DIR, "icon.ico"))
         self._build()
         self.can_drop = winsys.drop_support(root)
@@ -264,7 +265,7 @@ class App:
         win = tk.Toplevel(self.root)
         self.more_win = win
         win.title("More options")
-        win.transient(self.root)
+        make_modal(win, self.root)
         win.geometry(f"+{self.root.winfo_rootx() + 40}+{max(self.root.winfo_rooty() - 20, 0)}")
         frame = ttk.Frame(win, padding=12)
         frame.pack(fill="both", expand=True)
@@ -362,10 +363,37 @@ class App:
 
     # ------------------------------------------------------------ file pickers
     def _pick_transcript(self):
-        path = filedialog.askopenfilename(title="Choose the meeting transcript", filetypes=FILE_TYPES,
+        path = self._ask(filedialog.askopenfilename, title="Choose the meeting transcript", filetypes=FILE_TYPES,
                                           initialdir=self.vars["last_folder"].get())
         if path:
             self._set_transcript(path)
+
+    def _ask(self, dialog, parent=None, **options):
+        """Show a file dialog that blocks the whole app (clicks and dropped files) until it closes."""
+        parent = parent or self.root
+        tops = list(dict.fromkeys([self.root, parent.winfo_toplevel()]))
+        self.dialog_open = True
+        disabled = []
+        if sys.platform.startswith("win"):
+            for top in tops:
+                try:
+                    top.attributes("-disabled", True)
+                    disabled.append(top)
+                except tk.TclError:
+                    pass
+        try:
+            return dialog(parent=parent, **options)
+        finally:
+            for top in disabled:
+                try:
+                    top.attributes("-disabled", False)
+                except tk.TclError:
+                    pass
+            self.dialog_open = False
+            try:
+                parent.winfo_toplevel().focus_force()  # back to the window that opened the dialog
+            except tk.TclError:
+                pass
 
     def _set_transcript(self, path: str):
         path = os.path.normpath(path)  # C:\Users\..., the same way round as the other boxes
@@ -420,6 +448,8 @@ class App:
         return getattr(event, "action", None)
 
     def _take_files(self, dropped: list[str]):
+        if self.dialog_open or self.root.grab_current() is not None:
+            return  # a dialog or a small window is open: finish that first
         if self.active_client is not None or self.busy_with_model:
             messagebox.showinfo("Please wait", "Please wait until the current job has finished, or cancel it.")
             return
@@ -444,13 +474,13 @@ class App:
             self._log("Only the first two files were used.")
 
     def _pick_agenda(self):
-        path = filedialog.askopenfilename(title="Choose the meeting agenda (optional)", filetypes=FILE_TYPES,
+        path = self._ask(filedialog.askopenfilename, title="Choose the meeting agenda (optional)", filetypes=FILE_TYPES,
                                           initialdir=self.vars["last_folder"].get())
         if path:
             self.vars["agenda"].set(os.path.normpath(path))
 
     def _pick_output(self):
-        path = filedialog.asksaveasfilename(title="Save minutes as", defaultextension=".docx",
+        path = self._ask(filedialog.asksaveasfilename, title="Save minutes as", defaultextension=".docx",
                                             filetypes=[("Word document", "*.docx")],
                                             initialdir=self.vars["last_folder"].get(),
                                             initialfile=Path(self.vars["output"].get() or "Minutes.docx").name)
@@ -923,7 +953,7 @@ class App:
         """Name, version, licence and where to get the source code (required by the AGPL)."""
         win = tk.Toplevel(self.root)
         win.title(f"About {APP_NAME}")
-        win.transient(self.root)
+        make_modal(win, self.root)
         win.resizable(False, False)
         frame = ttk.Frame(win, padding=16)
         frame.pack(fill="both", expand=True)
@@ -958,9 +988,10 @@ class App:
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
         ttk.Button(buttons, text="View licence",
-                   command=lambda: self._show_text("Licence", here / "LICENSE")).pack(side="left")
+                   command=lambda: self._show_text("Licence", here / "LICENSE", win)).pack(side="left")
         ttk.Button(buttons, text="Third-party licences",
-                   command=lambda: self._show_text("Third-party licences", here / "THIRD_PARTY_LICENSES.md")).pack(
+                   command=lambda: self._show_text("Third-party licences", here / "THIRD_PARTY_LICENSES.md",
+                                                   win)).pack(
             side="left", padx=6)
         ttk.Button(buttons, text="Close", command=win.destroy).pack(side="right")
 
@@ -970,8 +1001,8 @@ class App:
         settings.update(speeds=self.speeds, speed_estimates=self.speed_estimates, setup_done=self.setup_done)
         text = applog.support_report(__version__, settings)
         desktop = Path.home() / "Desktop"
-        path = filedialog.asksaveasfilename(
-            parent=parent, title="Save support report", defaultextension=".txt",
+        path = self._ask(
+            filedialog.asksaveasfilename, parent=parent, title="Save support report", defaultextension=".txt",
             initialdir=str(desktop if desktop.is_dir() else Path.home()),
             initialfile="Board Meeting Minutes Maker support report.txt", filetypes=[("Text file", "*.txt")])
         if not path:
@@ -987,15 +1018,16 @@ class App:
             f"The app sends nothing. Attach it to a GitHub issue ({ISSUES_URL}) or an email to "
             f"{SUPPORT_EMAIL}. You can open it first to see exactly what it contains."), parent=parent)
 
-    def _show_text(self, title: str, path: Path):
+    def _show_text(self, title: str, path: Path, parent=None):
         """Show a text file (the licence) in a read-only, scrollable window."""
         try:
             content = path.read_text(encoding="utf-8")
         except OSError:
             content = f"The file {path.name} is missing. It is also available at {SOURCE_URL}"
-        win = tk.Toplevel(self.root)
+        parent = parent or self.root
+        win = tk.Toplevel(parent)
         win.title(title)
-        win.transient(self.root)
+        make_modal(win, parent)
         frame = ttk.Frame(win, padding=8)
         frame.pack(fill="both", expand=True)
         text = tk.Text(frame, width=82, height=30, wrap="word")
@@ -1008,9 +1040,11 @@ class App:
 
     def _edit_list(self, key: str, title: str):
         """A larger window for a saved list (names or acronyms), one entry per line."""
-        win = tk.Toplevel(self.root)
+        more = getattr(self, "more_win", None)
+        parent = more if more is not None and more.winfo_exists() else self.root
+        win = tk.Toplevel(parent)
         win.title(title)
-        win.transient(self.root)
+        make_modal(win, parent)
         frame = ttk.Frame(win, padding=12)
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(0, weight=1)
@@ -1043,7 +1077,7 @@ class App:
         parent = parent or self.root
         win = tk.Toplevel(parent)
         win.title("Meeting types")
-        win.transient(parent)
+        make_modal(win, parent)
         win.resizable(False, False)
         frame = ttk.Frame(win, padding=12)
         frame.pack(fill="both", expand=True)
@@ -1116,7 +1150,6 @@ class App:
             row=6, column=0, columnspan=2, sticky="w", pady=(4, 0))
         ttk.Button(frame, text="Done", command=win.destroy).grid(row=7, column=1, sticky="e", pady=(10, 0))
         entry.focus_set()
-        win.grab_set()
 
     def _cancel(self):
         if self.busy_with_model:
@@ -1183,6 +1216,32 @@ class App:
             self.model_cancel.set()
         self._stop_engine()
         self.root.destroy()
+
+
+def make_modal(win, parent):
+    """Keep a small window in front of the one that opened it, and block clicks on everything
+    else until it is closed. When it closes, a parent popup (e.g. More options) gets the block back."""
+    win.transient(parent)
+
+    def grab(tries=20):
+        try:
+            win.grab_set()  # needs the window on screen, so retry briefly
+        except tk.TclError:
+            if tries and win.winfo_exists():
+                win.after(50, lambda: grab(tries - 1))
+    win.after_idle(grab)
+
+    def closed(event):
+        if event.widget is not win:
+            return
+        top = parent.winfo_toplevel()
+        if isinstance(top, tk.Toplevel) and top.winfo_exists():
+            try:
+                top.grab_set()
+                top.focus_set()
+            except tk.TclError:
+                pass
+    win.bind("<Destroy>", closed, add="+")
 
 
 def _clock(seconds: float) -> str:
