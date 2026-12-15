@@ -101,7 +101,9 @@ class App:
             "in_camera": tk.StringVar(value=incamera.LEVEL_LABELS["brief"]),
             "in_camera_separate": tk.BooleanVar(value=False),
         }
-        self.typed: dict[str, tk.StringVar] = {}  # what is being typed into the names/acronyms boxes
+        self.typed: dict[str, tk.StringVar] = {}
+        self.added_now: dict[str, list[str]] = {}  # entries added since the More options window opened
+        self.shown_lines: dict[str, tk.StringVar] = {}  # what is being typed into the names/acronyms boxes
         self.meeting_types = list(MEETING_TYPES)  # replaced by the saved list, if any
         self.output_chosen = False  # True once the user picks the save location themselves
         self.speeds: dict[str, float] = {}  # seconds per 1,000 words, per model, on this computer
@@ -125,14 +127,21 @@ class App:
         self.eta_text = ""
         self.eta_updated = 0.0
         self.estimate_after = None  # pending word count for the time estimate
+        self.busy = False
         self.notifier = winsys.Notifier(root, os.path.join(ASSETS_DIR, "icon.ico"))
         self._build()
         self.can_drop = winsys.drop_support(root)
         if self.can_drop:
             self.main.drop_target_register("DND_Files")  # covers the whole window
             self.main.dnd_bind("<<Drop>>", self._on_drop)
-            self.files_frame.configure(text="Files (or drag them onto this window)")
+            self.main.dnd_bind("<<DropEnter>>", lambda e: self._drop_highlight(True, e))
+            self.main.dnd_bind("<<DropLeave>>", lambda e: self._drop_highlight(False, e))
+        else:
+            self.drop_area.grid_remove()
         self.vars["transcript"].trace_add("write", lambda *_: self._estimate_soon())
+        for key in ("terms", "acronyms"):  # keep the blue line right after Edit list... changes
+            self.vars[key].trace_add("write", lambda *_a, k=key: k in self.shown_lines and self.shown_lines[k].set(
+                _saved_summary(self.vars[k].get(), self.added_now.get(k, []))))
         root.protocol("WM_DELETE_WINDOW", self._on_close)
         root.after(50, self._fit_to_screen)
         root.after(100, self._poll)
@@ -155,15 +164,22 @@ class App:
         files.pack(fill="x")
         files.columnconfigure(1, weight=1)
         self.files_frame = files
-        self._file_row(files, 0, "Transcript:", "transcript", self._pick_transcript)
-        self._file_row(files, 1, "Agenda (optional):", "agenda", self._pick_agenda)
-        self._file_row(files, 2, "Save minutes as:", "output", self._pick_output)
+        # The drop area: shown only if drag and drop works on this computer.
+        self.drop_area = tk.Canvas(files, height=40, highlightthickness=0, cursor="hand2")
+        self.drop_area.grid(row=0, column=0, columnspan=3, sticky="ew", padx=4, pady=(0, 6))
+        self.drop_area.bind("<Configure>", lambda _e: self._draw_drop_area())
+        self.drop_area.bind("<Button-1>", lambda _e: None if self.busy else self._pick_transcript())
+        self.drop_hot = False
+        self._file_row(files, 1, "Transcript:", "transcript", self._pick_transcript)
+        self._file_row(files, 2, "Agenda (optional):", "agenda", self._pick_agenda)
+        self._file_row(files, 3, "Save minutes as:", "output", self._pick_output)
         self.estimate = tk.StringVar()
         self.estimate_label = tk.Label(files, textvariable=self.estimate, anchor="w", justify="left", fg="#1D4ED8")
-        self.estimate_label.grid(row=3, column=0, columnspan=3, sticky="ew", padx=8)
+        self.estimate_label.grid(row=4, column=0, columnspan=3, sticky="ew", padx=8)
         files.bind("<Configure>", lambda e: self.estimate_label.configure(wraplength=max(e.width - 24, 200)))
 
         details = ttk.LabelFrame(main, text="Meeting details", padding=8)
+        self.details_frame = details
         details.pack(fill="x", pady=(10, 0))
         details.columnconfigure(1, weight=1)
         ttk.Label(details, text="Organization name:").grid(row=0, column=0, sticky="w", **pad)
@@ -352,14 +368,54 @@ class App:
             self._set_transcript(path)
 
     def _set_transcript(self, path: str):
+        path = os.path.normpath(path)  # C:\Users\..., the same way round as the other boxes
         self.vars["transcript"].set(path)
         self.vars["last_folder"].set(str(Path(path).parent))
         if not self.output_chosen or not self.vars["output"].get():
             self.vars["output"].set(_default_output(path))
             self.output_chosen = False
 
+    def _set_busy(self, busy: bool):
+        """While minutes are made or the model downloads, only Cancel, About and
+        'Show model activity' can be used; everything else is greyed out."""
+        self.busy = busy
+        roots = [self.files_frame, self.details_frame, self.generate_btn, self.setup_btn]
+        win = getattr(self, "more_win", None)
+        if win is not None and win.winfo_exists():
+            roots.append(win)
+        stack = list(roots)
+        while stack:
+            w = stack.pop()
+            stack.extend(w.winfo_children())
+            if isinstance(w, ttk.Widget) and not isinstance(w, (ttk.Frame, ttk.LabelFrame, ttk.Label, ttk.Separator)):
+                try:
+                    w.state(["disabled"] if busy else ["!disabled"])
+                except tk.TclError:
+                    pass
+        self.drop_area.configure(cursor="" if busy else "hand2")
+        self._draw_drop_area()
+
+    def _draw_drop_area(self):
+        c = self.drop_area
+        c.delete("all")
+        w, h = c.winfo_width(), c.winfo_height()
+        busy = getattr(self, "busy", False)
+        fill, line, text = (("#DBEAFE", "#1D4ED8", "#1D4ED8") if self.drop_hot else
+                            ("", "#9CA3AF", "#9CA3AF" if busy else "#374151"))
+        c.create_rectangle(2, 2, w - 3, h - 3, dash=(5, 3), outline=line, width=2, fill=fill)
+        c.create_text(w // 2, h // 2, fill=text, font=("TkDefaultFont", 10),
+                      text="Drop the files here" if self.drop_hot else
+                      "Drag your transcript (and agenda) here, or use Browse")
+
+    def _drop_highlight(self, on: bool, event):
+        self.drop_hot = on and not getattr(self, "busy", False)
+        self._draw_drop_area()
+        return getattr(event, "action", None)
+
     def _on_drop(self, event):
         """Files dragged onto the window: one named like an agenda goes in Agenda, the other in Transcript."""
+        self.drop_hot = False
+        self._draw_drop_area()
         self._take_files(list(self.root.tk.splitlist(event.data)))
         return getattr(event, "action", None)
 
@@ -381,9 +437,9 @@ class App:
         if others:
             self._set_transcript(others[0])
         if agendas:
-            self.vars["agenda"].set(agendas[0])
+            self.vars["agenda"].set(os.path.normpath(agendas[0]))
         elif len(others) > 1:
-            self.vars["agenda"].set(others[1])  # two files, neither named "agenda": the check before starting sorts them
+            self.vars["agenda"].set(os.path.normpath(others[1]))  # two files, neither named "agenda": the check before starting sorts them
         if len(usable) > 2:
             self._log("Only the first two files were used.")
 
@@ -391,7 +447,7 @@ class App:
         path = filedialog.askopenfilename(title="Choose the meeting agenda (optional)", filetypes=FILE_TYPES,
                                           initialdir=self.vars["last_folder"].get())
         if path:
-            self.vars["agenda"].set(path)
+            self.vars["agenda"].set(os.path.normpath(path))
 
     def _pick_output(self):
         path = filedialog.asksaveasfilename(title="Save minutes as", defaultextension=".docx",
@@ -399,7 +455,7 @@ class App:
                                             initialdir=self.vars["last_folder"].get(),
                                             initialfile=Path(self.vars["output"].get() or "Minutes.docx").name)
         if path:
-            self.vars["output"].set(path)
+            self.vars["output"].set(os.path.normpath(path))
             self.output_chosen = True
 
     # ----------------------------------------------------------------- actions
@@ -496,8 +552,7 @@ class App:
     def _start_model_job(self, download: bool, source: str | None = None):
         self.busy_with_model = True
         self.model_cancel = threading.Event()
-        self.generate_btn.configure(state="disabled")
-        self.setup_btn.configure(state="disabled")  # no setup while minutes or the model download run
+        self._set_busy(True)
         self.cancel_btn.configure(state="normal")
         self.progress["value"] = 0
         started = time.monotonic()
@@ -562,8 +617,7 @@ class App:
         run = _Run()
         self.cancel_event = run.cancel
         self.active_client = run
-        self.generate_btn.configure(state="disabled")
-        self.setup_btn.configure(state="disabled")  # no setup while minutes or the model download run
+        self._set_busy(True)
         self.cancel_btn.configure(state="normal")
         self.progress["value"] = 0
         self.run_started = time.monotonic()
@@ -743,8 +797,7 @@ class App:
                 self._log("Error: " + message[1])
                 messagebox.showerror("AI model", message[1])
     def _finish(self, status: str = "Ready.", color: str = "#000000"):
-        self.generate_btn.configure(state="normal")
-        self.setup_btn.configure(state="normal")
+        self._set_busy(False)
         self.cancel_btn.configure(state="disabled")
         self.run_started = None
         self.status.configure(text=status, fg=color)
@@ -832,8 +885,9 @@ class App:
         shown = tk.StringVar()
         ttk.Label(parent, textvariable=shown, foreground="#1D4ED8").grid(
             row=row + 2, column=0, columnspan=2, sticky="w", padx=8)
-        self.vars[key].trace_add("write", lambda *_: shown.set(_saved_summary(self.vars[key].get())))
-        shown.set(_saved_summary(self.vars[key].get()))
+        self.added_now[key] = []  # only what was added since this window opened is listed
+        self.shown_lines[key] = shown
+        shown.set(_saved_summary(self.vars[key].get(), []))
 
     def _add_to_list(self, key: str):
         """Move what was typed into the saved list (commas allowed for several at once)."""
@@ -843,8 +897,12 @@ class App:
             return "break"
         current = _split_entries(self.vars[key].get())
         known = {e.lower() for e in current}
-        current += [e for e in new if e.lower() not in known]
+        added = [e for e in new if e.lower() not in known]
+        current += added
         self.vars[key].set(", ".join(current))
+        self.added_now.setdefault(key, []).extend(added)
+        if key in self.shown_lines:
+            self.shown_lines[key].set(_saved_summary(self.vars[key].get(), self.added_now[key]))
         typed.set("")
         self._save_settings()
         return "break"
@@ -1141,7 +1199,7 @@ def _default_output(transcript_path: str) -> str:
     while candidate.exists():
         candidate = transcript.with_name(f"Minutes - {transcript.stem} ({number}).docx")
         number += 1
-    return str(candidate)
+    return os.path.normpath(str(candidate))
 
 
 def _open_file(path: str):
@@ -1164,19 +1222,22 @@ def _split_entries(text: str) -> list[str]:
     return [e.strip() for e in re.split(r"[,;]", text) if e.strip()]
 
 
-def _saved_summary(saved: str, limit: int = 90) -> str:
-    """'Saved (3): A, B, C' for under the names/acronyms box, shortened if long."""
-    entries = _split_entries(saved)
-    if not entries:
+def _saved_summary(saved: str, added: list[str], limit: int = 70) -> str:
+    """The blue line under the names/acronyms box: what was just added, and how many are saved in total."""
+    total = len(_split_entries(saved))
+    if not total:
         return "Nothing saved yet."
+    count = f"{total} saved in total"
+    if not added:
+        return f"{count}. Click Edit list... to see or change them."
     text, shown = "", 0
-    for e in entries:
+    for e in added:
         if text and len(text) + len(e) > limit:
             break
         text = f"{text}, {e}" if text else e
         shown += 1
-    more = len(entries) - shown
-    return f"Saved ({len(entries)}): {text}" + (f" ... and {more} more" if more else "")
+    more = len(added) - shown
+    return f"Added: {text}" + (f" and {more} more" if more else "") + f"   ({count})"
 
 
 def _in_camera_level(label: str) -> str:

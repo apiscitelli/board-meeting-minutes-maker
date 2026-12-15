@@ -53,12 +53,12 @@ The AI model and the computer test can't be skipped: the app needs both to make 
 
 In the window:
 
-1. Drag the transcript file onto the window, or click **Browse…** next to *Transcript*. The window then shows its length and how long it should take on this computer, for example *About 9,000 words. Estimated time on this computer: about 50 minutes.*
+1. Drag the transcript file onto the dashed box at the top of the window (it turns blue), or click **Browse…** next to *Transcript*. The window then shows its length and how long it should take on this computer, for example *About 9,000 words. Estimated time on this computer: about 50 minutes.*
 2. Optionally add the *Agenda* the same way. If you drag both files at once, the one with "agenda" in its name goes in *Agenda*.
 3. Fill in the organization name and meeting type (these are remembered for next time). Date and location are optional: if blank, they're taken from the transcript.
    To add, remove or reorder meeting types, click **Edit list…** next to *Meeting type*. You can also just type a meeting type that isn't in the list.
-   **More options...** holds the saved names and acronyms and the in-camera settings; the line next to it shows what is saved.
-4. Click **Generate minutes**. Progress shows in the window. You can use other programs meanwhile: the computer won't go to sleep while it works (the screen may still turn off), and when the minutes are ready you'll hear a sound and, if the window is in the background, get a Windows notification and a flashing taskbar button. You'll then be asked whether to open the document.
+   **More options...** holds the saved names and acronyms and the in-camera settings; the line next to it shows what is saved. Under each box, the blue line lists only what you added this time, with the total; **Edit list...** shows the whole list.
+4. Click **Generate minutes**. Progress shows in the window. While it works, everything except **Cancel**, **About** and **Show model activity** is greyed out. You can use other programs meanwhile: the computer won't go to sleep while it works (the screen may still turn off), and when the minutes are ready you'll hear a sound and, if the window is in the background, get a Windows notification and a flashing taskbar button. You'll then be asked whether to open the document.
 
 When the minutes are saved, the transcript, agenda, save location, date and location are cleared, ready for the next meeting. The minutes are saved next to the transcript as *Minutes - (transcript name).docx*; an existing file is never overwritten (a number is added instead).
 
