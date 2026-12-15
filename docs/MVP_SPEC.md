@@ -199,6 +199,8 @@ Stop and check in with Anthony at the end of each step.
   - Package/Identity/Publisher: `CN=F6B7E1F5-75CA-4B73-B53D-B65180DD48DA`
   - Package/Properties/PublisherDisplayName: `Anthony Piscitelli`
   - Package Family Name: `AnthonyPiscitelli.BoardMeetingMinutesMaker_2ennej33sr94a`; Store ID: `9P09JFJ35TF7`
+  - Package SID: `S-1-15-2-1795727929-4171173832-3285174727-2932801629-4011266731-805376875-605887012`
+  - Checked against Partner Center (Product identity page) on 15 Dec 2026: all match. Store deep link and web URL become available once the app is live.
 - DONE: recordings, French, a web version and the 8B model confirmed out of the MVP.
 - DONE: app icon chosen (changed 15 Dec 2026 because D2 looked like a save icon: a tilted page of minutes with a gold padlock on a round blue background, #1D4ED8 and #FBBF24). Source `assets/icon.svg`; `assets/icon.ico` and PNGs for the window; Store tile sizes are made from the SVG in step 8.
 - DONE: Anthony's PC has Intel graphics only (no separate card). It is the test machine for the Vulkan path on integrated graphics, the most common non-profit case; a laptop with an NVIDIA/AMD card is still needed in step 10.
