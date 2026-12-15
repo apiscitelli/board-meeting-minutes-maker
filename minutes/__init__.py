@@ -9,3 +9,10 @@ SUPPORT_EMAIL = "anthonyp@outlook.com"
 COPYRIGHT = "Copyright (C) 2026 Anthony Piscitelli"
 
 __version__ = "1.0.0"
+
+# Which build this is (commit and date), written by tools/build_app.py; "development" when run from source.
+try:
+    from ._build import BUILD
+except ImportError:
+    BUILD = "development"
+VERSION_TEXT = f"{__version__} (build {BUILD})"

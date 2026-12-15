@@ -10,6 +10,7 @@ and, next to it, the engine, icon, licences and sample files. Needs: pip install
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,7 @@ def main() -> int:
         # Optional extras of pypdf (images, encrypted PDFs) the app doesn't use.
         "--exclude-module", "PIL", "--exclude-module", "cryptography",
     ]
+    _write_build_id()
     version_file = BUILD / "version_info.txt"
     if sys.platform.startswith("win"):
         BUILD.mkdir(parents=True, exist_ok=True)
@@ -96,6 +98,19 @@ def _copy_licences(target: Path) -> None:
             shutil.copy2(tcl / "license.terms", target / "Tcl-Tk-license.terms")
     except Exception:  # licence copy is best effort; the list in THIRD_PARTY_LICENSES.md stays
         pass
+
+
+def _write_build_id() -> None:
+    """Record which commit and date this build is, so the About box and support report show it."""
+    import datetime
+    sha = os.environ.get("GITHUB_SHA", "")
+    if not sha:
+        try:
+            sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout
+        except OSError:
+            sha = ""
+    stamp = f"{(sha.strip() or 'local')[:7]}, {datetime.date.today():%d %b %Y}"
+    (ROOT / "minutes" / "_build.py").write_text(f'BUILD = "{stamp}"\n', encoding="utf-8")
 
 
 def _version_info() -> str:

@@ -19,7 +19,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from minutes import APP_NAME, COPYRIGHT, ISSUES_URL, SOURCE_URL, SUPPORT_EMAIL, __version__, eta
+from minutes import APP_NAME, COPYRIGHT, ISSUES_URL, SOURCE_URL, SUPPORT_EMAIL, VERSION_TEXT, __version__, eta
 from minutes import engine as engines
 from minutes import model_files, paths
 from minutes.engine import BACKEND_LABELS, LlamaServerEngine, choose_backend
@@ -285,7 +285,7 @@ class App:
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        self._log("Your meetings stay on this computer: nothing is sent to the cloud.")
+        self._log(f"{APP_NAME} {VERSION_TEXT}. Your meetings stay on this computer: nothing is sent to the cloud.")
         self._log("Choose a transcript, optionally an agenda, then click 'Generate minutes'.")
         self.vars["transcript"].trace_add("write", lambda *_: self._update_generate())
         for key in ("org_name", "meeting_type", "date", "location"):
@@ -1056,6 +1056,7 @@ class App:
         frame = ttk.Frame(win, padding=16)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text=f"{APP_NAME} {__version__}", font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=f"Build {VERSION_TEXT.split('(build ')[1].rstrip(')')}", foreground="#666").pack(anchor="w")
         ttk.Label(frame, justify="left", text=(
             "Meeting minutes, made privately on your own computer.\n\n"
             "The AI runs on this computer, not in the cloud. Your transcripts, agendas\n"
@@ -1100,7 +1101,7 @@ class App:
     def _report_text(self) -> str:
         settings = {k: self.vars[k].get() for k in SAVED_FIELDS}
         settings.update(speeds=self.speeds, speed_estimates=self.speed_estimates, setup_done=self.setup_done)
-        return applog.support_report(__version__, settings)
+        return applog.support_report(VERSION_TEXT, settings)
 
     def _email_support(self, parent):
         """Open a new email to support in the user's own email program, with the report in it.
@@ -1520,7 +1521,7 @@ def main():
         ttk.Style().theme_use("vista" if sys.platform.startswith("win") else "clam")
     except tk.TclError:
         pass
-    applog.info(f"App started: version {__version__}")
+    applog.info(f"App started: version {VERSION_TEXT}")
     App(root)
     root.mainloop()
 
