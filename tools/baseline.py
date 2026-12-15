@@ -275,12 +275,18 @@ def score(data, key: dict, doc_text: str, used_agenda: bool | None = None) -> di
         if found is not None:
             row["owner_ok"] = _has_name(actions[found]["owner"], ka["owner"])
             checks.append((f"Action owner: {ka['name']}", row["owner_ok"], ""))
+            if "confirm" in ka:
+                row["confirm_ok"] = bool(actions[found].get("confirm")) == ka["confirm"]
+                checks.append((f"Action marked to confirm: {ka['name']}" if ka["confirm"]
+                               else f"Action not marked to confirm: {ka['name']}", row["confirm_ok"], ""))
         action_rows.append(row)
     used_actions = set(action_pairs.values())
-    extra_actions = [a["task"] for i, a in enumerate(actions) if i not in used_actions]
+    extra_actions = [a["task"] + (" [confirm action item]" if a.get("confirm") else "")
+                     for i, a in enumerate(actions) if i not in used_actions]
     for idea in key.get("not_actions", []):
         # Ideas that were discussed but that nobody took on must not become action items.
-        listed = any(_matches(a["task"], idea["keywords"]) for a in actions)
+        # Listed but marked [confirm action item] is acceptable: the secretary is asked to check it.
+        listed = any(_matches(a["task"], idea["keywords"]) and not a.get("confirm") for a in actions)
         checks.append((f"Not an action item: {idea['name']}", not listed, ""))
 
     people = " | ".join(info.present + info.guests).lower()
@@ -358,7 +364,8 @@ def describe(minutes: Minutes) -> dict:
         "sections": [s.heading for s in minutes.sections],
         "motions": [{"section": s.heading, "text": m.text, "moved_by": m.moved_by, "seconded_by": m.seconded_by,
                      "result": m.result, "vote": m.vote_details} for s in minutes.sections for m in s.motions],
-        "actions": [{"task": a.task, "owner": a.owner, "due": a.due} for a in minutes.all_action_items()],
+        "actions": [{"task": a.task, "owner": a.owner, "due": a.due, "confirm": a.confirm}
+                    for a in minutes.all_action_items()],
     }
 
 

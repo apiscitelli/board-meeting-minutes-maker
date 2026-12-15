@@ -105,8 +105,9 @@ CHUNK_SCHEMA = {
                         "type": "array",
                         "items": {
                             "type": "object",
-                            "properties": {"quote": _STR, "task": _STR, "owner": _STR, "due": _STR},
-                            "required": ["quote", "task", "owner", "due"],
+                            "properties": {"quote": _STR, "task": _STR, "owner": _STR, "due": _STR,
+                                           "firm": {"type": "boolean"}},
+                            "required": ["quote", "task", "owner", "due", "firm"],
                         },
                     },
                 },
@@ -149,13 +150,15 @@ sections: one entry per {unit} discussed in this excerpt, in the order discussed
   "Unclear" only if the excerpt does not show the outcome.
   vote_details: counts, "majority in favour", or abstentions, only if stated.
 - decisions: agreements reached without a formal motion (for example consensus or direction to staff).
-- action_items: only FIRM commitments: a specific person or committee clearly said they will do a task
-  after the meeting, or was asked and agreed. Small follow-ups count (sending a form or document, filing a
-  return, contacting someone, booking a room, circulating a draft). Look for words such as "I'll",
-  "I will", "I can do that", or a request ("can you", "will you") that the person accepts.
-  NOT action items: ideas and suggestions ("we should", "maybe we could", "it would be good to"), even if
-  others agree they are good ideas, unless a specific person or committee then takes the task on;
-  general advice to all members; things already done; ongoing duties.
+- action_items: tasks a specific person or committee will do after the meeting: they said they will
+  ("I'll", "I will", "I can do that"), or were asked ("can you", "will you") and agreed. Small follow-ups
+  count (sending a form or document, filing a return, contacting someone, booking a room, circulating a
+  draft). Do not miss these.
+  firm = true if the person clearly took the task on; firm = false if it is unclear (for example "maybe
+  I'll look into it", or the group agreed someone should do it but nobody clearly said yes).
+  NOT action items: ideas and suggestions ("we should", "maybe we could", "it would be good to") that
+  nobody took on, even if others agree they are good ideas; general advice to all members; things
+  already done; ongoing duties.
   If one person takes on several related steps or ideas toward the same goal, list ONE action item that
   covers them all, not one per step.
   quote = the sentence where the task was taken on or assigned, copied from the transcript.
@@ -180,8 +183,9 @@ ACTIONS_SCHEMA = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"quote": _STR, "task": _STR, "owner": _STR, "due": _STR},
-                "required": ["quote", "task", "owner", "due"],
+                "properties": {"quote": _STR, "task": _STR, "owner": _STR, "due": _STR,
+                               "firm": {"type": "boolean"}},
+                "required": ["quote", "task", "owner", "due", "firm"],
             },
         },
     },
@@ -197,16 +201,18 @@ def actions_prompt(context: str, excerpt: str, names_note: str = "") -> str:
         "often start with \"I'll\", \"I will\" or \"I can do that\", or are requests such as \"can you\" or "
         "\"will you\" that the person accepts. Small follow-ups count, such as sending a form or document, "
         "filing a return, booking a room or contacting someone.\n"
-        "Leave out: ideas and suggestions (\"we should\", \"maybe we could\", \"it would be good to\") even if "
-        "people agree they are good ideas, unless a specific person or committee then takes the task on; "
-        "general advice to everyone; things already done; ongoing duties; the meeting's own votes; and "
-        "accepting a nomination, election or position.\n"
+        "Leave out: ideas and suggestions (\"we should\", \"maybe we could\", \"it would be good to\") that "
+        "nobody took on, even if people agree they are good ideas; general advice to everyone; things "
+        "already done; ongoing duties; the meeting's own votes; and accepting a nomination, election or "
+        "position.\n"
         "If one person takes on several related steps or ideas toward the same goal, list ONE action item "
-        "that covers them all, not one per step. When unsure whether something was firmly agreed, leave it "
-        "out.\n"
+        "that covers them all, not one per step.\n"
+        "Do not miss real tasks. If it is unclear whether a person firmly took a task on (for example "
+        "\"maybe I'll look into it\", or the group agreed someone should do it but nobody clearly said yes), "
+        "include it with firm = false. Otherwise firm = true.\n"
         "For each: quote = the sentence where the task was taken on or assigned, copied from the transcript; "
         "task = what will be done, starting with a verb; owner = who will do it (empty if not clear); "
-        "due = the deadline if one was said, otherwise empty.\n"
+        "due = the deadline if one was said, otherwise empty; firm = true or false as described above.\n"
         "If there are none, return an empty list.\n\n"
         + (f"PREVIOUS CONTEXT (already processed; do not list tasks from it):\n{context}\n\n" if context else "")
         + f"TRANSCRIPT EXCERPT:\n{excerpt}"

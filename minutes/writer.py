@@ -14,6 +14,7 @@ from docx.shared import Inches, Pt, RGBColor
 from .pipeline import Minutes, Motion, Section, is_adjournment, is_call_to_order
 
 TBC = "[to be confirmed]"
+CONFIRM_ACTION = "[confirm action item]"
 GREY = RGBColor(0x59, 0x59, 0x59)
 
 
@@ -119,7 +120,8 @@ def write_docx(minutes: Minutes, path: str | Path) -> Path:
         for i, item in enumerate(actions, start=1):
             row = table.add_row().cells
             row[0].text = str(i)
-            row[1].text = item.task
+            row[1].text = ""
+            _add_text(row[1].paragraphs[0], item.task + (f" {CONFIRM_ACTION}" if item.confirm else ""))
             _add_text(row[2].paragraphs[0], item.owner or TBC)
             row[3].text = item.due or "—"
             row[4].text = item.section
@@ -222,6 +224,8 @@ def _write_section_body(doc: Document, section: Section) -> None:
             detail += f" – {item.owner}"
         if item.due:
             detail += f" (by {item.due})"
+        if item.confirm:
+            detail += f" {CONFIRM_ACTION}"
         _add_text(p, detail)
 
 

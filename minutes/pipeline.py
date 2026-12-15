@@ -45,6 +45,7 @@ class ActionItem:
     due: str = ""
     section: str = ""
     quote: str = ""  # the transcript words where the task was taken on, when the model gave them
+    confirm: bool = False  # unclear whether anyone firmly took it on: the minutes ask the secretary to check
 
 
 @dataclass
@@ -168,11 +169,11 @@ def generate_minutes(
             if not isinstance(sec, dict):
                 continue
             # An action item must quote the words where someone took it on.
-            # Ideas and suggestions ("we should...") are not action items unless someone took them on.
+            # Ideas and suggestions ("we should...") that nobody took on are not action items.
             sec["action_items"] = [a for a in sec.get("action_items") or []
                                    if isinstance(a, dict) and checks.quote_supported(
                                        str(a.get("quote", "")), context + "\n" + excerpt)
-                                   and not _is_tentative(a)]
+                                   and _keep_action(a)]
             ref = str(sec.get("agenda_item", "")).strip()
             raw_sections.append((ref, sec))
             chunk_sections.append(sec)
@@ -224,6 +225,10 @@ def generate_minutes(
     progress(0.99, "Checking names, figures and dates against the transcript...")
     _use_known_names(sections, info, speakers)
     counts = checks.verify(sections, info, transcript, agenda or "")
+    to_confirm = sum(1 for s in sections for a in s.action_items if a.confirm)
+    if to_confirm:
+        progress(0.99, f"  Marked {to_confirm} action item(s) [confirm action item]: it was not clear "
+                       "that anyone firmly took them on.")
     if counts["names_removed"] or counts["figures_flagged"] or counts["date_removed"]:
         progress(0.99, f"  Left {counts['names_removed'] + counts['date_removed']} unsupported name(s) or date(s) "
                        f"as [to be confirmed]; marked {counts['figures_flagged']} figure(s) to check.")
@@ -407,11 +412,47 @@ _FIRM = re.compile(
     re.I)
 
 
+# A commitment hedged as it is made ("maybe I'll...", "I might...", "I could try to...").
+_HEDGED_COMMITMENT = re.compile(
+    r"\b(?:(?:maybe|perhaps|probably|possibly)\s+(?:i|we)(?:'ll|\s+will|\s+can|\s+could)|"
+    r"i\s+(?:might|could|may)\s+(?:try|look|be\s+able|check|ask|reach|call|see)|i'll\s+try|"
+    r"i\s+can\s+try|if\s+i\s+(?:have|get|find)\s+(?:time|a\s+chance))\b", re.I)
+
+
+# A clear yes ("yes, I'll do that", "sure, I will") settles it, whatever came before.
+_CLEAR_YES = re.compile(r"\b(?:yes|yep|sure|absolutely|definitely|will\s+do)\b[^.?!]*?\b(?:i'll|i\s+will)\b|"
+                        r"\bi'll\s+(?:do\s+(?:that|it)|take\s+(?:that|it|care))\b", re.I)
+
+
 def _is_tentative(action: dict) -> bool:
     """True when the quoted words are an idea or suggestion ("maybe we should...") with nobody
-    taking the task on."""
+    taking the task on, or a commitment hedged as it was made ("maybe I'll...")."""
     quote = str(action.get("quote", "")).replace("\u2019", "'").replace("\u2018", "'")
-    return bool(quote and _TENTATIVE.search(quote) and not _FIRM.search(quote))
+    if not quote:
+        return False
+    if _CLEAR_YES.search(quote):
+        return False
+    return bool(_HEDGED_COMMITMENT.search(quote) or (_TENTATIVE.search(quote) and not _FIRM.search(quote)))
+
+
+_NOBODY = {"", "we", "us", "everyone", "everybody", "all", "all members", "members", "the group", "group",
+           "someone", "somebody", "anyone", "tbd", "n/a", "none", "unknown"}
+
+
+def _keep_action(action: dict) -> bool:
+    """Decide what to do with an action item the model found. A suggestion nobody took on is dropped.
+    One that sounds tentative, or that the model itself was unsure of, is kept but marked for the
+    secretary to confirm, so real tasks are not lost."""
+    tentative = _is_tentative(action)
+    owner = str(action.get("owner", "")).strip().lower()
+    if tentative and owner in _NOBODY:
+        return False
+    firm = action.get("firm", True)
+    if isinstance(firm, str):
+        firm = firm.strip().lower() not in ("false", "no", "0")
+    if tentative or not firm:
+        action["firm"] = False
+    return True
 
 
 def _is_meeting_business(action: dict, chunk_sections: list[dict]) -> bool:
@@ -454,7 +495,7 @@ def _add_separate_actions(client, context: str, excerpt: str, names_note: str, c
             continue
         quote = str(action.get("quote", ""))
         if (not checks.quote_supported(quote, excerpt) or _is_meeting_business(action, chunk_sections)
-                or _is_tentative(action)):
+                or not _keep_action(action)):
             continue
         words = _content_words(str(action.get("task", "")) + " " + quote)
         def action_words(a: dict) -> set[str]:
@@ -763,7 +804,7 @@ def _add_content(section: Section, data: dict) -> None:
         if isinstance(a, dict) and _clean(a.get("task")):
             section.action_items.append(ActionItem(
                 task=_clean(a.get("task")), owner=_clean(a.get("owner")), due=_clean(a.get("due")),
-                quote=_clean(a.get("quote"))))
+                quote=_clean(a.get("quote")), confirm=a.get("firm") is False))
 
 
 def _similar(a: str, b: str, threshold: float) -> bool:
@@ -808,6 +849,7 @@ def _dedupe(section: Section) -> None:
             match.task = _join_tasks(match.task, a.task)
         match.owner = match.owner or a.owner
         match.due = match.due or a.due
+        match.confirm = match.confirm and a.confirm  # firm if either report was firm
     section.action_items = actions
 
 
@@ -916,6 +958,7 @@ def _dedupe_across_sections(sections: list[Section]) -> None:
             else:
                 match.owner = match.owner or item.owner
                 match.due = match.due or item.due
+                match.confirm = match.confirm and item.confirm
                 section.action_items.remove(item)
 
 

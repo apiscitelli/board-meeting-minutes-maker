@@ -364,3 +364,35 @@ def test_different_people_keep_separate_action_items():
     ])
     _dedupe(section)
     assert len(section.action_items) == 2
+
+
+def test_unclear_action_items_are_kept_and_marked():
+    from minutes.pipeline import _keep_action
+    # An idea nobody took on is dropped.
+    assert not _keep_action({"quote": "Maybe we should do a newsletter at some point.", "owner": ""})
+    assert not _keep_action({"quote": "We could ask the city for a grant.", "owner": "everyone"})
+    # A tentative task with someone named is kept, marked to confirm.
+    item = {"quote": "Maybe I'll look into the rain barrels.", "owner": "Farida", "firm": True}
+    assert _keep_action(item) and item["firm"] is False
+    # The model itself unsure: kept, marked.
+    item = {"quote": "Gus, you'll look at grants?", "owner": "Gus", "firm": "false"}
+    assert _keep_action(item) and item["firm"] is False
+    # A firm task stays firm.
+    item = {"quote": "I'll send the form by Friday.", "owner": "Lena", "firm": True}
+    assert _keep_action(item) and item["firm"] is True
+
+
+def test_confirm_mark_in_minutes(tmp_path):
+    import docx
+    from minutes.pipeline import ActionItem, MeetingInfo, Minutes, Section
+    from minutes.writer import write_docx
+    section = Section(number="1", title="Water bill", action_items=[
+        ActionItem(task="Look into rain barrels", owner="Farida Haddad", confirm=True),
+        ActionItem(task="Call the city", owner="Farida Haddad")])
+    out = tmp_path / "m.docx"
+    write_docx(Minutes(org_name="Garden", meeting_type="Board of Directors Meeting", info=MeetingInfo(), sections=[section], used_agenda=False), out)
+    text = "\n".join(p.text for p in docx.Document(out).paragraphs)
+    table = "\n".join(c.text for t in docx.Document(out).tables for r in t.rows for c in r.cells)
+    assert "Look into rain barrels – Farida Haddad [confirm action item]" in text
+    assert "Call the city – Farida Haddad" in text and "Call the city – Farida Haddad [" not in text
+    assert "Look into rain barrels [confirm action item]" in table
