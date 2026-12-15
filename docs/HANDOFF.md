@@ -11,10 +11,17 @@ Store (MSIX), bundled llama.cpp `llama-server`, **Qwen3 4B only**, no Ollama, no
 ## Repository
 - **apiscitelli/board-meeting-minutes-maker** (private for now; Anthony makes it public when ready).
   Work is on `main`. It started from one clean commit on 15 Dec 2026, with no earlier history.
-  The old `apiscitelli/meeting-minutes` repo is to be deleted by Anthony.
+  The old `apiscitelli/meeting-minutes` repo is archived (private); Anthony may delete it later. The old
+  code folder was removed from the public `apiscitelli/apiscitelli` session branch and its PR closed.
 - **GitHub Actions** (`.github/workflows/windows.yml`), on every push to main: tests on Windows, downloads the
-  pinned engine, runs the real engine with a small model (`tools/smoke_test_engine.py`), and uploads the
-  test folder **BoardMeetingMinutesMaker-test** (app + engine; needs Python on the PC).
+  pinned engine, packages the app with PyInstaller (`tools/build_app.py`, `--onedir --windowed`), runs the
+  packaged .exe's self-test with a small model, and uploads **BoardMeetingMinutesMaker-Windows**: a zip
+  of the program folder that runs **without Python** (unsigned, so SmartScreen asks once).
+- **Self-test** (`minutes/selftest.py`): `"Board Meeting Minutes Maker.exe" --self-test MODEL REPORT` checks
+  the engine choice, a JSON reply, a full sample-meeting run saved as Word and read back, and that the
+  engine closes when the app is killed (`--hold-engine` helper). `tools/smoke_test_engine.py` runs the same
+  from source. Packaging gotcha found by it: python-docx opens `docx/parts/../templates`, so the build
+  creates an empty `_internal/docx/parts` folder.
 - Transcripts usually come from **Otter**, Zoom or a similar app.
 
 ## Privacy rule (Anthony's requirement)

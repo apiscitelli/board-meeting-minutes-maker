@@ -185,7 +185,7 @@ Stop and check in with Anthony at the end of each step.
 5. Main-window additions: estimate, progress, keep-awake, notification, DRAFT header (6).
 6. VTT import (7) and in-camera handling (8).
 7. Errors, logs, support report (9). No Advanced settings (10).
-8. PyInstaller + MSIX packaging, local install test, WACK (11.1–11.3).
+8. PyInstaller + MSIX packaging, local install test, WACK (11.1–11.3). *(PyInstaller part done early, 15 Dec 2026, so testers need no Python: `tools/build_app.py` and the Actions zip.)*
 9. Docs and Store listing materials (11.4–12).
 10. Hardware testing on three laptops (13), then Anthony submits to the Store.
 

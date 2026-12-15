@@ -23,20 +23,22 @@ Anything the transcript doesn't make clear (e.g. who seconded a motion) is writt
 
 This version runs on **Windows** (10 or 11, 64-bit).
 
-*The Microsoft Store version will need no setup at all. Until then, the test version needs Python:*
+*The Microsoft Store version will install with one click. Until then, the test version is a zip file;
+nothing else needs installing (no Python).*
 
-1. **Python 3.10 or newer** – from python.org.
-   On Windows, tick **"Add python.exe to PATH"** during installation.
-2. **Download the test version**: on GitHub, open **Actions → Windows build**, click the latest run with a
-   green tick, and download **BoardMeetingMinutesMaker-test** at the bottom. Unzip it. It includes the
-   AI engine (the `engine` folder).
+1. **Download the test version**: on GitHub, open **Actions → Windows build**, click the latest run with a
+   green tick, and download **BoardMeetingMinutesMaker-Windows** at the bottom.
+2. **Unzip it** (right-click → *Extract All…*), for example into *Documents*. Keep the folder together:
+   the program needs the files next to it.
 3. You need about **5 GB of free disk space** and at least **8 GB of memory**.
 
 ## Running it
 
-- **Windows:** double-click `run_windows.bat`.
+Open the folder **Board Meeting Minutes Maker** and double-click **Board Meeting Minutes Maker.exe**.
+To make it easier to find, right-click it → *Show more options* → *Send to* → *Desktop (create shortcut)*.
 
-The first start takes a minute to install two small libraries (`python-docx`, `pypdf`). After that it opens straight away.
+The test version is not yet signed, so the first time Windows may say **"Windows protected your PC"**.
+Click **More info**, then **Run anyway**. (The Microsoft Store version won't show this.)
 
 **The first time you click Generate minutes**, the app asks to download its AI model (about 2.5 GB, once). If the download is interrupted, it continues where it stopped. If that computer has no internet, you can copy the file `Qwen3-4B-Q4_K_M.gguf` from another computer instead (from https://huggingface.co/Qwen/Qwen3-4B-GGUF) and choose it when asked. Then the app tests once whether this computer's graphics card or its processor runs the AI faster, and remembers the answer.
 

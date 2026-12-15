@@ -15,7 +15,8 @@ or later (see `LICENSE`). It uses the following open-source software, each under
 | pypdf (reads PDF files) | BSD-3-Clause | https://github.com/py-pdf/pypdf |
 | llama.cpp `llama-server`, the built-in AI engine: release **b13304**, Windows x64 Vulkan and CPU builds (pinned by SHA-256 in `tools/fetch_engine.py`) | MIT (full text: `licenses/llama.cpp-MIT.txt`) | https://github.com/ggml-org/llama.cpp |
 | LLVM OpenMP runtime (`libomp.dll`, part of the llama.cpp Windows builds) | Apache-2.0 with LLVM exception (`LICENSE-LLVM-OpenMP`, next to the engine) | https://openmp.llvm.org |
+| PyInstaller bootloader (starts the packaged program) | GPL-2.0 with the PyInstaller bootloader exception, which allows it in programs under any licence | https://pyinstaller.org |
 | Qwen3 4B language model (GGUF, Q4_K_M) | Apache-2.0 | Downloaded on first run from Qwen's official Hugging Face page, not shipped in the package. https://huggingface.co/Qwen/Qwen3-4B-GGUF |
 
-This list is updated whenever a dependency is added or removed. The full licence texts are
-available at the websites above and will be included in the packaged app.
+This list is updated whenever a dependency is added or removed. The packaged app includes the
+full licence texts in its `licenses` folder, next to the program.

@@ -10,3 +10,5 @@ tests/fixtures/real/
 
 # Windows engine builds (tools/fetch_engine.py downloads them; the build adds them to the package)
 engine/
+dist/
+build/

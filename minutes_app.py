@@ -605,7 +605,7 @@ class App:
             "Deleting settings.json there resets the app.")).pack(anchor="w")
         ttk.Button(frame, text="Open that folder", command=lambda: _open_file(str(paths.data_dir()))).pack(
             anchor="w", pady=(4, 0))
-        here = Path(__file__).resolve().parent
+        here = paths.program_dir()
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
         ttk.Button(buttons, text="View licence",
@@ -828,7 +828,7 @@ def _open_file(path: str):
         pass
 
 
-ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+ASSETS_DIR = str(paths.program_dir() / "assets")
 
 
 def _set_window_icon(root):
@@ -856,4 +856,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] in ("--self-test", "--hold-engine"):
+        from minutes import selftest
+        sys.exit(selftest.main(sys.argv[1:]))
     main()

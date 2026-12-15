@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Windows build check: tests, the real bundled engine with a small model, and a test zip to try on a PC.
+# Windows build: tests, then the packaged app (no Python needed) with a self-test using a small model,
+# and a zip of the app to try on a PC.
 name: Windows build
 
 on:
@@ -13,7 +14,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -40,27 +41,30 @@ jobs:
           $hash = (Get-FileHash "$env:RUNNER_TEMP\small.gguf" -Algorithm SHA256).Hash.ToLower()
           if ($hash -ne "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031") { throw "checksum mismatch: $hash" }
 
-      - name: Engine check
+      - name: Package the app (no Python needed to run it)
+        run: |
+          python -m pip install pyinstaller==6.22.3
+          python tools/build_app.py
+
+      - name: Self-test of the packaged app
+        shell: pwsh
         env:
           MEETING_MINUTES_DATA: ${{ runner.temp }}\appdata
-        run: python tools/smoke_test_engine.py "${{ runner.temp }}\small.gguf"
+        run: |
+          $exe = "dist\Board Meeting Minutes Maker\Board Meeting Minutes Maker.exe"
+          $report = "$env:RUNNER_TEMP\selftest.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--self-test", "`"$env:RUNNER_TEMP\small.gguf`"", "`"$report`"" -Wait -PassThru
+          Get-Content $report -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "self-test failed (exit code $($p.ExitCode))" }
+          if (Get-Process llama-server -ErrorAction SilentlyContinue) { throw "an engine was left running" }
 
       - name: Engine log
         if: always()
         shell: pwsh
         run: Get-Content "$env:RUNNER_TEMP\appdata\logs\engine.log" -Tail 60 -ErrorAction SilentlyContinue
 
-      - name: Make the test folder
-        shell: pwsh
-        run: |
-          $out = "$env:RUNNER_TEMP\BoardMeetingMinutesMaker-test"
-          git archive --format=zip -o "$env:RUNNER_TEMP\src.zip" HEAD
-          Expand-Archive "$env:RUNNER_TEMP\src.zip" -DestinationPath $out
-          Copy-Item -Recurse engine "$out\engine"
-          Remove-Item -Recurse -Force "$out\tests", "$out\.github", "$out\docs\baseline-results" -ErrorAction SilentlyContinue
-
       - uses: actions/upload-artifact@v4
         with:
-          name: BoardMeetingMinutesMaker-test
-          path: ${{ runner.temp }}\BoardMeetingMinutesMaker-test
-          retention-days: 14
+          name: BoardMeetingMinutesMaker-Windows
+          path: dist
+          retention-days: 30
