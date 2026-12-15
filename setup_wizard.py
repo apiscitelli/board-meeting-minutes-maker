@@ -20,6 +20,14 @@ from minutes.engine import BACKEND_LABELS
 from minutes.llm_client import EngineError, RequestAborted
 from minutes.pipeline import Cancelled
 
+
+def ui_scale(root):
+    """How much bigger than a standard 96-dpi screen this one is (same as in minutes_app)."""
+    try:
+        return max(1.0, root.winfo_fpixels("1i") / 96.0)
+    except tk.TclError:
+        return 1.0
+
 PAGES = ["Welcome", "Computer check", "AI model", "Test this computer", "Your organization"]
 SLOW_HOUR = 45 * 60  # a one-hour meeting taking longer than this is "slow"
 GREEN, ORANGE, RED, GREY = "#1a7f37", "#b35900", "#c00000", "#555555"
@@ -32,7 +40,8 @@ class SetupWizard:
         self.first_run = first_run
         self.win = tk.Toplevel(app.root)
         self.win.title(f"Set up {APP_NAME}")
-        self.win.minsize(640, 460)
+        self._k = ui_scale(app.root)
+        self.win.minsize(int(640 * self._k), int(460 * self._k))
         self.win.protocol("WM_DELETE_WINDOW", self._close)
         self.messages: queue.Queue = queue.Queue()
         self.cancel = threading.Event()
@@ -89,7 +98,7 @@ class SetupWizard:
             row=0, column=0, sticky="w", pady=(0, 10))
 
     def _text(self, row: int, text: str, **kw):
-        label = ttk.Label(self.body, text=text, justify="left", wraplength=580, **kw)
+        label = ttk.Label(self.body, text=text, justify="left", wraplength=int(580 * self._k), **kw)
         label.grid(row=row, column=0, sticky="w", pady=(0, 8))
         return label
 
@@ -118,7 +127,7 @@ class SetupWizard:
                 row=row, column=2, sticky="w", padx=(10, 0))
             row += 1
             if line.advice:
-                ttk.Label(grid, text=line.advice, foreground=ORANGE, wraplength=520, justify="left").grid(
+                ttk.Label(grid, text=line.advice, foreground=ORANGE, wraplength=int(520 * self._k), justify="left").grid(
                     row=row, column=1, columnspan=2, sticky="w", pady=(0, 6))
                 row += 1
         if all(line.ok for line in lines):

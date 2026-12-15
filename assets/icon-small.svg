@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The app icon redrawn on a 32-pixel grid so it stays sharp at 20-40 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="geometricPrecision"><circle cx="16" cy="16" r="16" fill="#1D4ED8"/>
+<path d="M6 4h10l4 4v14H6z" fill="#fff"/><path d="M16 4v4h4z" fill="#BFDBFE"/><rect x="8" y="10" width="7" height="2" fill="#1D4ED8"/><rect x="8" y="14" width="9" height="2" fill="#BFDBFE"/>
+<circle cx="21.5" cy="21.5" r="9.5" fill="#1D4ED8"/><path d="M18 20v-2a3 3 0 0 1 6 0v2" stroke="#FBBF24" stroke-width="2" fill="none"/><rect x="15" y="19" width="12" height="10" rx="1.5" fill="#FBBF24"/><rect x="20" y="22" width="2" height="4" fill="#1D4ED8"/></svg>

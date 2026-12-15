@@ -72,7 +72,8 @@ class App:
     def __init__(self, root: tk.Tk):
         self.root = root
         root.title("Board Meeting Minutes Maker")
-        root.minsize(640, 560)
+        k = ui_scale(root)
+        root.minsize(int(640 * k), int(560 * k))
 
         self.vars = {
             "transcript": tk.StringVar(),
@@ -900,13 +901,39 @@ def _open_file(path: str):
 ASSETS_DIR = str(paths.program_dir() / "assets")
 
 
+def _make_dpi_aware():
+    """Tell Windows the app draws itself at the screen's real resolution.
+
+    Without this, on laptops set to 125% or 150% display scaling, Windows
+    stretches the window like a photo, so the text and the title-bar icon look
+    blurry and pixelated."""
+    if not sys.platform.startswith("win"):
+        return
+    import ctypes
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)  # Windows 8.1 and later
+    except (AttributeError, OSError):
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except (AttributeError, OSError):
+            pass
+
+
+def ui_scale(root):
+    """How much bigger than a standard 96-dpi screen this one is (1.0, 1.25, 1.5...)."""
+    try:
+        return max(1.0, root.winfo_fpixels("1i") / 96.0)
+    except tk.TclError:
+        return 1.0
+
+
 def _set_window_icon(root):
     """Show the app icon in the title bar and taskbar. A missing icon is not an error."""
     try:
         if sys.platform.startswith("win"):
             root.iconbitmap(default=os.path.join(ASSETS_DIR, "icon.ico"))
         else:
-            icons = [tk.PhotoImage(file=os.path.join(ASSETS_DIR, f"icon-{n}.png")) for n in (256, 32, 16)]
+            icons = [tk.PhotoImage(file=os.path.join(ASSETS_DIR, f"icon-{n}.png")) for n in (256, 48, 32, 16)]
             root.iconphoto(True, *icons)
             root._icons = icons  # keep a reference so Tk doesn't drop the images
     except (tk.TclError, OSError):
@@ -914,6 +941,7 @@ def _set_window_icon(root):
 
 
 def main():
+    _make_dpi_aware()
     root = tk.Tk()
     _set_window_icon(root)
     try:
