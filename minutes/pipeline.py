@@ -145,7 +145,8 @@ def generate_minutes(
     # In-camera sessions are always looked for. Unless they are to be written like any other item,
     # in the same document, they are taken out and written up on their own, at the chosen level.
     level = settings.in_camera if settings.in_camera in incamera.LEVELS else "brief"
-    detection = incamera.find_sessions(transcript, [s.title for s in agenda_sections])
+    detection = incamera.find_sessions(transcript, [s.title for s in agenda_sections],
+                                       [s.number for s in agenda_sections])
     for session in detection.sessions:
         when = (f": {session.start_time}" + (f" to {session.end_time}" if session.end_time else "")
                 if session.start_time else "")
@@ -259,10 +260,10 @@ def generate_minutes(
             for session, section in zip(detection.sessions, in_camera_sections):
                 marker = Section(number="", title=incamera.TITLE,
                                  paragraphs=[incamera.open_session_sentence(session)])
-                _place_in_camera(sections, marker)
+                _place_in_camera(sections, marker, session.ends_meeting)
         else:
-            for section in in_camera_sections:
-                _place_in_camera(sections, section)
+            for session, section in zip(detection.sessions, in_camera_sections):
+                _place_in_camera(sections, section, session.ends_meeting)
             in_camera_sections = []
     elif detection.unclear and not detection.sessions and level != "normal":
         _place_in_camera(sections, Section(number="", title=incamera.TITLE, paragraphs=[incamera.UNCLEAR_NOTE]))
@@ -329,9 +330,10 @@ def _in_camera_section(client, excerpt: str, session, level: str, names_note: st
     return section
 
 
-def _place_in_camera(sections: list[Section], new: Section) -> None:
+def _place_in_camera(sections: list[Section], new: Section, ends_meeting: bool = False) -> None:
     """Put an in-camera section where it happened: on the agenda's in-camera item if there is one,
-    otherwise after the item where the board moved in camera, otherwise before the adjournment."""
+    otherwise after the item where the board moved in camera, otherwise before the adjournment
+    (or after it, when the closed session came at the end of the meeting)."""
     slot = next((s for s in sections if incamera.is_in_camera_title(s.title)
                  and not (s.paragraphs and s.paragraphs[0].startswith("The board "))), None)
     if slot is not None:
@@ -339,6 +341,12 @@ def _place_in_camera(sections: list[Section], new: Section) -> None:
         # Anything the open-session reading filed here (e.g. the motion to go in camera) stays.
         new.motions = slot.motions + [m for m in new.motions if m not in slot.motions]
         sections[sections.index(slot)] = new
+        return
+    if ends_meeting:
+        if not any(is_adjournment(s.title) for s in sections):
+            sections.append(Section(number="", title="Adjournment"))
+        last = max(i for i, s in enumerate(sections) if is_adjournment(s.title))
+        sections.insert(last + 1, new)
         return
     after = next((i for i, s in enumerate(sections)
                   if any(re.search(r"\bcamera\b|closed session", m.text, re.I) for m in s.motions)), None)

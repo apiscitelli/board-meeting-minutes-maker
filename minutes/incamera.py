@@ -31,7 +31,8 @@ _INTO = r"(?:(?:in)?to\s+|in\s+)?(?:(?:an?|the|our)\s+)?"
 # "I move that we go in camera", "move in-camera", "we'll move into a closed session",
 # "go to private session", "we are now in camera", "the closed session begins", "start the in-camera portion".
 _ENTER = re.compile(
-    rf"\b(?:mov\w*|go(?:es|ing)?|went|proceed\w*|recess\w*|meet|met|enter\w*|convene\w*|retir\w*|break\w*)\s+"
+    rf"\b(?:mov\w*|go(?:es|ing)?|went|proceed\w*|recess\w*|meet|met|enter\w*|convene\w*|retir\w*|break\w*|"
+    rf"adjourn\w*)\s+"
     rf"{_INTO}{_TERM}\b|"
     rf"\bwe(?:'re|\s+are|'ll\s+be|\s+will\s+be)\s+(?:now\s+)?in\s+{_INTO}{_TERM}\b|"
     rf"\b{_TERM}\s+(?:session\s+|portion\s+)?(?:now\s+)?(?:begins|has\s+begun|is\s+now\s+open|starts|now)\b|"
@@ -66,6 +67,7 @@ class Session:
     start_time: str = ""
     end_time: str = ""
     clear: bool = True  # False: the end could not be found, so it may include too much or too little
+    ends_meeting: bool = False  # "adjourn to in camera", or in camera after the regular meeting adjourned
 
 
 @dataclass
@@ -92,7 +94,64 @@ def _time_near(lines: list[str], index: int, span: int = 3) -> str:
     return ""
 
 
-def find_sessions(transcript: str, agenda_titles: list[str] | None = None) -> Detection:
+_NEXT_ITEM = re.compile(r"\b(?:next|following)\s+(?:item|agenda\s+item|topic|thing)\b|\bnext\s+on\s+(?:the|our)\s+"
+                        r"agenda\b|\bmov(?:e|ing)\s+on\b|\bon\s+to\s+(?:item|number)\b", re.I)
+_WORD_NUMBERS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine",
+                 10: "ten", 11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen"}
+_SMALL = {"the", "and", "for", "from", "with", "of", "to", "a", "an", "on", "in", "item", "items", "other"}
+
+
+def _refers_to_item(line: str, number: str, title: str) -> bool:
+    """Does this line name the agenda item, by its number ("item 7", "number seven") or its title?"""
+    said = _said(line)
+    if number:
+        main = number.split(".")[0].strip()
+        forms = [re.escape(number.strip())]
+        if main.isdigit() and int(main) in _WORD_NUMBERS and "." not in number:
+            forms.append(_WORD_NUMBERS[int(main)])
+        if re.search(rf"\b(?:item|number|no\.?)\s*#?\s*(?:{'|'.join(forms)})\b", said, re.I):
+            return True
+    words = [w for w in re.findall(r"[a-z']+", title.lower()) if len(w) > 2 and w not in _SMALL]
+    if not words:
+        return False
+    hits = sum(1 for w in words if re.search(rf"\b{re.escape(w.rstrip('s'))}", said, re.I))
+    return hits == len(words) if len(words) <= 2 else hits >= 2 * len(words) / 3
+
+
+def _from_agenda(lines: list[str], titles: list[str], numbers: list[str]) -> Session | None:
+    """Place an in-camera agenda item in the transcript when no one said "move in camera".
+
+    Start: where the session is mentioned, or the item is named ("item 7"), or the chair moves on
+    ("next item") after the item before it. End: "back in open session", or the next item, or the
+    adjournment. Always marked for checking (clear=False)."""
+    k = next(i for i, t in enumerate(titles) if is_in_camera_title(t))
+    number = numbers[k] if k < len(numbers) else ""
+    previous_at = None  # where the item before it was introduced
+    if k > 0:
+        prev_number = numbers[k - 1] if k - 1 < len(numbers) else ""
+        previous_at = next((i for i, line in enumerate(lines) if _refers_to_item(line, prev_number, titles[k - 1])),
+                           None)
+    start = next((i for i in range(previous_at or 0, len(lines)) if _MENTION.search(_said(lines[i]))
+                  or _refers_to_item(lines[i], number, "")), None)
+    if start is None and previous_at is not None:
+        start = next((i for i in range(previous_at + 1, len(lines)) if _NEXT_ITEM.search(_said(lines[i]))), None)
+    if start is None:
+        return None
+    end = next((j for j in range(start + 1, len(lines)) if _EXIT.search(_said(lines[j]))), None)
+    if end is None and k + 1 < len(titles):
+        next_number = numbers[k + 1] if k + 1 < len(numbers) else ""
+        end = next((j for j in range(start + 1, len(lines)) if _refers_to_item(lines[j], next_number, titles[k + 1])
+                    or _NEXT_ITEM.search(_said(lines[j]))), None)
+    if end is None:
+        end = next((j for j in range(start + 1, len(lines)) if _ADJOURN.search(_said(lines[j]))), len(lines))
+    if end <= start + 1:
+        return None
+    return Session(start=start + 1, end=end, start_time=_time_near(lines, start, 6),
+                   end_time=_time_near(lines, end, 4), clear=False)
+
+
+def find_sessions(transcript: str, agenda_titles: list[str] | None = None,
+                  agenda_numbers: list[str] | None = None) -> Detection:
     """Find in-camera sessions in a transcript of 'Name: text' lines."""
     lines = transcript.split("\n")
     sessions: list[Session] = []
@@ -113,25 +172,26 @@ def find_sessions(transcript: str, agenda_titles: list[str] | None = None) -> De
                     and (_MOTION_TALK.search(_said(lines[start])) or _ENTER.search(_said(lines[start]))))):
             start += 1
         end = next((j for j in range(start, len(lines)) if _EXIT.search(_said(lines[j]))), None)
-        clear = end is not None
+        # "Motion to adjourn to in camera", or the regular meeting adjourned just before: the closed
+        # session is the end of the meeting, so not coming back to open session is expected.
+        ends_meeting = end is None and (bool(_ADJOURN.search(_said(lines[enter]))) or any(
+            _ADJOURN.search(_said(line)) for line in lines[max(0, enter - 6):enter]))
+        clear = end is not None or ends_meeting
         if end is None:
-            # No sign of returning to open session: assume it ran to the adjournment.
+            # No sign of returning to open session: assume it ran to the (next) adjournment.
             end = next((j for j in range(start, len(lines)) if _ADJOURN.search(_said(lines[j]))), len(lines))
+            if ends_meeting and end < len(lines):
+                end += 1  # the closed session's own adjournment belongs to it
         if end >= start:  # empty if the recording was paused in camera: times only
             sessions.append(Session(start=start, end=end, start_time=_time_near(lines, enter, 6),
-                                    end_time=_time_near(lines, end, 4) if clear else "", clear=clear))
+                                    end_time=_time_near(lines, end - 1 if ends_meeting else end, 4) if clear else "",
+                                    clear=clear, ends_meeting=ends_meeting))
         i = max(end, enter + 1)
     if not sessions and any(is_in_camera_title(t) for t in agenda_titles or []):
-        # On the agenda, but no clear "move in camera": start where the session is first mentioned.
-        first = next((k for k, line in enumerate(lines) if _MENTION.search(_said(line))), None)
-        if first is not None:
-            end = next((j for j in range(first + 1, len(lines)) if _EXIT.search(_said(lines[j]))), None)
-            clear = end is not None
-            if end is None:
-                end = next((j for j in range(first + 1, len(lines)) if _ADJOURN.search(_said(lines[j]))), len(lines))
-            if end > first + 1:
-                sessions.append(Session(start=first + 1, end=end, start_time=_time_near(lines, first, 6),
-                                        end_time=_time_near(lines, end, 4) if clear else "", clear=False))
+        # On the agenda, but nobody said "move in camera": the chair may just have moved on to the item.
+        found = _from_agenda(lines, list(agenda_titles or []), list(agenda_numbers or []))
+        if found is not None:
+            sessions.append(found)
         unclear = not sessions or unclear
     return Detection(sessions=sessions, unclear=unclear)
 
@@ -156,6 +216,8 @@ def times_sentence(session: Session) -> str:
 def open_session_sentence(session: Session) -> str:
     """What the regular minutes say when the in-camera minutes are a separate document."""
     start = session.start_time or TIME_TBC
+    if session.ends_meeting:
+        return f"At {start}, the open session ended and the board met in camera."
     end = session.end_time or TIME_TBC
     return f"The board moved in camera at {start} and returned to open session at {end}."
 

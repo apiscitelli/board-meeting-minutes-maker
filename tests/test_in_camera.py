@@ -226,3 +226,56 @@ def test_agenda_item_and_a_mention_start_the_session():
     found = incamera.find_sessions(text, ["Closed Session"])
     assert len(found.sessions) == 1 and found.sessions[0].start == 1 and found.sessions[0].end == 2
     assert not found.sessions[0].clear  # marked for checking: it was inferred from the agenda
+
+
+ADJOURN_TO = ("Ana Reyes: It's 7:00, let's begin.\nBen Cho: We are on budget for the quarter.\n"
+              "Ana Reyes: That's all the open business. It's 7:40. Can I have a motion to adjourn to in camera?\n"
+              "Dana Fox: So moved.\nEli Moss: Second.\nAna Reyes: Carried.\n"
+              "Ana Reyes: So, the coordinator's contract. Jordan has asked for a raise.\n"
+              "Ben Cho: Yes, I'll draft the offer letter by Friday.\n"
+              "Ana Reyes: That's everything. We're adjourned at 8:20.")
+
+ADJOURN_THEN = ("Ana Reyes: It's 7:00, let's begin.\nBen Cho: We are on budget for the quarter.\n"
+                "Ana Reyes: Motion to adjourn the regular meeting?\nDana Fox: So moved.\n"
+                "Ana Reyes: Carried, the regular meeting is adjourned at 7:40. We'll now go in camera.\n"
+                "Ana Reyes: So, the coordinator's contract. Jordan has asked for a raise.\n"
+                "Ben Cho: Yes, I'll draft the offer letter by Friday.\n"
+                "Ana Reyes: That's everything, thank you all.")
+
+
+@pytest.mark.parametrize("text", [ADJOURN_TO, ADJOURN_THEN], ids=["adjourn to in camera", "adjourn then in camera"])
+def test_closed_session_at_the_end_of_the_meeting(tmp_path, text):
+    found = incamera.find_sessions(text)
+    assert len(found.sessions) == 1
+    session = found.sessions[0]
+    assert session.ends_meeting and session.clear  # not coming back is expected: no yellow note
+    _open, parts = incamera.split(text, found.sessions)
+    assert "Jordan" in parts[0] and "Jordan" not in _open
+    settings = Settings(org_name="Eastside Food Co-op", in_camera="brief", in_camera_separate=True)
+    minutes = generate_minutes(FakeClient(), text, None, settings)
+    out = write_docx(minutes, tmp_path / "Minutes - end.docx")
+    assert write_in_camera_docx(minutes, in_camera_path(out)) is not None
+    regular = _text(out)
+    assert "the open session ended and the board met in camera" in regular
+    assert "returned to open session" not in regular
+    titles = [s.title for s in minutes.sections]
+    assert titles.index("In-Camera Session") > max(i for i, t in enumerate(titles) if t == "Adjournment")
+
+
+def test_agenda_item_reached_without_a_motion():
+    text = ("Ana Reyes: First, the treasurer's report.\nBen Cho: We are on budget.\n"
+            "Ana Reyes: Thanks Ben. Okay, next item.\nAna Reyes: Jordan has asked for a raise.\n"
+            "Ben Cho: I'll draft the offer letter.\nAna Reyes: Alright, moving on to adjournment.\n"
+            "Dana Fox: Motion to adjourn.")
+    found = incamera.find_sessions(text, ["Treasurer's Report", "Personnel (Closed Session)", "Adjournment"],
+                                   ["1", "2", "3"])
+    assert len(found.sessions) == 1
+    session = found.sessions[0]
+    assert (session.start, session.end) == (3, 5) and not session.clear
+
+
+def test_agenda_item_named_by_number():
+    text = ("Ana Reyes: Treasurer's report first.\nBen Cho: On budget.\nAna Reyes: Now item 2.\n"
+            "Ana Reyes: Jordan has asked for a raise.\nAna Reyes: Item 3, adjournment. Motion to adjourn?")
+    found = incamera.find_sessions(text, ["Treasurer's Report", "Private Session", "Adjournment"], ["1", "2", "3"])
+    assert [(s.start, s.end) for s in found.sessions] == [(3, 4)]
