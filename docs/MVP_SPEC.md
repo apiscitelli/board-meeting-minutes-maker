@@ -90,7 +90,7 @@ A short guided flow, shown once (with "Re-run setup" in a menu):
 5. **Practice run**: generate minutes from a bundled sample transcript and agenda, and open the result.
 6. **Organization basics**: organization name (used in the minutes heading) and the meeting-types list (existing feature).
 
-If the speed test shows the computer is very slow (estimate of more than ~45 minutes for a 1-hour meeting), say so plainly and suggest the 4B model.
+If the speed test shows the computer is very slow (estimate of more than ~45 minutes for a 1-hour meeting), say so plainly: a long meeting may take an hour or more, so plug in and leave the window open.
 
 ## 6. Everyday use (main window)
 
@@ -117,18 +117,20 @@ Keep the existing window and behaviour (Cancel, status line, optional "Show mode
 
 ## 8. New feature: in-camera handling
 
-Boards often go "in camera" (closed session). Minutes of the open meeting should record that it happened, not what was discussed.
+Boards often go "in camera" (closed session). The open minutes record that it happened and what was decided, in brief, without the confidential discussion. *(Changed 15 Dec 2026 at Anthony's request: include the general topic, motions and action items.)*
 
 - **Detection**:
   - Agenda items whose title contains "in camera", "in-camera", "closed session", or "confidential session".
   - In the transcript, phrases such as "move in camera", "go in camera", "move out of camera", "return to open session".
   - A checkbox per detected agenda item in the window ("Treat as in camera"), so the user can confirm or add one.
-- **Output** for an in-camera section: only
-  - the time the board moved in camera (and mover/seconder if stated),
-  - the time it returned to open session,
-  - any motion the chair explicitly reports out in open session.
-  No discussion summary, names of people discussed, or figures from the closed portion.
-- **Enforcement**: instruct the model, *and* remove in-camera transcript text before it is sent to the model wherever the boundaries are clear. If boundaries are unclear, insert a yellow note: "[to be confirmed: an in-camera session may have occurred here — check that no confidential discussion is included]".
+- **Output** for an in-camera section:
+  - the time the board moved in camera and returned to open session (and mover/seconder if stated),
+  - the **general topic** in a few words, without confidential detail (e.g. "a personnel matter", "a property negotiation", "a legal matter"),
+  - every **motion** made in camera (wording, mover, seconder, result),
+  - every **action item** from the session (task, person responsible, due date).
+  No discussion summary, no opinions or who said what, and no names of people discussed or figures beyond what the motions and action items themselves state.
+- **Enforcement**: the in-camera part of the transcript goes to the model (on this computer) with separate, stricter instructions: extract only the topic, motions and action items. The output is checked so an in-camera section never gets a discussion summary. If the boundaries are unclear, insert a yellow note: "[to be confirmed: an in-camera session may have occurred here — check that no confidential discussion is included]".
+- **Review prompt**: because motions and action items can themselves be sensitive, the in-camera section is highlighted for the secretary to check before the minutes are circulated.
 - Separate confidential in-camera minutes are **out of scope** for the MVP.
 
 ## 9. Errors, logs, support
