@@ -33,6 +33,37 @@ def store_version(build_number: str | None) -> str:
     return f"{int(major)}.{int(minor)}.{int(build_number or 0)}.0"
 
 
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9 ._+\-()~@#$&=,;'!\[\]{}]+$")
+
+
+def diagnose(layout: Path, out: Path) -> None:
+    """After a failed pack: print odd file names, then pack folder by folder to find the culprit."""
+    print("=== DIAGNOSIS ===")
+    for f in layout.rglob("*"):
+        rel = f.relative_to(layout)
+        if any(not _SAFE_NAME.match(part) or part.endswith((".", " ")) for part in rel.parts) or len(str(rel)) > 200:
+            print("odd name:", rel, f"({f.stat().st_size} bytes)" if f.is_file() else "(folder)")
+        elif f.is_file() and f.stat().st_size == 0:
+            print("empty file:", rel)
+    makeappx = sdk_tool("makeappx.exe")
+    base = [p for p in layout.iterdir() if p.name != "_internal"]
+    groups = [[p] for p in (layout / "_internal").iterdir()] if (layout / "_internal").exists() else []
+    trial = layout.parent / "msix-trial"
+    for extra in [[]] + groups:
+        shutil.rmtree(trial, ignore_errors=True)
+        trial.mkdir()
+        for p in base + extra:
+            dest = trial / p.relative_to(layout)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            (shutil.copytree if p.is_dir() else shutil.copy2)(p, dest)
+        ok = subprocess.run([makeappx, "pack", "/d", str(trial), "/p", str(out / "trial.msix"), "/o"],
+                            capture_output=True).returncode == 0
+        label = ", ".join(str(p.relative_to(layout)) for p in extra) or "(top level only, without _internal)"
+        if not ok or not extra:
+            print("pack", "OK  " if ok else "FAIL", label)
+    print("=== END DIAGNOSIS ===")
+
+
 def sdk_tool(name: str) -> str:
     found = sorted(glob.glob(rf"C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\{name}"))
     if not found:
@@ -84,7 +115,9 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     package = out / f"BoardMeetingMinutesMaker_{version}_x64.msix"
-    subprocess.run([sdk_tool("makeappx.exe"), "pack", "/d", str(layout), "/p", str(package), "/o"], check=True)
+    if subprocess.run([sdk_tool("makeappx.exe"), "pack", "/d", str(layout), "/p", str(package), "/o"]).returncode:
+        diagnose(layout, out)
+        sys.exit("makeappx failed; see the diagnosis above")
     print(f"Made {package} (version {version})")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
