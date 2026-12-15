@@ -22,6 +22,7 @@ from minutes import APP_NAME, COPYRIGHT, SOURCE_URL, __version__, eta
 from minutes import engine as engines
 from minutes import model_files, paths
 from minutes.engine import BACKEND_LABELS, LlamaServerEngine, choose_backend
+from minutes.file_check import check_files
 from minutes.llm_client import EngineError, RequestAborted
 from minutes.pipeline import Cancelled, Settings, generate_minutes
 from minutes.readers import ReadError, read_document
@@ -272,7 +273,9 @@ class App:
             engine.start(cancel)
         with self.engine_lock:
             self.engine = engine
-        post(("log", f"The AI engine is running on the {BACKEND_LABELS[engine.backend].lower()}."))
+        card = engine.graphics_name()
+        post(("log", f"The AI engine is running on the {BACKEND_LABELS[engine.backend].lower()}"
+                     + (f" ({card})." if card else ".")))
         return engine
 
     # ---------------------------------------------------------- AI model file
@@ -297,6 +300,33 @@ class App:
             if source:
                 self._start_model_job(download=False, source=source)
         return False
+
+    def _files_look_right(self, transcript_path: str) -> bool:
+        """Quick check (no AI) that the files look like a transcript and an agenda.
+        Returns False if the user wants to choose another file."""
+        agenda_path = self.vars["agenda"].get().strip()
+        try:
+            transcript = normalize_transcript(read_document(transcript_path))
+            agenda = read_document(agenda_path) if agenda_path else None
+        except ReadError as exc:
+            messagebox.showerror("Can't read the file", str(exc))
+            return False
+        for concern in check_files(transcript, agenda, transcript_path, agenda_path or None).concerns:
+            if concern.offer_swap:
+                answer = messagebox.askyesnocancel(
+                    "Files swapped?", concern.message + "\n\nSwap them?\n\n"
+                    "Yes: swap the transcript and agenda.\nNo: continue as they are.\nCancel: go back.")
+                if answer is None:
+                    return False
+                if answer:
+                    self.vars["transcript"].set(agenda_path)
+                    self.vars["agenda"].set(transcript_path)
+                    self.vars["output"].set(_default_output(agenda_path))
+                continue
+            if not messagebox.askyesno(
+                    "Check the files", concern.message + "\n\nContinue anyway?", icon="warning"):
+                return False
+        return True
 
     def _start_model_job(self, download: bool, source: str | None = None):
         self.busy_with_model = True
@@ -332,6 +362,9 @@ class App:
         if not transcript_path:
             messagebox.showwarning("Missing transcript", "Please choose a transcript file.")
             return
+        if not self._files_look_right(transcript_path):
+            return
+        transcript_path = self.vars["transcript"].get().strip()  # may have been swapped with the agenda
         output = self.vars["output"].get().strip() or _default_output(transcript_path)
         if not output.lower().endswith(".docx"):
             output += ".docx"

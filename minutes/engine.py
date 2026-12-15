@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -38,6 +39,8 @@ from . import paths
 from .llm_client import EngineError, LlamaServerClient, RequestAborted
 
 BACKENDS = ("vulkan", "cpu")
+# llama.cpp's Vulkan build logs each card as: "ggml_vulkan: 0 = Intel(R) UHD Graphics (Intel Corporation) | ..."
+_VULKAN_DEVICE = re.compile(r"ggml_vulkan: \d+ = ([^|\n]+?)(?: \([^()|]*\))?\s*(?:\||\n)")
 BACKEND_LABELS = {"auto": "Automatic (recommended)", "vulkan": "Graphics card", "cpu": "Processor only"}
 CONTEXT_SIZE = 16384  # tokens; enough for one transcript chunk plus the instructions and reply
 START_TIMEOUT = 300   # seconds to load the model (slow disks and 8 GB laptops take a while)
@@ -80,6 +83,19 @@ class LlamaServerEngine:
         self._log_handle = None
         self._lock = threading.Lock()
 
+    def graphics_name(self) -> str | None:
+        """The graphics card the engine found, e.g. "Intel(R) UHD Graphics", from its log."""
+        if self.backend != "vulkan":
+            return None
+        try:
+            with open(self.log_file, "rb") as f:
+                f.seek(getattr(self, "_log_start", 0))
+                text = f.read(200_000).decode("utf-8", "replace")
+        except OSError:
+            return None
+        match = _VULKAN_DEVICE.search(text)
+        return match.group(1).strip() if match else None
+
     # ----------------------------------------------------------------- control
     @property
     def base_url(self) -> str:
@@ -113,6 +129,7 @@ class LlamaServerEngine:
             env = dict(os.environ, LLAMA_API_KEY=self.api_key)  # kept off the command line
             self.log_file.parent.mkdir(parents=True, exist_ok=True)
             self._log_handle = open(self.log_file, "ab")
+            self._log_start = self._log_handle.tell()
             self._log_handle.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} starting "
                                    f"({self.backend}) ====\n".encode())
             self._log_handle.flush()

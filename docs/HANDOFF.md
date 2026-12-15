@@ -24,6 +24,15 @@ Store (MSIX), bundled llama.cpp `llama-server`, **Qwen3 4B only**, no Ollama, no
   creates an empty `_internal/docx/parts` folder.
 - Transcripts usually come from **Otter**, Zoom or a similar app.
 
+## File check (15 Dec 2026)
+`minutes/file_check.py`, run when Generate is clicked, before the model: simple rules (no AI) flag a transcript
+that looks like an agenda, finished minutes, a written document or is very short; an agenda that reads like
+a conversation, like minutes or is very long; the same file twice; and swapped files (offers to swap). It
+never blocks ("Continue anyway?"). The strongest signal is the share of everyday spoken words (transcripts
+0.08–0.19; minutes, documents and agendas 0.00–0.03). Tuned on the made-up meetings, and checked locally
+(never committed) against Anthony's real transcripts (all pass) and real minutes (all flagged).
+The log now names the graphics card the engine found (from llama.cpp's "ggml_vulkan: 0 = ..." line).
+
 ## Privacy rule (Anthony's requirement)
 **Real meetings, their minutes, names, figures or any other details from them must never be put in this
 repository** (code, tests, comments, docs or commit messages). Fixes must be **generic, for any non-profit**,
