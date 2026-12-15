@@ -10,6 +10,7 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import _socket
 import socket
 import threading
 import time
@@ -60,11 +61,16 @@ class LlamaServerClient:
         with self._lock:
             self._aborted = True
             connection = self._connection
-        if connection is not None and connection.sock is not None:
-            try:
-                connection.sock.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
+        sock = connection.sock if connection is not None else None
+        if sock is not None:
+            # shutdown() wakes a read that is waiting in another thread on Linux; on Windows only
+            # closing the socket does. The reply reader holds a reference to the socket, which makes
+            # socket.close() wait for it, so the underlying socket is closed directly.
+            for stop in (lambda: sock.shutdown(socket.SHUT_RDWR), lambda: _socket.socket.close(sock)):
+                try:
+                    stop()
+                except OSError:
+                    pass
 
     def activity(self) -> "Activity":
         """A snapshot of the request in progress, for showing that work is happening."""

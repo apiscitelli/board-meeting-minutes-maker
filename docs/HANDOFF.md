@@ -1,82 +1,66 @@
 # Handoff: where the project stands (2026-12-15)
 
-The app is now called **Board Meeting Minutes Maker** (Windows x64 only). Decisions of 15 Dec 2026 are in the
-spec's section 2 table; open items for Anthony are in its section 16.
+**Board Meeting Minutes Maker**: meeting minutes, made privately on your own computer. Nothing goes to
+the cloud. Windows x64 only. Privacy is the headline of every document and promotional text (spec section 1).
 
-Read this together with **docs/MVP_SPEC.md** (Anthony's build instructions).
-That spec's decisions stand: Python/Tkinter app, AGPL-3.0, Microsoft Store (MSIX), bundled llama.cpp
-`llama-server`, **Qwen3 4B only** (decided 15 Dec 2026), **no Ollama in the MVP** (the test tool uses Ollama
-until the bundled engine works in step 3, then the Ollama code is removed),
-no cloud AI, English only. Stop and check in with Anthony at the end of each build step.
+Read this together with **docs/MVP_SPEC.md** (Anthony's build instructions; decisions in its section 2
+table, open items for Anthony in section 16). Its decisions stand: Python/Tkinter app, AGPL-3.0, Microsoft
+Store (MSIX), bundled llama.cpp `llama-server`, **Qwen3 4B only**, no Ollama, no cloud AI, English only.
+**Stop and check in with Anthony at the end of each build step.**
 
 ## Repository
-- **apiscitelli/board-meeting-minutes-maker** (private for now; Anthony will make it public). Work is on `main`.
-  It starts from one clean commit (15 Dec 2026); the old `apiscitelli/meeting-minutes` repo and its history are deleted.
-- Builds for Windows will use **GitHub Actions** (decided, not yet set up).
+- **apiscitelli/board-meeting-minutes-maker** (private for now; Anthony makes it public when ready).
+  Work is on `main`. It started from one clean commit on 15 Dec 2026, with no earlier history.
+  The old `apiscitelli/meeting-minutes` repo is to be deleted by Anthony.
+- **GitHub Actions** (`.github/workflows/windows.yml`), on every push to main: tests on Windows, downloads the
+  pinned engine, runs the real engine with a small model (`tools/smoke_test_engine.py`), and uploads the
+  test folder **BoardMeetingMinutesMaker-test** (app + engine; needs Python on the PC).
 - Transcripts usually come from **Otter**, Zoom or a similar app.
 
+## Privacy rule (Anthony's requirement)
+**Real meetings, their minutes, names, figures or any other details from them must never be put in this
+repository** (code, tests, comments, docs or commit messages). Fixes must be **generic, for any non-profit**,
+and are tested on the made-up meetings in `tests/fixtures/synthetic/` only.
+
 ## Done so far
-- The working Tkinter app (see README): transcript (+ optional agenda) to formal minutes as .docx;
-  Cancel, live status line with time-left estimate (`minutes/eta.py`, refreshed every 30 s, speed per
-  model saved in settings) and optional "Show model activity", fields clear after each meeting,
-  editable meeting types, optional Names and Acronyms boxes (kept for future meetings), never overwrites files,
-  [to be confirmed] / [check figure] highlighting.
-- **Transcript formats**: Otter-style (`Name  0:03` lines), Zoom/Teams/Meet VTT, plain `Name: text`
-  (`minutes/transcripts.py`). Speaker names are tidied (device/login names, status tags, near-duplicates).
-- **`minutes/llama_server_client.py`**: client for llama-server (json_schema, thinking off, streaming,
-  Cancel). Same interface as `OllamaClient`; the provider layer (spec 4.1) should wrap these two.
-- **Pipeline** (`minutes/pipeline.py`): chunked extraction, a separate quoted action-item pass with
-  procedural-task filter, agenda filing with motion refiling (or topic headings), duplicate-motion
-  merging, attendance, summaries; `minutes/checks.py` blanks unsupported movers/seconders and flags
-  figures not in the transcript or impossible amounts.
-- **Step 0 baseline tooling**: `tests/fixtures/synthetic/` (4 made-up meetings with answer keys,
-  including `zoom_board.vtt`), `tools/baseline.py` (`--both`, `--rescore`; report.md has no meeting
-  content), `run_baseline_windows.bat` + `docs/baseline-on-your-pc.md` (git-ignored input/output and
-  `terms.txt`).
-- 38 unit tests pass: `python -m pytest tests`.
-
-## Step 0 results
-Full write-up with all scores: **docs/baseline.md**. Reports in `docs/baseline-results/`
-(`qwen3-4b/`, `qwen3-8b/` = first run; `after-fixes/`; `real-world-fixes/qwen3-4b/` = latest).
-Engine: llama.cpp `llama-server` built from tag **b13253**, run with
-`-m <model> --jinja -c 16384 -np 1 -t 4 --host 127.0.0.1`. Computer: 4-core cloud CPU, no GPU, 16 GB RAM.
-
-Latest Qwen3 4B scores (15 Dec 2026, `remaining-fixes/`): AGM 94% / 100%, board 97% / 99%, finance 96%,
-Zoom board 100%. About 7 to 9 minutes per 1,000 words on this CPU.
-8B was last run before the real-meeting fixes (94/95/94/94/91%); re-run it if needed.
-
-Step 0B: Anthony tested real meeting transcripts on his own PC. **Real meetings, their minutes, names,
-figures or any other details from them must never be put in this repository** (code, tests, comments,
-docs or commit messages). His requirement: **fixes must be generic, for any non-profit.**
-Open choices made by default: status tags like "FT"/"PT" in display names are dropped (not grouped);
-fixes are tested on made-up meetings only.
+- Steps 0, 0B and 2 of the spec (see `docs/baseline.md` for all scores; latest Qwen3 4B: AGM 94% / 100%,
+  board 97% / 99%, finance 96%, Zoom board 100%).
+- **Step 3 (15 Dec 2026), waiting for Anthony's review:**
+  - `minutes/engine.py`: starts `llama-server` hidden (CREATE_NO_WINDOW), on 127.0.0.1 and a free port,
+    with a random API key passed by environment variable (not on the command line), `--jinja -c 16384 -np 1
+    --no-webui --offline`; waits for `/health`; Windows Job Object so the engine dies with the app (Linux:
+    PDEATHSIG, for development). `choose_backend` times a ~700-word read plus a short reply on each build and
+    keeps the faster one that works; the app saves the choice (Advanced: Automatic / Graphics card /
+    Processor only, and Test again). Automatic falls back to the processor if the graphics card fails to start.
+  - `minutes/llm_client.py`: the engine client (streaming, JSON schema, thinking off, Cancel, activity).
+    Cancel shuts down and closes the socket directly (on Windows, shutdown alone does not wake the reader).
+  - `minutes/model_files.py`: Qwen3 4B Q4_K_M pinned to Hugging Face revision bc640142… and its SHA-256;
+    resumable download with retries; "load from file" with checksum. The app asks before downloading.
+  - `minutes/paths.py`: `%LOCALAPPDATA%\MeetingMinutes` (settings.json, models/, logs/engine.log);
+    the old `~/.meeting_minutes_settings.json` is moved there once.
+  - `tools/fetch_engine.py`: llama.cpp **b13304** Windows builds (Vulkan and CPU), checked by SHA-256,
+    unpacked into `engine/vulkan` and `engine/cpu` (git-ignored).
+  - Ollama code removed from the app, the command line (`python -m minutes --engine auto|vulkan|cpu`) and the
+    test tool (`tools/baseline.py --engine ...` or `--server-url` for a server you started).
+  - Privacy line at the top of the window, in the log and in the About box; README leads with it.
+  - 63 tests (`python -m pytest tests`); engine tests use `tests/fake_engine/` (skipped on Windows, where CI
+    runs the real engine instead).
+  - Checked here with the real Qwen3 4B on Linux: app end to end, Cancel within 0.3–3 s, wrong key refused,
+    engine stops with the app.
 
 ## How to resume in a new session
 1. Clone `apiscitelli/board-meeting-minutes-maker`.
-2. Network: the environment must allow `huggingface.co` and `us.aws.cdn.hf.co` (already added to
-   Anthony's Default environment). GitHub release pages of llama.cpp are not reachable from the
-   session, so build it from source:
+2. Network: the environment must allow `huggingface.co` and `us.aws.cdn.hf.co`.
+3. To run the real engine on Linux, build llama-server from source and point the app at it:
    ```bash
-   GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 --branch b13253 https://github.com/ggml-org/llama.cpp
+   GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 --branch b13304 https://github.com/ggml-org/llama.cpp
    cd llama.cpp && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF && cmake --build build --target llama-server -j4
+   export MEETING_MINUTES_ENGINE_DIR=$PWD/build/bin
    ```
-3. Download models (verify SHA-256 against `docs/baseline-results/model-checksums.txt`):
-   `https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf` (and the 4B one).
-4. Start the server and run:
-   `python tools/baseline.py tests/fixtures/synthetic --both --engine llama-server --url http://127.0.0.1:PORT --model qwen3-8B -o <results>`
-5. DONE (14 Dec 2026): both models ran, fixes 1–7 were made (agenda enum + sub-item filing,
-   `minutes/checks.py` fact checks, stricter prompts, agenda date, attendance), and both models were
-   re-run. Before/after comparison is in `docs/baseline.md`; reports in `docs/baseline-results/`
-   (before) and `docs/baseline-results/after-fixes/`. Waiting for Anthony's review.
-6. DONE (15 Dec 2026): Step 0B with real transcripts, and generic fixes for what they showed
-   (see docs/baseline.md, "Real-meeting fixes").
-7. NEXT: Anthony re-runs `run_baseline_windows.bat` with the new code on his transcripts and
-   reports back. Then Step 2 of the spec.
+   The model goes in `~/.local/share/MeetingMinutes/models/` (or set `MEETING_MINUTES_DATA`); the app downloads it.
+4. Test tool: `python tools/baseline.py tests/fixtures/synthetic --both --engine cpu -o <results>`.
 
-## Next build steps after Step 0 (from the spec)
-2. DONE (15 Dec 2026): licence (LICENSE, SPDX headers checked by tests/test_licence.py, About box,
-   THIRD_PARTY_LICENSES.md); spec updated: Qwen3 4B only, no Ollama in the MVP. Waiting for Anthony's review.
-3. Bundled llama-server provider, Vulkan/CPU fallback, app-data file locations.
-4. First-run setup. 5. Main-window additions. 6. VTT import + in-camera handling.
-7. Errors/logs/support report/Advanced. 8. PyInstaller + MSIX via GitHub Actions. 9. Docs/Store materials.
-10. Hardware testing on three laptops.
+## Next build steps (from the spec)
+4. First-run setup screen (welcome with the privacy promise, model download with progress/resume, load from file).
+5. Main-window additions. 6. VTT import + in-camera handling. 7. Errors/logs/support report/Advanced.
+8. PyInstaller + MSIX via GitHub Actions. 9. Docs and Store materials (privacy first). 10. Hardware testing.
