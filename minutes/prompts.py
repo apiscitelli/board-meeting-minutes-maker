@@ -149,10 +149,15 @@ sections: one entry per {unit} discussed in this excerpt, in the order discussed
   "Unclear" only if the excerpt does not show the outcome.
   vote_details: counts, "majority in favour", or abstentions, only if stated.
 - decisions: agreements reached without a formal motion (for example consensus or direction to staff).
-- action_items: list EVERY task a specific person or committee agreed, offered or was asked to do after
-  the meeting, including small follow-ups (sending a form or document, filing a return, contacting or
-  notifying someone, booking a room, circulating a draft). Look for words such as "I'll", "I will",
-  "can you", "will you", "we'll ask". Leave out general advice to all members and things already done.
+- action_items: only FIRM commitments: a specific person or committee clearly said they will do a task
+  after the meeting, or was asked and agreed. Small follow-ups count (sending a form or document, filing a
+  return, contacting someone, booking a room, circulating a draft). Look for words such as "I'll",
+  "I will", "I can do that", or a request ("can you", "will you") that the person accepts.
+  NOT action items: ideas and suggestions ("we should", "maybe we could", "it would be good to"), even if
+  others agree they are good ideas, unless a specific person or committee then takes the task on;
+  general advice to all members; things already done; ongoing duties.
+  If one person takes on several related steps or ideas toward the same goal, list ONE action item that
+  covers them all, not one per step.
   quote = the sentence where the task was taken on or assigned, copied from the transcript.
   owner = the person or committee responsible (empty if not clear). due = deadline if stated.
 - Use only names, numbers and dates that appear in the transcript.
@@ -187,13 +192,18 @@ ACTIONS_SCHEMA = {
 def actions_prompt(context: str, excerpt: str, names_note: str = "") -> str:
     """A short, separate pass for action items: small models often miss them in the main extraction."""
     return names_note + (
-        "List the action items from the TRANSCRIPT EXCERPT: every task that a specific person or committee "
-        "agreed, offered or was asked to do after the meeting. Commitments often start with \"I'll\", "
-        "\"I will\" or \"I can\", or are requests such as \"can you\" or \"will you\" that the person accepts. "
-        "Include small follow-ups such as sending a form or document, filing a return, booking a room or "
-        "contacting someone.\n"
-        "Leave out: general advice to everyone, things already done, ongoing duties, the meeting's own votes, "
-        "and accepting a nomination, election or position.\n"
+        "List the action items from the TRANSCRIPT EXCERPT. Only FIRM commitments count: a specific person or "
+        "committee clearly said they will do a task after the meeting, or was asked and agreed. Commitments "
+        "often start with \"I'll\", \"I will\" or \"I can do that\", or are requests such as \"can you\" or "
+        "\"will you\" that the person accepts. Small follow-ups count, such as sending a form or document, "
+        "filing a return, booking a room or contacting someone.\n"
+        "Leave out: ideas and suggestions (\"we should\", \"maybe we could\", \"it would be good to\") even if "
+        "people agree they are good ideas, unless a specific person or committee then takes the task on; "
+        "general advice to everyone; things already done; ongoing duties; the meeting's own votes; and "
+        "accepting a nomination, election or position.\n"
+        "If one person takes on several related steps or ideas toward the same goal, list ONE action item "
+        "that covers them all, not one per step. When unsure whether something was firmly agreed, leave it "
+        "out.\n"
         "For each: quote = the sentence where the task was taken on or assigned, copied from the transcript; "
         "task = what will be done, starting with a verb; owner = who will do it (empty if not clear); "
         "due = the deadline if one was said, otherwise empty.\n"

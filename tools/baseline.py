@@ -276,6 +276,12 @@ def score(data, key: dict, doc_text: str, used_agenda: bool | None = None) -> di
             row["owner_ok"] = _has_name(actions[found]["owner"], ka["owner"])
             checks.append((f"Action owner: {ka['name']}", row["owner_ok"], ""))
         action_rows.append(row)
+    used_actions = set(action_pairs.values())
+    extra_actions = [a["task"] for i, a in enumerate(actions) if i not in used_actions]
+    for idea in key.get("not_actions", []):
+        # Ideas that were discussed but that nobody took on must not become action items.
+        listed = any(_matches(a["task"], idea["keywords"]) for a in actions)
+        checks.append((f"Not an action item: {idea['name']}", not listed, ""))
 
     people = " | ".join(info.present + info.guests).lower()
     for name in key.get("present", []):
@@ -327,6 +333,7 @@ def score(data, key: dict, doc_text: str, used_agenda: bool | None = None) -> di
         "motions": motion_rows,
         "actions": action_rows,
         "extra_motions": extra_motions,
+        "extra_actions": extra_actions,
         "wrong_regrets": wrong_regrets,
     }
 
@@ -443,6 +450,9 @@ def write_reports(results: list[dict], computer: dict, out_dir: Path) -> None:
             if r["score"]["extra_motions"]:
                 lines.append(f"- {len(r['score']['extra_motions'])} motion(s) not in the answer key "
                              "(duplicates or possible inventions; see details.md)")
+            if r["score"].get("extra_actions"):
+                lines.append(f"- {len(r['score']['extra_actions'])} action item(s) not in the answer key "
+                             "(extras, split-up or duplicate items; see details.md)")
             lines.append("")
     unkeyed = [r for r in results if "score" not in r]
     if unkeyed:
@@ -485,6 +495,8 @@ def write_reports(results: list[dict], computer: dict, out_dir: Path) -> None:
                 detail.append(f"- Action '{row['name']}': {'found' if row['found'] else 'MISSING'}{owner}")
             for text in r["score"]["extra_motions"]:
                 detail.append(f"- Extra motion not in key: {text}")
+            for text in r["score"].get("extra_actions", []):
+                detail.append(f"- Extra action item not in key: {text}")
         detail.append("")
     (out_dir / "details.md").write_text("\n".join(detail), encoding="utf-8")
     (out_dir / "results.json").write_text(json.dumps({"computer": computer, "results": results}, indent=2),

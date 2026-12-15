@@ -698,7 +698,7 @@ class App:
             "\nYour settings, saved names and acronyms, the AI model and the logs are kept\n"
             f"only on this computer, in:\n{paths.data_dir()}\n"
             "Deleting settings.json there resets the app.")).pack(anchor="w")
-        ttk.Button(frame, text="Open that folder", command=lambda: _open_file(str(paths.data_dir()))).pack(
+        ttk.Button(frame, text="Open logs and models folder", command=lambda: _open_file(str(paths.data_dir()))).pack(
             anchor="w", pady=(4, 0))
         here = paths.program_dir()
         buttons = ttk.Frame(frame)

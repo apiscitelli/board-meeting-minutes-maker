@@ -327,3 +327,40 @@ def test_meeting_title_adds_meeting_only_when_missing():
     assert meeting_title("Annual General Meeting") == "Annual General Meeting"
     assert meeting_title("Finance Committee") == "Finance Committee Meeting"
     assert meeting_title("") == "Board of Directors Meeting"
+
+
+def test_suggestions_are_not_action_items():
+    from minutes.pipeline import _is_tentative
+    # Ideas and suggestions nobody took on.
+    assert _is_tentative({"quote": "Maybe we should look at a second van at some point."})
+    assert _is_tentative({"quote": "It would be good to update the website."})
+    assert _is_tentative({"quote": "We could ask the city for a grant."})
+    # Someone taking the task on, or being asked to.
+    assert not _is_tentative({"quote": "I'll send the form by Friday."})
+    assert not _is_tentative({"quote": "Maybe I can call them tomorrow, yes, I'll do that."})
+    assert not _is_tentative({"quote": "Jennifer, could you draft the RFP?"})
+    assert not _is_tentative({"quote": "I’ll book the room."})
+    assert not _is_tentative({"quote": ""})
+
+
+def test_related_steps_become_one_action_item():
+    from minutes.pipeline import ActionItem, Section, _dedupe
+    quote = "I'll get quotes from three printers and book the hall for the launch."
+    section = Section(number="1", title="Fundraising", action_items=[
+        ActionItem(task="Get quotes from three printers", owner="Sam Lee", quote=quote),
+        ActionItem(task="Book the hall for the launch", owner="Sam Lee", quote=quote),
+        ActionItem(task="Send the thank-you letters", owner="Priya Shah", quote="I'll send the letters."),
+    ])
+    _dedupe(section)
+    tasks = [a.task for a in section.action_items]
+    assert tasks == ["Get quotes from three printers; book the hall for the launch", "Send the thank-you letters"]
+
+
+def test_different_people_keep_separate_action_items():
+    from minutes.pipeline import ActionItem, Section, _dedupe
+    section = Section(number="2", title="Events", action_items=[
+        ActionItem(task="Confirm the venue booking", owner="Sam Lee", quote="Sam, can you confirm the venue?"),
+        ActionItem(task="Confirm the caterer booking", owner="Priya Shah", quote="Priya will confirm the caterer."),
+    ])
+    _dedupe(section)
+    assert len(section.action_items) == 2

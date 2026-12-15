@@ -168,9 +168,11 @@ def generate_minutes(
             if not isinstance(sec, dict):
                 continue
             # An action item must quote the words where someone took it on.
+            # Ideas and suggestions ("we should...") are not action items unless someone took them on.
             sec["action_items"] = [a for a in sec.get("action_items") or []
                                    if isinstance(a, dict) and checks.quote_supported(
-                                       str(a.get("quote", "")), context + "\n" + excerpt)]
+                                       str(a.get("quote", "")), context + "\n" + excerpt)
+                                   and not _is_tentative(a)]
             ref = str(sec.get("agenda_item", "")).strip()
             raw_sections.append((ref, sec))
             chunk_sections.append(sec)
@@ -390,6 +392,28 @@ _PROCEDURAL_TASK = re.compile(
     re.I)
 
 
+# A suggestion or idea, as opposed to someone taking a task on.
+_TENTATIVE = re.compile(
+    r"\b(?:we\s+(?:should|could|might|ought\s+to)|maybe|perhaps|might\s+want|"
+    r"it\s+(?:would|might)\s+be\s+(?:good|nice|great|helpful|worth|useful)|it'd\s+be|"
+    r"would\s+be\s+(?:good|nice|great|helpful)|wonder\s+if|think\s+about|"
+    r"at\s+some\s+point|down\s+the\s+road|some\s?day|in\s+the\s+future|what\s+if|how\s+about)\b", re.I)
+# Words that show a task was actually taken on or asked for.
+_FIRM = re.compile(
+    r"\b(?:i'll|i\s+will|i\s+can|i'm\s+going\s+to|i\s+am\s+going\s+to|we'll|we\s+will|leave\s+it\s+with\s+me|"
+    r"happy\s+to|on\s+it|volunteer\w*|agreed?\s+to|(?:can|could|would|will)\s+you|please|"
+    r"(?:he|she|they)(?:'ll|\s+will)|take\s+(?:that|this|it)\s+on|i'll\s+take|yes|sure|absolutely|"
+    r"(?:is|are)\s+(?:going\s+to|to)\s+(?:send|draft|prepare|contact|book|bring|circulate|report|follow))\b",
+    re.I)
+
+
+def _is_tentative(action: dict) -> bool:
+    """True when the quoted words are an idea or suggestion ("maybe we should...") with nobody
+    taking the task on."""
+    quote = str(action.get("quote", "")).replace("\u2019", "'").replace("\u2018", "'")
+    return bool(quote and _TENTATIVE.search(quote) and not _FIRM.search(quote))
+
+
 def _is_meeting_business(action: dict, chunk_sections: list[dict]) -> bool:
     """True for "tasks" that are really the meeting's own business: moving, seconding or voting on a
     motion, adjourning, confirming quorum, pausing the recording, or a restatement of a motion."""
@@ -429,7 +453,8 @@ def _add_separate_actions(client, context: str, excerpt: str, names_note: str, c
         if not isinstance(action, dict) or not str(action.get("task", "")).strip():
             continue
         quote = str(action.get("quote", ""))
-        if not checks.quote_supported(quote, excerpt) or _is_meeting_business(action, chunk_sections):
+        if (not checks.quote_supported(quote, excerpt) or _is_meeting_business(action, chunk_sections)
+                or _is_tentative(action)):
             continue
         words = _content_words(str(action.get("task", "")) + " " + quote)
         def action_words(a: dict) -> set[str]:
@@ -773,13 +798,43 @@ def _dedupe(section: Section) -> None:
 
     actions: list[ActionItem] = []
     for a in section.action_items:
-        match = next((o for o in actions if _similar(a.task, o.task, 0.75)), None)
+        match = next((o for o in actions if _similar(a.task, o.task, 0.75) and _owners_fit(a, o)), None)
         if match is None:
-            actions.append(a)
-        else:
-            match.owner = match.owner or a.owner
-            match.due = match.due or a.due
+            # Several related steps one person took on in the same breath are one action item.
+            match = next((o for o in actions if _same_task_group(a, o)), None)
+            if match is None:
+                actions.append(a)
+                continue
+            match.task = _join_tasks(match.task, a.task)
+        match.owner = match.owner or a.owner
+        match.due = match.due or a.due
     section.action_items = actions
+
+
+def _owners_fit(a: ActionItem, b: ActionItem) -> bool:
+    return not (a.owner and b.owner and a.owner.lower() != b.owner.lower())
+
+
+def _same_task_group(a: ActionItem, b: ActionItem) -> bool:
+    """True when two action items are parts of one task: taken on in the same words, or by the same
+    person with mostly the same subject."""
+    if not _owners_fit(a, b):
+        return False
+    if a.quote and b.quote and (_similar(a.quote, b.quote, 0.8) or a.quote.lower() in b.quote.lower()
+                                or b.quote.lower() in a.quote.lower()):
+        return True
+    if not (a.owner and b.owner):
+        return False
+    wa, wb = _content_words(a.task), _content_words(b.task)
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= 0.4
+
+
+def _join_tasks(first: str, second: str) -> str:
+    if second.lower().rstrip(".") in first.lower():
+        return first
+    if len(second) > 1 and second[1].islower():
+        second = second[0].lower() + second[1:]
+    return f"{first.rstrip('.').rstrip()}; {second}"
 
 
 # ------------------------------------------------- across-section clean-up
@@ -852,7 +907,7 @@ def _dedupe_across_sections(sections: list[Section]) -> None:
     seen: list[ActionItem] = []
     for section in sections:
         for item in list(section.action_items):
-            match = next((o for o in seen if _similar(item.task, o.task, 0.7) or (
+            match = next((o for o in seen if (_similar(item.task, o.task, 0.7) and _owners_fit(item, o)) or (
                 (not item.owner or not o.owner or item.owner.lower() == o.owner.lower())
                 and len(_content_words(item.task) & _content_words(o.task))
                 / max(1, len(_content_words(item.task) | _content_words(o.task))) >= 0.5)), None)

@@ -77,7 +77,7 @@ While it runs, the line under the progress bar shows the time elapsed, an estima
 
 There are no technical settings to manage. The app decides by itself whether to run the AI on the graphics card or the processor: it tests once, remembers the faster one, and switches to the processor on its own if the graphics card ever stops working.
 
-The **About** button shows the folder where the app keeps your settings, saved names and acronyms, the AI model and its logs, only on this computer (on Windows, `%LOCALAPPDATA%\MeetingMinutes`), with an **Open that folder** button. Deleting `settings.json` there resets everything to the defaults.
+The **About** button shows the folder where the app keeps your settings, saved names and acronyms, the AI model and its logs, only on this computer (on Windows, `%LOCALAPPDATA%\MeetingMinutes`), with an **Open logs and models folder** button. Deleting `settings.json` there resets everything to the defaults.
 
 ## Tips for best results
 
