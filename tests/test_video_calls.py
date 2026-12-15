@@ -150,3 +150,27 @@ def test_meeting_business_is_not_an_action_item():
                  "Notify the landlord of the lease renewal decision", "Circulate the draft auditor RFP",
                  "Recommend to the board that Clarke and Doyle LLP be appointed as auditor for 2026-27"]:
         assert not _is_meeting_business({"task": task}, secs), task
+
+
+def test_teams_word_transcript_with_cue_lines():
+    """Older Teams .docx download: timing line, the name on its own line, then the words (no blank lines)."""
+    text = ("0:0:0.0 --> 0:0:4.120\nJordan Ellis\nGood evening, let's get started.\n"
+            "0:0:4.120 --> 0:0:6.300\nJordan Ellis\nFirst item is the agenda.\n"
+            "0:0:6.300 --> 0:0:8.0\nMina Haddad (Guest)\nSo moved.\n"
+            "0:0:8.0 --> 0:0:9.500\nSam O'Neil\nSecond.\n")
+    assert normalize_transcript(text) == ("Jordan Ellis: Good evening, let's get started. First item is the agenda.\n"
+                                          "Mina Haddad (Guest): So moved.\nSam O'Neil: Second.")
+
+
+def test_teams_word_transcript_with_name_and_time_lines():
+    """Newer Teams .docx download: 'Name   0:03' then the words."""
+    text = ("Board meeting transcript\nJordan Ellis   0:03\nGood evening, let's get started.\n"
+            "Mina Haddad   0:15\nSo moved.\nSam O'Neil   0:17\nSecond.\nJordan Ellis   0:20\nCarried.\n")
+    assert normalize_transcript(text) == ("Board meeting transcript\nJordan Ellis: Good evening, let's get started.\n"
+                                          "Mina Haddad: So moved.\nSam O'Neil: Second.\nJordan Ellis: Carried.")
+
+
+def test_zoom_vtt_with_name_prefix():
+    vtt = ("WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nJordan Ellis: Let's start.\n\n"
+           "2\n00:00:03.000 --> 00:00:05.000\nMina Haddad: So moved.\n")
+    assert normalize_transcript(vtt) == "Jordan Ellis: Let's start.\nMina Haddad: So moved."

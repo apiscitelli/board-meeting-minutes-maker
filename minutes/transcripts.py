@@ -28,7 +28,10 @@ _HEADER = re.compile(
 _ONLY_TIME = re.compile(rf"^\s*{_TIME}\s*$")
 
 
-_CUE_TIME = re.compile(r"^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}\s*-->\s*(?:\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}")
+# "00:01:02.500 --> 00:01:05.000", and the short form in Teams Word transcripts, "0:1:2.5 --> 0:1:5.0".
+_CUE_TIME = re.compile(r"^\s*(?:\d{1,2}:)?\d{1,2}:\d{1,2}[.,]\d{1,3}\s*-->\s*(?:\d{1,2}:)?\d{1,2}:\d{1,2}[.,]\d{1,3}")
+# A speaker name alone on a line (Teams Word transcripts put it under the timing line).
+_NAME_LINE = re.compile(r"^\s*[A-Z][\w.'\u2019\-]*(?:\s+[A-Z][\w.'\u2019\-]*){0,4}\s*(?:\([^)]{1,40}\))?\s*$")
 _VOICE = re.compile(r"<v(?:\.[^ >]*)?\s+([^>]+)>(.*?)(?:</v>|$)", re.S)
 _TAG = re.compile(r"</?[^>]+>")
 _SPEAKER = re.compile(r"^\s*([^:\n]{1,80}?)\s*:\s+(.*)$")
@@ -53,8 +56,12 @@ def captions_to_turns(text: str) -> str:
         if timing is None:  # header, NOTE or STYLE block
             block.clear()
             return
-        caption = " ".join(line.strip() for line in block[timing + 1:] if line.strip())
+        body = [line.strip() for line in block[timing + 1:] if line.strip()]
         block.clear()
+        named = ""
+        if len(body) >= 2 and _NAME_LINE.match(body[0]) and not _SPEAKER.match(body[0]):
+            named, body = body[0], body[1:]  # Teams Word transcript: the name on its own line
+        caption = " ".join(body)
         if not caption:
             return
         voice = _VOICE.search(caption)
@@ -64,6 +71,8 @@ def captions_to_turns(text: str) -> str:
             caption = _TAG.sub("", caption)
             match = _SPEAKER.match(caption)
             speaker, said = (match.group(1).strip(), match.group(2)) if match else ("", caption)
+            if named:
+                speaker, said = named, caption
         said = re.sub(r"\s+", " ", _TAG.sub("", said)).strip()
         if not said:
             return
@@ -75,6 +84,8 @@ def captions_to_turns(text: str) -> str:
             turns.append([speaker, said])
 
     for line in text.lstrip("\ufeff").splitlines():
+        if _CUE_TIME.match(line) and any(_CUE_TIME.match(b) for b in block):
+            flush_block()  # no blank line between cues (Word documents lose them)
         if line.strip():
             block.append(line)
         else:
