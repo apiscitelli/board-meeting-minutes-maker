@@ -200,7 +200,7 @@ Stop and check in with Anthony at the end of each step.
   - Package/Properties/PublisherDisplayName: `Anthony Piscitelli`
   - Package Family Name: `AnthonyPiscitelli.BoardMeetingMinutesMaker_2ennej33sr94a`; Store ID: `9P09JFJ35TF7`
 - DONE: recordings, French, a web version and the 8B model confirmed out of the MVP.
-- DONE: app icon chosen (option D2: the minutes as a speech bubble above three people, blue #2563EB). Source `assets/icon.svg`; `assets/icon.ico` and PNGs for the window; Store tile sizes are made from the SVG in step 8.
+- DONE: app icon chosen (changed 15 Dec 2026 because D2 looked like a save icon: a tilted page of minutes with a gold padlock on a round blue background, #1D4ED8 and #FBBF24). Source `assets/icon.svg`; `assets/icon.ico` and PNGs for the window; Store tile sizes are made from the SVG in step 8.
 - DONE: Anthony's PC has Intel graphics only (no separate card). It is the test machine for the Vulkan path on integrated graphics, the most common non-profit case; a laptop with an NVIDIA/AMD card is still needed in step 10.
 - DONE (15 Dec 2026): new repo `apiscitelli/board-meeting-minutes-maker` with one clean starting commit. TO DO: Anthony deletes the old
   `apiscitelli/meeting-minutes` repo (and withdraws the GitHub Support purge request, now not needed), makes the new repo public
