@@ -20,12 +20,37 @@ from pathlib import Path
 FOLDER_NAME = "MeetingMinutes"
 
 
+def package_family_name() -> str:
+    """The Microsoft Store package's family name when installed from the Store (MSIX), else ""."""
+    if not sys.platform.startswith("win"):
+        return ""
+    try:
+        import ctypes
+        length = ctypes.c_uint32(0)
+        kernel32 = ctypes.windll.kernel32
+        if kernel32.GetCurrentPackageFamilyName(ctypes.byref(length), None) != 122:  # ERROR_INSUFFICIENT_BUFFER
+            return ""  # APPMODEL_ERROR_NO_PACKAGE: not installed as a package
+        buffer = ctypes.create_unicode_buffer(length.value)
+        if kernel32.GetCurrentPackageFamilyName(ctypes.byref(length), buffer) != 0:
+            return ""
+        return buffer.value
+    except (AttributeError, OSError):
+        return ""
+
+
 def data_dir() -> Path:
     override = os.environ.get("MEETING_MINUTES_DATA")
+    local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    family = package_family_name()
     if override:
         base = Path(override)
+    elif family:
+        # Installed from the Store: use the package's own storage by its real path (where Windows would
+        # redirect %LOCALAPPDATA% anyway), so "Open logs and models folder" opens a folder Explorer can
+        # see. Windows deletes it when the app is uninstalled.
+        base = local / "Packages" / family / "LocalCache" / "Local" / FOLDER_NAME
     elif sys.platform.startswith("win"):
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / FOLDER_NAME
+        base = local / FOLDER_NAME
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / FOLDER_NAME
     base.mkdir(parents=True, exist_ok=True)

@@ -13,3 +13,5 @@ engine/
 dist/
 build/
 minutes/_build.py
+dist-msix/
+dist-test/

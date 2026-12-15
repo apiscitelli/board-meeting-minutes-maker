@@ -70,12 +70,77 @@ jobs:
           path: dist
           retention-days: 14
 
-      # Private repos get 500 MB of free storage and each download is about 60 MB: keep only the newest two.
+      # ---------------------------------------------------------------- Microsoft Store package (MSIX)
+      - name: Make the Store package
+        id: msix
+        run: python tools/make_msix.py
+
+      # The Store signs the package when it publishes it. To install it before then, a copy is signed with
+      # a throwaway test certificate made here (same publisher name as Partner Center; no secret is kept).
+      - name: Sign a test copy
+        shell: pwsh
+        run: |
+          $out = "dist-test"; New-Item -ItemType Directory $out | Out-Null
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=F6B7E1F5-75CA-4B73-B53D-B65180DD48DA" `
+            -KeyUsage DigitalSignature -FriendlyName "Board Meeting Minutes Maker test" `
+            -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddDays(30) `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String ([guid]::NewGuid().ToString()) -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "$env:RUNNER_TEMP\test.pfx" -Password $pw | Out-Null
+          Export-Certificate -Cert $cert -FilePath "$out\BoardMeetingMinutesMaker-test.cer" | Out-Null
+          $signed = Join-Path $out (Split-Path "${{ steps.msix.outputs.package }}" -Leaf)
+          Copy-Item "${{ steps.msix.outputs.package }}" $signed
+          $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          & $signtool sign /fd SHA256 /f "$env:RUNNER_TEMP\test.pfx" /p ([System.Net.NetworkCredential]::new("", $pw).Password) $signed
+          if ($LASTEXITCODE -ne 0) { throw "signing failed" }
+          Remove-Item "$env:RUNNER_TEMP\test.pfx"
+          Copy-Item packaging\test-install\* $out
+
+      # Install the package on this machine and run the same self-test through it, as a Store user would.
+      - name: Install the test package and self-test it
+        shell: pwsh
+        run: |
+          Import-Certificate -FilePath "dist-test\BoardMeetingMinutesMaker-test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Add-AppxPackage -Path (Get-ChildItem "dist-test\*.msix" | Select-Object -First 1).FullName
+          $pkg = Get-AppxPackage -Name "AnthonyPiscitelli.BoardMeetingMinutesMaker"
+          if (-not $pkg) { throw "the package did not install" }
+          "Installed $($pkg.PackageFullName)"
+          $alias = "$env:LOCALAPPDATA\Microsoft\WindowsApps\BoardMeetingMinutesMaker.exe"
+          $report = "$env:RUNNER_TEMP\selftest-msix.txt"
+          $p = Start-Process -FilePath $alias -ArgumentList "--self-test", "`"$env:RUNNER_TEMP\small.gguf`"", "`"$report`"" -Wait -PassThru
+          Get-Content $report -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "self-test through the package failed (exit code $($p.ExitCode))" }
+          $data = "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)\LocalCache\Local\MeetingMinutes"
+          if (-not (Test-Path $data)) { throw "the app's data folder is not where expected: $data" }
+          "Data folder: $data"
+          Remove-AppxPackage -Package $pkg.PackageFullName
+          if (Test-Path "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)") { throw "uninstall left files behind" }
+          "Uninstall removed everything."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoardMeetingMinutesMaker-Store-package
+          path: dist-msix
+          retention-days: 14
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoardMeetingMinutesMaker-Test-install
+          path: dist-test
+          retention-days: 14
+          compression-level: 0
+
+      # Private repos get 500 MB of free storage and each build's downloads are about 180 MB: keep only the
+      # newest two builds' downloads.
       - name: Delete older test downloads
+        if: always()
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" \
-            --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[2:] | .[].id' |
+            --jq '[.artifacts[] | select(.expired == false)] as $a
+                  | ([$a[] | .workflow_run.id] | unique | sort | reverse | .[2:]) as $old
+                  | $a[] | select(.workflow_run.id as $r | $old | index($r)) | .id' |
           while read -r id; do gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id"; done
