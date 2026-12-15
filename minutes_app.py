@@ -300,7 +300,7 @@ class App:
                 f"Before the first meeting, the app needs its AI model ({model.name}, about {size_gb:.1f} GB).\n\n"
                 "This is the only time the app goes online, and nothing about your meetings is sent. "
                 "If the download is interrupted, it continues where it stopped.\n\nDownload it now?"):
-            self._start_model_job()
+            self._start_model_job(download=True)
         return False
 
     def _files_look_right(self, transcript_path: str) -> bool:
@@ -330,24 +330,28 @@ class App:
                 return False
         return True
 
-    def _start_model_job(self):
+    def _start_model_job(self, download: bool, source: str | None = None):
         self.busy_with_model = True
         self.model_cancel = threading.Event()
         self.generate_btn.configure(state="disabled")
         self.cancel_btn.configure(state="normal")
         self.progress["value"] = 0
         started = time.monotonic()
+        action = "Downloading" if download else "Checking"
 
         def progress(done, total):
             elapsed = time.monotonic() - started
-            text = f"Downloading the AI model: {done / 1e6:,.0f} of {total / 1e6:,.0f} MB"
-            if done > 0 and elapsed > 3:
+            text = f"{action} the AI model: {done / 1e6:,.0f} of {total / 1e6:,.0f} MB"
+            if download and done > 0 and elapsed > 3:
                 text += "   |   " + eta.describe((total - done) * elapsed / done)
             self.messages.put((None, "model_progress", done / total, text))
 
         def work():
             try:
-                model_files.download(cancel=self.model_cancel, progress=progress)
+                if download:
+                    model_files.download(cancel=self.model_cancel, progress=progress)
+                else:
+                    model_files.load_from_file(Path(source), cancel=self.model_cancel, progress=progress)
                 self.messages.put((None, "model_done", None))
             except model_files.DownloadCancelled:
                 self.messages.put((None, "model_done", "cancelled"))

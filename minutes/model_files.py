@@ -10,6 +10,7 @@ This is the only time the app goes online.
 from __future__ import annotations
 
 import hashlib
+import shutil
 import threading
 import time
 import urllib.error
@@ -137,3 +138,19 @@ def _download_range(url: str, partial: Path, total: int, cancel, progress) -> No
                     progress(have, total)
     if have != total:
         raise ModelError(f"The download stopped early ({have:,} of {total:,} bytes).")
+
+
+def load_from_file(source: Path, model: ModelInfo = MODEL, *, cancel: threading.Event | None = None,
+                   progress: Callable[[int, int], None] | None = None) -> Path:
+    """Copy a model file the user downloaded elsewhere, after checking it is the right one."""
+    source = Path(source)
+    if source.stat().st_size != model.size:
+        raise ModelError(f"That file is not {model.filename} (its size is different).")
+    if sha256_of(source, cancel, progress) != model.sha256:
+        raise ModelError(f"That file is not a correct copy of {model.filename} (its checksum does not match).")
+    final = model_path(model)
+    if source.resolve() != final.resolve():
+        temp = final.with_name(final.name + ".copy")
+        shutil.copyfile(source, temp)
+        temp.replace(final)
+    return final

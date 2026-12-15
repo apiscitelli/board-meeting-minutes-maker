@@ -12,7 +12,8 @@ import queue
 import threading
 import time
 import tkinter as tk
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 
 from minutes import APP_NAME, eta, model_files, paths, system_check
 from minutes.engine import BACKEND_LABELS
@@ -146,13 +147,35 @@ class SetupWizard:
                       "If the download is interrupted, it continues where it stopped.")
         buttons = ttk.Frame(self.body)
         buttons.grid(row=2, column=0, sticky="w", pady=(4, 8))
-        self.download_btn = ttk.Button(buttons, text="Download the AI model", command=self._get_model)
+        self.download_btn = ttk.Button(buttons, text="Download the AI model", command=lambda: self._get_model(True))
         self.download_btn.pack(side="left", padx=(0, 8))
         self.job_cancel_btn = ttk.Button(buttons, text="Cancel", command=self.cancel.set, state="disabled")
         self.job_cancel_btn.pack(side="left")
         self.bar = ttk.Progressbar(self.body, mode="determinate", maximum=100)
         self.bar.grid(row=3, column=0, sticky="ew")
         self.job_status = self._text(4, "")
+        # Advanced: loading the model from a file is hidden until asked for, so nobody is confused by it.
+        toggle = ttk.Label(self.body, text="\u25B8 Advanced", foreground="#1D4ED8", cursor="hand2")
+        toggle.grid(row=5, column=0, sticky="w", pady=(16, 0))
+        advanced = ttk.Frame(self.body)
+        ttk.Label(advanced, text=f"Only for a computer without internet: download {model.filename} on another "
+                                 "computer from huggingface.co/Qwen/Qwen3-4B-GGUF, copy it here (for example on a "
+                                 "USB stick), then choose it below. It must be that exact file: other copies of "
+                                 "Qwen, such as Ollama's, won't work.",
+                  foreground=GREY, justify="left", wraplength=int(580 * self._k)).pack(anchor="w", pady=(4, 6))
+        self.file_btn = ttk.Button(advanced, text="Load the model from a file...",
+                                   command=lambda: self._get_model(False))
+        self.file_btn.pack(anchor="w")
+
+        def flip(_event=None):
+            if advanced.winfo_ismapped():
+                advanced.grid_remove()
+                toggle.configure(text="\u25B8 Advanced")
+            else:
+                advanced.grid(row=6, column=0, sticky="w")
+                toggle.configure(text="\u25BE Advanced")
+        toggle.bind("<Button-1>", flip)
+        self._flip_advanced = flip  # for tests and screenshots
         self.next_btn.configure(state="disabled")
 
     def _page_3(self):
@@ -171,14 +194,16 @@ class SetupWizard:
             speed = self._speed()
             if speed:
                 self._text(3, self._hour_text(speed))
-            ttk.Button(self.body, text="Test again", command=lambda: self._test(retest=True)).grid(
+            self.test_btn = ttk.Button(self.body, text="Test again", command=lambda: self._test(retest=True))
+            self.test_btn.grid(
                 row=4, column=0, sticky="w")
             self._text(5, "You can test again later from Setup, for example after updating the graphics driver.",
                        foreground=GREY)
         else:
             self._text(1, "The app checks whether this computer's graphics card or its processor runs the AI "
                           "faster, and remembers the answer. This takes a minute or two.")
-            ttk.Button(self.body, text="Start the test", command=lambda: self._test(retest=False)).grid(
+            self.test_btn = ttk.Button(self.body, text="Start the test", command=lambda: self._test(retest=False))
+            self.test_btn.grid(
                 row=2, column=0, sticky="w")
             self.next_btn.configure(state="disabled")
         self.job_status = self._text(6, "")
@@ -225,7 +250,8 @@ class SetupWizard:
         state = "disabled" if on else "normal"
         for button in (self.back_btn, self.next_btn, self.later_btn):
             button.configure(state=state)
-        self._set("download_btn", state=state)
+        for name in ("download_btn", "file_btn", "test_btn"):
+            self._set(name, state=state)
         self._set("job_cancel_btn", state="normal" if on else "disabled")
 
     def _set(self, widget_name: str, **kw):
@@ -237,22 +263,32 @@ class SetupWizard:
             pass
 
     # ----------------------------------------------------------- the jobs
-    def _get_model(self):
+    def _get_model(self, download: bool):
+        source = None
+        if not download:
+            source = filedialog.askopenfilename(parent=self.win, title=f"Choose {model_files.MODEL.filename}",
+                                                filetypes=[("AI model", "*.gguf"), ("All files", "*.*")])
+            if not source:
+                return
         self.cancel = threading.Event()
         self.job_cancel_btn.configure(command=self.cancel.set)
         self._busy(True)
         started = time.monotonic()
+        action = "Downloading" if download else "Checking"
 
         def progress(done, total):
             elapsed = time.monotonic() - started
-            text = f"Downloading: {done / 1e6:,.0f} of {total / 1e6:,.0f} MB"
-            if done > 0 and elapsed > 3:
+            text = f"{action}: {done / 1e6:,.0f} of {total / 1e6:,.0f} MB"
+            if download and done > 0 and elapsed > 3:
                 text += "   |   " + eta.describe((total - done) * elapsed / done)
             self.messages.put(("progress", done / total, text))
 
         def work():
             try:
-                model_files.download(cancel=self.cancel, progress=progress)
+                if download:
+                    model_files.download(cancel=self.cancel, progress=progress)
+                else:
+                    model_files.load_from_file(Path(source), cancel=self.cancel, progress=progress)
                 self.messages.put(("model_done", None))
             except model_files.DownloadCancelled:
                 self.messages.put(("model_done", "cancelled"))

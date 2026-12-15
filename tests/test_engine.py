@@ -175,6 +175,19 @@ def test_damaged_download_is_deleted(tmp_path, monkeypatch):
     assert not list((tmp_path / "models").glob("*.part"))
 
 
+def test_load_model_from_file_checks_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEETING_MINUTES_DATA", str(tmp_path / "data"))
+    data = os.urandom(50_000)
+    info = _fake_model(data)
+    wrong = tmp_path / "wrong.gguf"
+    wrong.write_bytes(os.urandom(50_000))
+    with pytest.raises(model_files.ModelError, match="not a correct copy"):
+        model_files.load_from_file(wrong, info)
+    right = tmp_path / "right.gguf"
+    right.write_bytes(data)
+    assert model_files.load_from_file(right, info).read_bytes() == data
+
+
 def test_pinned_model_is_qwen3_4b_from_qwen():
     model = model_files.MODEL
     assert model.url.startswith("https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/")

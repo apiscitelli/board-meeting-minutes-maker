@@ -43,7 +43,7 @@ Click **More info**, then **Run anyway**. (The Microsoft Store version won't sho
 **The first time you open it**, a short setup window walks you through five pages:
 1. **Welcome**: what the app does, and the privacy promise: your meetings never leave this computer.
 2. **Computer check**: memory, free disk space and Windows version.
-3. **AI model**: downloads the model (about 2.5 GB, once; this is the only time the app goes online, and nothing about your meetings is sent). If the download is interrupted, it continues where it stopped.
+3. **AI model**: downloads the model (about 2.5 GB, once; this is the only time the app goes online, and nothing about your meetings is sent). If the download is interrupted, it continues where it stopped. If that computer has no internet, click **Advanced** on that page: you can copy the file `Qwen3-4B-Q4_K_M.gguf` from another computer (from https://huggingface.co/Qwen/Qwen3-4B-GGUF) and load it from there. It must be that exact file; other copies of Qwen, such as Ollama's, won't work.
 4. **Test this computer**: about a minute. It checks whether the graphics card or the processor runs the AI faster, remembers the answer, and estimates how long a one-hour meeting will take.
 5. **Your organization**: the name and the usual meeting type for the minutes heading.
 

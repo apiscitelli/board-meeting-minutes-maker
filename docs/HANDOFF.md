@@ -52,7 +52,7 @@ and are tested on the made-up meetings in `tests/fixtures/synthetic/` only.
   - `minutes/llm_client.py`: the engine client (streaming, JSON schema, thinking off, Cancel, activity).
     Cancel shuts down and closes the socket directly (on Windows, shutdown alone does not wake the reader).
   - `minutes/model_files.py`: Qwen3 4B Q4_K_M pinned to Hugging Face revision bc640142… and its SHA-256;
-    resumable download with retries; ("load from file" was removed 15 Dec 2026: download only). The app asks before downloading.
+    resumable download with retries; "load from file" with checksum. The app asks before downloading.
   - `minutes/paths.py`: `%LOCALAPPDATA%\MeetingMinutes` (settings.json, models/, logs/engine.log);
     the old `~/.meeting_minutes_settings.json` is moved there once.
   - `tools/fetch_engine.py`: llama.cpp **b13304** Windows builds (Vulkan and CPU), checked by SHA-256,
