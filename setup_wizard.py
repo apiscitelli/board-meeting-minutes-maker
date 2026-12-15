@@ -15,7 +15,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from minutes import APP_NAME, eta, model_files, paths, system_check
+from minutes import APP_NAME, applog, eta, messages, model_files, paths, system_check
 from minutes.engine import BACKEND_LABELS
 from minutes.llm_client import EngineError, RequestAborted
 from minutes.pipeline import Cancelled
@@ -292,7 +292,8 @@ class SetupWizard:
             except model_files.DownloadCancelled:
                 self.messages.put(("model_done", "cancelled"))
             except (model_files.ModelError, OSError) as exc:
-                self.messages.put(("model_done", str(exc)))
+                applog.error("Setup: getting the AI model", exc)
+                self.messages.put(("model_done", messages.model_download(exc)))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -312,8 +313,11 @@ class SetupWizard:
                 card = engine.graphics_name()
                 where = BACKEND_LABELS[engine.backend].lower() + (f" ({card})" if card else "")
                 self.messages.put(("test_done", None, where))
-            except (EngineError, Cancelled, RequestAborted) as exc:
-                self.messages.put(("test_done", str(exc) or "Cancelled", ""))
+            except (Cancelled, RequestAborted):
+                self.messages.put(("test_done", "Cancelled", ""))
+            except EngineError as exc:
+                applog.error("Setup: computer test", exc)
+                self.messages.put(("test_done", messages.engine_test(exc), ""))
 
         threading.Thread(target=work, daemon=True).start()
 

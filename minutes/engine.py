@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import paths
+from . import applog, paths
 from .llm_client import EngineError, LlamaServerClient, RequestAborted
 
 BACKENDS = ("vulkan", "cpu")
@@ -157,6 +157,7 @@ class LlamaServerEngine:
             self.port = free_port()
             env = dict(os.environ, LLAMA_API_KEY=self.api_key)  # kept off the command line
             self.log_file.parent.mkdir(parents=True, exist_ok=True)
+            applog.rotate(self.log_file)  # one old copy kept; the engine log has no meeting text
             self._log_handle = open(self.log_file, "ab")
             self._log_start = self._log_handle.tell()
             self._log_handle.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} starting "

@@ -19,7 +19,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from minutes import APP_NAME, COPYRIGHT, SOURCE_URL, __version__, eta
+from minutes import APP_NAME, COPYRIGHT, ISSUES_URL, SOURCE_URL, SUPPORT_EMAIL, __version__, eta
 from minutes import engine as engines
 from minutes import model_files, paths
 from minutes.engine import BACKEND_LABELS, LlamaServerEngine, choose_backend
@@ -28,7 +28,7 @@ from minutes.llm_client import EngineError, RequestAborted
 from minutes.pipeline import Cancelled, Settings, generate_minutes
 from minutes.readers import ReadError, read_document
 from minutes.transcripts import normalize_transcript
-from minutes import incamera
+from minutes import applog, incamera, messages
 from minutes.writer import in_camera_path, write_docx, write_in_camera_docx
 
 SETTINGS_FILE = paths.settings_file()
@@ -335,7 +335,7 @@ class App:
             transcript = normalize_transcript(read_document(transcript_path))
             agenda = read_document(agenda_path) if agenda_path else None
         except ReadError as exc:
-            messagebox.showerror("Can't read the file", str(exc))
+            messagebox.showerror("Can't read the file", messages.making_minutes(exc))
             return False
         for concern in check_files(transcript, agenda, transcript_path, agenda_path or None).concerns:
             if concern.offer_swap:
@@ -381,7 +381,8 @@ class App:
             except model_files.DownloadCancelled:
                 self.messages.put((None, "model_done", "cancelled"))
             except (model_files.ModelError, OSError) as exc:
-                self.messages.put((None, "model_done", str(exc)))
+                applog.error("Getting the AI model", exc)
+                self.messages.put((None, "model_done", messages.model_download(exc)))
         threading.Thread(target=work, daemon=True).start()
 
     def _start(self):
@@ -464,11 +465,16 @@ class App:
                 raise Cancelled()
             path = write_docx(minutes, output)
             confidential = write_in_camera_docx(minutes, in_camera_path(output))
+            applog.info(f"Minutes: made from about {len(transcript.split()):,} words"
+                        f"{' with an agenda' if agenda else ''}; {len(minutes.sections)} headings"
+                        f"{'; separate in-camera document' if confidential else ''}")
             post(("done", str(path), str(confidential or "")))
         except (Cancelled, RequestAborted):
+            applog.info("Minutes: cancelled")
             post(("error", None))
         except EngineError as exc:
-            message = str(exc)
+            applog.error("Making minutes (AI engine)", exc)
+            message = messages.making_minutes(exc, output)
             with self.engine_lock:
                 broken = self.engine is not None and self.engine.backend == "vulkan" and not self.engine.is_running()
             if broken and "cpu" in engines.available_backends():
@@ -477,13 +483,11 @@ class App:
                 message = ("The graphics card stopped working while making the minutes. From now on the app "
                            "will use the processor instead (slower, but reliable). Click 'Generate minutes' "
                            "to try again.")
+                applog.info("Graphics card stopped working; switching to the processor")
             post(("error", message))
-        except ReadError as exc:
-            post(("error", str(exc)))
-        except PermissionError:
-            post(("error", f"Could not save {output}. Is it open in Word? Close it and try again."))
         except Exception as exc:  # show anything unexpected instead of failing silently
-            post(("error", f"Unexpected error: {exc!r}"))
+            applog.error("Making minutes", exc)
+            post(("error", messages.making_minutes(exc, output)))
 
     def _poll(self):
         try:
@@ -723,8 +727,15 @@ class App:
             "\nYour settings, saved names and acronyms, the AI model and the logs are kept\n"
             f"only on this computer, in:\n{paths.data_dir()}\n"
             "Deleting settings.json there resets the app.")).pack(anchor="w")
-        ttk.Button(frame, text="Open logs and models folder", command=lambda: _open_file(str(paths.data_dir()))).pack(
-            anchor="w", pady=(4, 0))
+        folder_row = ttk.Frame(frame)
+        folder_row.pack(anchor="w", pady=(4, 0))
+        ttk.Button(folder_row, text="Open logs and models folder",
+                   command=lambda: _open_file(str(paths.data_dir()))).pack(side="left")
+        ttk.Button(folder_row, text="Create support report...",
+                   command=lambda: self._support_report(win)).pack(side="left", padx=6)
+        ttk.Label(frame, justify="left", foreground="#666", text=(
+            f"Need help? Report a problem at {ISSUES_URL}\nor email {SUPPORT_EMAIL}. Attach a support report: it "
+            "has no meeting content.")).pack(anchor="w", pady=(6, 0))
         here = paths.program_dir()
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
@@ -734,6 +745,29 @@ class App:
                    command=lambda: self._show_text("Third-party licences", here / "THIRD_PARTY_LICENSES.md")).pack(
             side="left", padx=6)
         ttk.Button(buttons, text="Close", command=win.destroy).pack(side="right")
+
+    def _support_report(self, parent):
+        """Save a support report (computer, set-up, recent errors; no meeting content) where the user chooses."""
+        settings = {k: self.vars[k].get() for k in SAVED_FIELDS}
+        settings.update(speeds=self.speeds, speed_estimates=self.speed_estimates, setup_done=self.setup_done)
+        text = applog.support_report(__version__, settings)
+        desktop = Path.home() / "Desktop"
+        path = filedialog.asksaveasfilename(
+            parent=parent, title="Save support report", defaultextension=".txt",
+            initialdir=str(desktop if desktop.is_dir() else Path.home()),
+            initialfile="Board Meeting Minutes Maker support report.txt", filetypes=[("Text file", "*.txt")])
+        if not path:
+            return
+        try:
+            Path(path).write_text(text, encoding="utf-8")
+        except OSError as exc:
+            messagebox.showerror("Support report", messages.making_minutes(exc, path), parent=parent)
+            return
+        applog.info("Support report created")
+        messagebox.showinfo("Support report", (
+            f"Saved:\n{path}\n\nIt has no meeting content: no transcripts, minutes, names or organization. "
+            f"The app sends nothing. Attach it to a GitHub issue ({ISSUES_URL}) or an email to "
+            f"{SUPPORT_EMAIL}. You can open it first to see exactly what it contains."), parent=parent)
 
     def _show_text(self, title: str, path: Path):
         """Show a text file (the licence) in a read-only, scrollable window."""
@@ -1063,6 +1097,7 @@ def main():
         ttk.Style().theme_use("vista" if sys.platform.startswith("win") else "clam")
     except tk.TclError:
         pass
+    applog.info(f"App started: version {__version__}")
     App(root)
     root.mainloop()
 

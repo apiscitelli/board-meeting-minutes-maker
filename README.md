@@ -81,6 +81,8 @@ There are no technical settings to manage. The app decides by itself whether to 
 
 The **About** button shows the folder where the app keeps your settings, saved names and acronyms, the AI model and its logs, only on this computer (on Windows, `%LOCALAPPDATA%\MeetingMinutes`), with an **Open logs and models folder** button. Deleting `settings.json` there resets everything to the defaults.
 
+**Something went wrong?** Error messages say what to try next. If a problem keeps happening, click **About**, then **Create support report...**, and attach the saved file to a [GitHub issue](https://github.com/apiscitelli/board-meeting-minutes-maker/issues) or an email to anthonyp@outlook.com. The report lists the app version, Windows version, memory, graphics card, the AI engine and model, the speed test and recent errors. It has no meeting content (no transcripts, minutes, names or organization), and the app sends nothing: you attach it yourself. The app's own log (`logs/app.log`, rotated) records events only, never meeting text.
+
 ## In-camera (closed) sessions
 
 The app always looks for in-camera sessions: an agenda item called "In Camera" or "Closed Session", or words in the transcript such as "move in camera" and "return to open session". Choose how they are written in **In-camera sessions**:

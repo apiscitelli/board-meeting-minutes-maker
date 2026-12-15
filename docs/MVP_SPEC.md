@@ -186,7 +186,7 @@ Stop and check in with Anthony at the end of each step.
 4. First-run setup screen (5).
 5. Main-window additions: estimate, progress, keep-awake, notification, DRAFT header (6).
 6. VTT import (7) and in-camera handling (8). *(DONE 15 Dec 2026: Teams Word downloads (both formats) and VTT/SRT; in-camera detection, the three levels enforced in code, the separate confidential document, settings in the app, command line and test tool; tests for all six combinations. Caption files give times relative to the recording, not clock times, so start/end times still come from what is said.)*
-7. Errors, logs, support report (9). No Advanced settings (10).
+7. Errors, logs, support report (9). No Advanced settings (10). *(DONE 15 Dec 2026: plain-language messages with a next step for every error the user can see (making minutes, model download, computer test); `logs/app.log` rotated at 1 MB x 3, events only, errors logged by type and code location without their message; engine log rotated at 2 MB; "Create support report..." in the About box, plus GitHub Issues and the support email; tests check that neither the log nor the report contains meeting content.)*
 8. PyInstaller + MSIX packaging, local install test, WACK (11.1–11.3). *(PyInstaller part done early, 15 Dec 2026, so testers need no Python: `tools/build_app.py` and the Actions zip.)*
 9. Docs and Store listing materials (11.4–12).
 10. Hardware testing on three laptops (13), then Anthony submits to the Store.
