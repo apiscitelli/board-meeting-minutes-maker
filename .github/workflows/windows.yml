@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: write  # to delete older test downloads, so they don't fill the free storage
 
 jobs:
   windows:
@@ -67,4 +68,14 @@ jobs:
         with:
           name: BoardMeetingMinutesMaker-Windows
           path: dist
-          retention-days: 30
+          retention-days: 14
+
+      # Private repos get 500 MB of free storage and each download is about 60 MB: keep only the newest two.
+      - name: Delete older test downloads
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[2:] | .[].id' |
+          while read -r id; do gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id"; done
