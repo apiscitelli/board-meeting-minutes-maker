@@ -313,14 +313,26 @@ SUMMARY_SCHEMA = {
 }
 
 
-def summary_prompt(heading: str, notes: str, point_count: int = 0) -> str:
-    length = ("2 to 5 short paragraphs, covering every main point" if point_count > 12
-              else "1 to 3 short paragraphs")
+def summary_prompt(heading: str, notes: str, point_count: int = 0, routine: bool = False) -> str:
+    if routine:
+        length = ("at most 2 short sentences, and only for something beyond the motion itself (for example "
+                  "a correction or a question). If there is nothing beyond the motion, return an empty list")
+    elif point_count > 12:
+        length = "2 to 5 short paragraphs, covering every main point"
+    else:
+        length = "1 to 3 short paragraphs, as short as the content allows"
     return (
         f"Write the discussion summary for the agenda item \"{heading}\" in formal non-profit board minutes.\n"
-        f"- Use {length}, past tense, third person, neutral tone.\n"
+        f"- Use {length}. Past tense, third person, neutral tone.\n"
         "- Summarize the key points; do not write a word-for-word account.\n"
-        "- Do NOT restate the motions or the action items; they are listed separately.\n"
+        "- Start with the substance. Do not name the heading or write \"The board discussed the ... agenda "
+        "item\"; the heading is already shown.\n"
+        "- Do NOT describe moving, seconding or voting on motions, or restate the action items; they are "
+        "listed separately.\n"
+        "- Do NOT say what was not discussed, or that there was no further discussion, debate or action.\n"
+        "- No filler or interpretation (for example \"indicating broad agreement\" or \"signaling the end of "
+        "the session\").\n"
+        "- Never write [to be confirmed] in the summary.\n"
         "- Use only the facts in the notes. Do not add anything.\n\n"
         f"NOTES:\n{notes}"
     )

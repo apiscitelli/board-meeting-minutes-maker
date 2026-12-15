@@ -213,14 +213,19 @@ def generate_minutes(
         notes = "\n".join(f"- {p}" for p in section.key_points)
         if section.decisions:
             notes += "\nDecisions:\n" + "\n".join(f"- {d}" for d in section.decisions)
+        routine = is_routine(section.title)
         try:
             reply = client.chat_json(prompts.SYSTEM,
-                                     prompts.summary_prompt(section.title, notes, len(section.key_points)),
+                                     prompts.summary_prompt(section.title, notes, len(section.key_points), routine),
                                      prompts.SUMMARY_SCHEMA)
             paragraphs = [str(p).strip() for p in reply.get("paragraphs") or [] if str(p).strip()]
         except ValueError:
-            paragraphs = []
-        section.paragraphs = paragraphs or [" ".join(_sentence(p) for p in section.key_points)]
+            reply, paragraphs = None, []
+        paragraphs = tidy_summary(paragraphs, section)
+        if not paragraphs and not (reply is not None and (routine or section.motions)):
+            # No usable summary: fall back to the notes (tidied the same way).
+            paragraphs = tidy_summary([" ".join(_sentence(p) for p in section.key_points)], section)
+        section.paragraphs = paragraphs
 
     progress(0.99, "Checking names, figures and dates against the transcript...")
     _use_known_names(sections, info, speakers)
@@ -435,6 +440,8 @@ def _is_tentative(action: dict) -> bool:
     return bool(_HEDGED_COMMITMENT.search(quote) or (_TENTATIVE.search(quote) and not _FIRM.search(quote)))
 
 
+_REMINDER = re.compile(r"\b(?:just\s+)?a\s+(?:quick\s+|friendly\s+)?reminder\b|\breminding\s+(?:everyone|you|"
+                       r"the\s+board|members)\b", re.I)
 _NOBODY = {"", "we", "us", "everyone", "everybody", "all", "all members", "members", "the group", "group",
            "someone", "somebody", "anyone", "tbd", "n/a", "none", "unknown"}
 
@@ -443,6 +450,9 @@ def _keep_action(action: dict) -> bool:
     """Decide what to do with an action item the model found. A suggestion nobody took on is dropped.
     One that sounds tentative, or that the model itself was unsure of, is kept but marked for the
     secretary to confirm, so real tasks are not lost."""
+    quote = str(action.get("quote", "")).replace("\u2019", "'")
+    if _REMINDER.search(quote) and not _FIRM.search(quote):
+        return False  # "Just a reminder that the survey closes Friday" was said, not a task for later
     tentative = _is_tentative(action)
     owner = str(action.get("owner", "")).strip().lower()
     if tentative and owner in _NOBODY:
@@ -657,6 +667,72 @@ def is_call_to_order(title: str) -> bool:
 
 def is_adjournment(title: str) -> bool:
     return bool(re.search(r"adjourn", title, re.I))
+
+
+def is_routine(title: str) -> bool:
+    """Items that are mostly procedure: the motion says it all, so the summary stays very short."""
+    return bool(is_call_to_order(title) or is_adjournment(title) or re.search(
+        r"\b(?:approv\w*|adopt\w*|accept\w*)\b.*\b(?:agenda|minutes)\b|\bconsent agenda\b|"
+        r"\bland acknowledge?ment\b|\b(?:next|date of next) meeting\b", title, re.I))
+
+
+# Sentences that add nothing to minutes: what did NOT happen, the heading repeated, the
+# moving/seconding/voting already shown in the motion block.
+_ABSENCE = re.compile(
+    r"\b(?:board|members|directors|committee|meeting|session|group|it|they)\s+(?:did not|didn't|had no)\s+"
+    r"(?:address|identify|discuss|engage|raise|add|consider|note|take|propose|make|require|need|have|"
+    r"bring|ask|express|report|further)\b|"
+    r"\bno\s+(?:further|additional|other|specific|major|significant|new|more)\s+(?:\w+\s+){0,2}?"
+    r"(?:action|discussion|debate|points?|matters?|questions?|concerns?|issues?|items?|comments?|business|"
+    r"obstacles?|clarification|dissent|input|changes?)\b|"
+    r"\bwithout (?:any )?(?:further|additional|significant) (?:debate|discussion|clarification|comment)|"
+    r"\bnothing (?:further|else|more) was\b|\bproceeded to the next (?:agenda )?item\b", re.I)
+_VOTING = re.compile(
+    r"\b(?:moved by|seconded|was moved|were moved|carried|was passed|was approved unanimously|"
+    r"voted (?:on|in favou?r)|vote was|put to a vote|called (?:for )?the (?:vote|question))\b", re.I)
+_HEADING_TALK = re.compile(r"\bagenda item\b|\bunder (?:this|the) (?:item|heading)\b", re.I)
+_FILLER_CLAUSE = re.compile(r",\s*(?:indicating|signal+ing)\b[^.;]*", re.I)
+_PLACEHOLDER = re.compile(r"\s*\[(?:to be confirmed|tbc|check[^\]]*)\]\s*", re.I)
+
+
+def tidy_summary(paragraphs: list[str], section: Section) -> list[str]:
+    """Remove padding from a section's discussion summary (any organization, any meeting):
+    statements of what was not discussed, sentences that only repeat the heading or describe the
+    moving and voting already shown in the motion, the call-to-order and adjournment lines the
+    minutes already write, and stray [to be confirmed] marks."""
+    title = section.title.strip().strip("'\"").lower()
+    out = []
+    for paragraph in paragraphs:
+        kept = []
+        cleaned = _FILLER_CLAUSE.sub("", _PLACEHOLDER.sub(" ", paragraph)).strip()
+        # Split into sentences; "7:03 p.m. as planned" is one sentence (the next word is not capitalized).
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z\[\"\u201c])", cleaned):
+            text = sentence.strip()
+            lower = text.lower()
+            if not text or not re.search(r"[a-z]", lower):
+                continue
+            if _ABSENCE.search(text) or _HEADING_TALK.search(text):
+                continue
+            if title and len(title) > 3 and (f"'{title}'" in lower or f'"{title}"' in lower
+                                             or f"\u2018{title}\u2019" in lower):
+                continue
+            if (section.motions or is_adjournment(section.title)) and _VOTING.search(text):
+                continue
+            if re.search(r"\bmotion to adjourn\b", text, re.I):
+                continue
+            if is_call_to_order(section.title) and re.search(r"\bcalled to order\b", text, re.I):
+                continue
+            if is_adjournment(section.title) and re.search(
+                    r"\b(?:adjourn\w*|concluded|came to (?:an|a) (?:end|close)|ended|closed)\b", text, re.I):
+                continue
+            kept.append(text)
+        if is_routine(section.title):
+            kept = kept[:3]
+        if kept:
+            out.append(" ".join(kept))
+    if is_routine(section.title) and len(out) > 1:
+        out = [" ".join(out)[:600]] if len(" ".join(out)) <= 600 else out[:1]
+    return out
 
 
 def split_into_chunks(text: str, chunk_words: int, overlap_words: int) -> list[tuple[str, str]]:

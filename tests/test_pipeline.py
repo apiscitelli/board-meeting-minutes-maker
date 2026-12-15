@@ -396,3 +396,40 @@ def test_confirm_mark_in_minutes(tmp_path):
     assert "Look into rain barrels – Farida Haddad [confirm action item]" in text
     assert "Call the city – Farida Haddad" in text and "Call the city – Farida Haddad [" not in text
     assert "Look into rain barrels [confirm action item]" in table
+
+
+def test_summary_padding_is_removed():
+    """Padding seen in a real run on the bundled sample meeting."""
+    from minutes.pipeline import Motion, Section, tidy_summary
+
+    def tidy(title, paragraphs, motion=False):
+        return tidy_summary(paragraphs, Section(number="1", title=title, motions=[Motion(text="x")] if motion else []))
+
+    assert tidy("Call to Order", ["The meeting was called to order at 7:03 p.m. as per the scheduled start time. "
+                                  "A land acknowledgement was delivered."]) == ["A land acknowledgement was delivered."]
+    agenda = tidy("Approval of the Agenda", [
+        "The board considered the motion to approve the agenda as presented. The motion was introduced by Priya "
+        "Singh and seconded by James Wilson. The board then voted on the motion.",
+        "No objections were raised during the discussion, indicating broad agreement on the proposed agenda items.",
+        "The approval of the agenda was a straightforward matter, with no significant debate or dissent. The board "
+        "proceeded to the next agenda item without further discussion."], motion=True)
+    assert agenda == ["The board considered the motion to approve the agenda as presented. "
+                      "No objections were raised during the discussion."]
+    other = tidy("Other Business", [
+        "The board discussed the 'Other Business' agenda item, focusing on the survey. The secretary reminded "
+        "members that the survey is due by December 1st.",
+        "[to be confirmed] The board did not address any additional matters beyond the survey reminder."])
+    assert other == ["The secretary reminded members that the survey is due by December 1st."]
+    assert tidy("Adjournment", [
+        "The motion to adjourn was tabled. It was moved by Laura Tremblay and seconded by Maria Lopez, signaling "
+        "the end of the session.", "The meeting concluded at 8:14 p.m.", "[to be confirmed]"], motion=True) == []
+    # Substance is kept.
+    assert tidy("Treasurer's Report", ["Revenue reached 92% of budget. Fuel costs were 30% over budget."]) == \
+        ["Revenue reached 92% of budget. Fuel costs were 30% over budget."]
+
+
+def test_reminder_said_in_the_meeting_is_not_an_action_item():
+    from minutes.pipeline import _keep_action
+    assert not _keep_action({"quote": "Just a reminder that the board self-evaluation survey closes on December 1st.",
+                             "owner": "Kevin Brown"})
+    assert _keep_action({"quote": "I'll send a reminder to everyone on Friday.", "owner": "Kevin Brown"})

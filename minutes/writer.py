@@ -223,7 +223,9 @@ def _write_section_body(doc: Document, section: Section) -> None:
         if item.owner:
             detail += f" – {item.owner}"
         if item.due:
-            detail += f" (by {item.due})"
+            due = item.due[0].lower() + item.due[1:] if item.due[:3].lower() == "by " else item.due
+            detail += f" ({due})" if due.lower().startswith(("by ", "before ", "at ", "on ", "in ")) \
+                else f" (by {due})"
         if item.confirm:
             detail += f" {CONFIRM_ACTION}"
         _add_text(p, detail)
