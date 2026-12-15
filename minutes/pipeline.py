@@ -153,6 +153,9 @@ def generate_minutes(
                                                              " Its end is unclear; check what is included."))
     if detection.unclear and not detection.sessions:
         progress(0.04, "There may have been an in-camera session, but the transcript doesn't show where.")
+    if settings.in_camera_separate and not detection.sessions:
+        progress(0.04, "No in-camera (closed or private) session was found, so there will be no separate "
+                       "confidential document.")
     handle_in_camera = bool(detection.sessions) and (level != "normal" or settings.in_camera_separate)
     open_transcript, in_camera_parts = (incamera.split(transcript, detection.sessions) if handle_in_camera
                                         else (transcript, []))
@@ -299,11 +302,13 @@ def _in_camera_section(client, excerpt: str, session, level: str, names_note: st
                        speakers: list[str]) -> Section:
     """Write up one in-camera session at the chosen level. The level is enforced here, in code."""
     section = Section(number="", title=incamera.TITLE)
-    try:
-        data = client.chat_json(prompts.SYSTEM, prompts.in_camera_prompt(excerpt, names_note),
-                                prompts._in_camera_schema())
-    except ValueError:
-        data = {}
+    data = {}
+    if excerpt.strip():  # nothing to read if the recording was paused during the session
+        try:
+            data = client.chat_json(prompts.SYSTEM, prompts.in_camera_prompt(excerpt, names_note),
+                                    prompts._in_camera_schema())
+        except ValueError:
+            data = {}
     data["action_items"] = [a for a in data.get("action_items") or []
                             if isinstance(a, dict) and checks.quote_supported(str(a.get("quote", "")), excerpt)
                             and _keep_action(a) and not _is_meeting_business(a, [data])]
@@ -809,7 +814,8 @@ def tidy_summary(paragraphs: list[str], section: Section) -> list[str]:
                 continue
             # Going in and out of camera is stated in the in-camera section itself.
             if not incamera.is_in_camera_title(section.title) and re.search(
-                    r"\b(?:in|out\s+of)[- ]camera\b|\bprivate session\b|\bclosed session\b", text, re.I):
+                    r"\b(?:in|out\s+of)[- ]?camera\b|\b(?:private|closed|confidential|executive)\s+(?:session|meeting)\b",
+                    text, re.I):
                 continue
             if is_call_to_order(section.title) and re.search(r"\bcalled to order\b", text, re.I):
                 continue

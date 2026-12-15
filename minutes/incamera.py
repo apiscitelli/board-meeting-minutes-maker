@@ -24,29 +24,39 @@ TITLE = "In-Camera Session"
 UNCLEAR_NOTE = "[to be confirmed: an in-camera session may have occurred here; check what is included]"
 TIME_TBC = "[time to be confirmed]"
 
-_CAMERA = r"(?:in[- ])?camera"
-# "I move that we go in camera", "we'll move into a closed session", "we are now in camera".
+# In camera, closed session and private session all mean the same thing here.
+_TERM = (r"(?:in[- ]?camera|(?:closed|private|confidential|executive)\s+(?:session|meeting|portion)|"
+         r"session\s+in\s+camera)")
+_INTO = r"(?:(?:in)?to\s+|in\s+)?(?:(?:an?|the|our)\s+)?"
+# "I move that we go in camera", "move in-camera", "we'll move into a closed session",
+# "go to private session", "we are now in camera", "the closed session begins", "start the in-camera portion".
 _ENTER = re.compile(
-    rf"\b(?:mov\w*|go(?:ing)?|went|proceed\w*|recess\w*|meet|met)\s+(?:(?:in)?to\s+|in\s+)(?:an?\s+)?{_CAMERA}\b|"
-    r"\b(?:mov\w*|go(?:ing)?|went|proceed\w*|recess\w*)\s+(?:in)?to\s+(?:an?\s+)?(?:closed|confidential|private)"
-    r"\s+session\b|"
-    rf"\bwe(?:'re|\s+are)\s+(?:now\s+)?in[- ]camera\b|\bin[- ]camera\s+session\s+(?:now\s+)?(?:begins|has\s+begun|"
-    r"is\s+now\s+open)\b", re.I)
-# "move out of camera", "rise from in camera", "return to open session", "we're back in open session".
+    rf"\b(?:mov\w*|go(?:es|ing)?|went|proceed\w*|recess\w*|meet|met|enter\w*|convene\w*|retir\w*|break\w*)\s+"
+    rf"{_INTO}{_TERM}\b|"
+    rf"\bwe(?:'re|\s+are|'ll\s+be|\s+will\s+be)\s+(?:now\s+)?in\s+{_INTO}{_TERM}\b|"
+    rf"\b{_TERM}\s+(?:session\s+|portion\s+)?(?:now\s+)?(?:begins|has\s+begun|is\s+now\s+open|starts|now)\b|"
+    rf"\b(?:begin|start|open)\w*\s+(?:the\s+|our\s+)?{_TERM}\b", re.I)
+# "move out of camera", "rise from in camera", "return to open session", "we're back in public",
+# "end the closed session", "the private session is over".
 _EXIT = re.compile(
-    rf"\b(?:out\s+of|from)\s+{_CAMERA}\b|"
-    r"\b(?:return\w*|back|resum\w*|reconven\w*|go(?:ing)?\s+back)\s+(?:to|in|into)\s+(?:the\s+)?(?:open|public)\s+"
-    r"(?:session|meeting)\b|"
-    r"\b(?:rise|rose|rising)\s+(?:and\s+report|from\s+(?:the\s+)?(?:in[- ]camera|closed))\b|"
-    r"\b(?:open|public)\s+session\s+(?:has\s+)?(?:resum\w*|reconven\w*)\b|\bwe(?:'re|\s+are)\s+(?:now\s+)?back\s+in\s+"
-    r"(?:the\s+)?(?:open|public)\b", re.I)
+    rf"\b(?:out\s+of|from|leav\w*|exit\w*)\s+{_INTO}(?:camera|{_TERM})\b|"  # "move out of camera"
+    rf"\b(?:end\w*|clos\w*|conclud\w*|finish\w*)\s+(?:of\s+)?(?:the\s+|our\s+)?{_TERM}\b|"
+    rf"\b{_TERM}\s+(?:session\s+|portion\s+)?(?:is\s+|has\s+)?(?:now\s+)?(?:over|ended|done|finished|concluded|closed)\b|"
+    r"\b(?:return\w*|back|resum\w*|reconven\w*|go(?:ing)?\s+back|come\s+back|coming\s+back)\s+(?:to|in|into)\s+"
+    r"(?:the\s+)?(?:open|public|regular)\s*(?:session|meeting|portion)?\b|"
+    r"\b(?:rise|rose|rising)\s+(?:and\s+report|from\s+(?:the\s+)?(?:in[- ]?camera|closed|private))\b|"
+    r"\b(?:open|public|regular)\s+(?:session|meeting)\s+(?:has\s+|is\s+)?(?:resum\w*|reconven\w*|back)\b|"
+    r"\bwe(?:'re|\s+are)\s+(?:now\s+)?back\s+(?:in|to)\s+(?:the\s+)?(?:open|public|regular)\b", re.I)
 # Short lines that belong to moving the motion (they stay in open session).
 _MOTION_TALK = re.compile(
     r"\b(?:second\w*|so\s+moved|i\s+move|in\s+favou?r|opposed|against|carried|agreed|all\s+those|objections?|"
     r"motion|abstain\w*|thank\s+you|okay|ok|great|alright|all\s+right)\b", re.I)
 _TIME = re.compile(r"\b\d{1,2}[:.]\d{2}\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)?(?=\W|$)", re.I)
 _ADJOURN = re.compile(r"\badjourn", re.I)
-_AGENDA_TITLE = re.compile(r"\bin[- ]camera\b|\b(?:closed|confidential)\s+session\b", re.I)
+_AGENDA_TITLE = re.compile(r"\bin[- ]?camera\b|\b(?:closed|private|confidential|executive)\s+(?:session|meeting)\b", re.I)
+# A line that just names the session (e.g. "Next is item 7, the closed session"): used only when the
+# agenda has an in-camera item and nothing clearer was said.
+_MENTION = re.compile(rf"\b{_TERM}\b", re.I)
 
 
 @dataclass
@@ -107,12 +117,22 @@ def find_sessions(transcript: str, agenda_titles: list[str] | None = None) -> De
         if end is None:
             # No sign of returning to open session: assume it ran to the adjournment.
             end = next((j for j in range(start, len(lines)) if _ADJOURN.search(_said(lines[j]))), len(lines))
-        if end > start:
+        if end >= start:  # empty if the recording was paused in camera: times only
             sessions.append(Session(start=start, end=end, start_time=_time_near(lines, enter, 6),
                                     end_time=_time_near(lines, end, 4) if clear else "", clear=clear))
         i = max(end, enter + 1)
     if not sessions and any(is_in_camera_title(t) for t in agenda_titles or []):
-        unclear = True  # on the agenda, but the transcript doesn't show where
+        # On the agenda, but no clear "move in camera": start where the session is first mentioned.
+        first = next((k for k, line in enumerate(lines) if _MENTION.search(_said(line))), None)
+        if first is not None:
+            end = next((j for j in range(first + 1, len(lines)) if _EXIT.search(_said(lines[j]))), None)
+            clear = end is not None
+            if end is None:
+                end = next((j for j in range(first + 1, len(lines)) if _ADJOURN.search(_said(lines[j]))), len(lines))
+            if end > first + 1:
+                sessions.append(Session(start=first + 1, end=end, start_time=_time_near(lines, first, 6),
+                                        end_time=_time_near(lines, end, 4) if clear else "", clear=False))
+        unclear = not sessions or unclear
     return Detection(sessions=sessions, unclear=unclear)
 
 

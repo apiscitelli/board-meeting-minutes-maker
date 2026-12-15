@@ -160,3 +160,69 @@ def test_open_sections_drop_in_camera_padding():
         "The board did not provide additional details or resolutions on staffing matters."]
     section = Section(number="4", title="Staffing Matters", motions=[Motion(text="That we go in camera")])
     assert tidy_summary(paragraphs, section) == []
+
+
+ENTER_LINES = ["Chair: I'd entertain a motion to move in-camera.", "Chair: We'll now go into closed session.",
+               "Chair: Can I get a motion to go to private session?", "Chair: We are now in private session.",
+               "Chair: The in-camera session begins.", "Chair: Let's start the closed portion.",
+               "Chair: Motion to proceed into an executive session.", "Chair: we're going to go incamera now"]
+EXIT_LINES = ["Chair: Motion to move out of camera.", "Chair: We're back in open session.",
+              "Chair: That ends the private session.", "Chair: We'll return to the public meeting.",
+              "Chair: The closed session is over.", "Chair: Let's come back to the regular meeting."]
+ZOOM_TALK = ["Ana: Can everyone turn their camera on?", "Ana: My camera is off now.",
+             "Ana: Start the camera please.", "Ana: The private sector funding is up."]
+
+
+@pytest.mark.parametrize("line", ENTER_LINES)
+def test_ways_of_going_in_camera(line):
+    assert incamera._ENTER.search(incamera._said(line))
+
+
+@pytest.mark.parametrize("line", EXIT_LINES)
+def test_ways_of_coming_back(line):
+    assert incamera._EXIT.search(incamera._said(line))
+
+
+@pytest.mark.parametrize("line", ZOOM_TALK)
+def test_camera_talk_on_video_calls_is_not_in_camera(line):
+    said = incamera._said(line)
+    assert not incamera._ENTER.search(said) and not incamera._EXIT.search(said)
+
+
+PRIVATE = (TRANSCRIPT.replace("Can I have a motion to move in camera?", "Can I have a motion to go into private session?")
+           .replace("I move that we go in camera.", "So moved.")
+           .replace("It's 7:40 and we are now in camera.", "It's 7:40 and we are now in private session.")
+           .replace("Motion to move out of camera?", "That ends the private session. Motion to return to the "
+                                                     "public meeting?"))
+
+
+def test_private_session_gets_its_own_document(tmp_path):
+    assert "camera" not in PRIVATE
+    settings = Settings(org_name="Eastside Food Co-op", in_camera="brief", in_camera_separate=True)
+    minutes = generate_minutes(FakeClient(), PRIVATE, None, settings)
+    out = write_docx(minutes, tmp_path / "Minutes - private.docx")
+    confidential = write_in_camera_docx(minutes, in_camera_path(out))
+    assert confidential is not None
+    assert "Draft the offer letter" in _text(confidential)
+    assert not any(s in _text(out) for s in SECRET)
+
+
+def test_paused_recording_still_records_the_session(tmp_path):
+    paused = ("Ana Reyes: It's 7:40. Motion to move in camera?\nDana Fox: So moved.\nEli Moss: Second.\n"
+              "Ana Reyes: Carried.\nAna Reyes: It's 8:05, we're back in open session.\n"
+              "Ana Reyes: Motion to adjourn.\nDana Fox: So moved.")
+    found = incamera.find_sessions(paused)
+    assert len(found.sessions) == 1 and found.sessions[0].start == found.sessions[0].end
+    settings = Settings(org_name="Eastside Food Co-op", in_camera="brief", in_camera_separate=True)
+    minutes = generate_minutes(FakeClient(), paused, None, settings)
+    confidential = write_in_camera_docx(minutes, in_camera_path(write_docx(minutes, tmp_path / "Minutes - p.docx")))
+    assert confidential is not None
+    assert "7:40" in _text(confidential) and "8:05" in _text(confidential)
+
+
+def test_agenda_item_and_a_mention_start_the_session():
+    text = ("Ana Reyes: Next is item 6, the closed session. Ben, go ahead.\nBen Cho: The lease offer came in.\n"
+            "Ana Reyes: We're back in open session.\nAna Reyes: Motion to adjourn.")
+    found = incamera.find_sessions(text, ["Closed Session"])
+    assert len(found.sessions) == 1 and found.sessions[0].start == 1 and found.sessions[0].end == 2
+    assert not found.sessions[0].clear  # marked for checking: it was inferred from the agenda

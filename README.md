@@ -86,7 +86,7 @@ The **About** button shows the folder where the app keeps your settings, saved n
 
 ## In-camera (closed) sessions
 
-The app always looks for in-camera sessions: an agenda item called "In Camera" or "Closed Session", or words in the transcript such as "move in camera" and "return to open session". Choose how they are written in **In-camera sessions** (under **More options...**):
+The app always looks for in-camera sessions. In camera, closed session and private session (and executive session) are all treated the same: an agenda item with one of those names, or words in the transcript such as "move in camera", "go into closed session", "we are now in private session", then "move out of camera", "back in open session" or "that ends the private session". If the recording was paused during the session, the times are still recorded. The activity log says whether a session was found; if the separate document is ticked and none was found, it says so. Choose how they are written in **In-camera sessions** (under **More options...**):
 
 - **Brief** (the default): the times the board met in camera, the general topic in a few words (for example "a personnel matter"), the motions and the action items. No discussion summary, no names of people discussed.
 - **Motions only**: the times and the motions, nothing else.
