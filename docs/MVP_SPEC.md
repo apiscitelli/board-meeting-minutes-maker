@@ -194,7 +194,7 @@ Stop and check in with Anthony at the end of each step.
 ## 16. Things Claude Code needs from Anthony
 
 - DONE: real meeting transcripts for Step 0 (tested on Anthony's PC only; nothing from them is kept in the repo).
-- DONE: Partner Center account; "Board Meeting Minutes Maker" reserved. Product identity (for step 8):
+- DONE: Partner Center account; "Board Meeting Minutes Maker" reserved. Anthony has several Microsoft accounts: the app is reserved under the Partner Center account **anthonyp@outlook.com**. Use that account for everything Store-related (submission, packaging identity, certification, listing). Product identity (for step 8):
   - Package/Identity/Name: `AnthonyPiscitelli.BoardMeetingMinutesMaker`
   - Package/Identity/Publisher: `CN=F6B7E1F5-75CA-4B73-B53D-B65180DD48DA`
   - Package/Properties/PublisherDisplayName: `Anthony Piscitelli`

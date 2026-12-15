@@ -5,7 +5,7 @@ the cloud. Windows x64 only. Privacy is the headline of every document and promo
 
 Read this together with **docs/MVP_SPEC.md** (Anthony's build instructions; decisions in its section 2
 table, open items for Anthony in section 16). Its decisions stand: Python/Tkinter app, AGPL-3.0, Microsoft
-Store (MSIX), bundled llama.cpp `llama-server`, **Qwen3 4B only**, no Ollama, no cloud AI, English only.
+Store (MSIX; Partner Center account **anthonyp@outlook.com**, Store ID 9P09JFJ35TF7, identity in MVP_SPEC "Decisions"), bundled llama.cpp `llama-server`, **Qwen3 4B only**, no Ollama, no cloud AI, English only.
 **Stop and check in with Anthony at the end of each build step.**
 
 ## Repository
