@@ -48,7 +48,7 @@ STALL_BEFORE_FIRST_WORD = 300  # seconds (loading a model on a slow computer tak
 STALL_WHILE_WRITING = 120  # seconds
 SLOW_SPEED = 2.0  # tokens per second
 SAVED_FIELDS = ("org_name", "meeting_type", "terms", "acronyms", "engine_backend", "last_folder", "show_activity",
-                "in_camera", "in_camera_separate")
+                "in_camera", "in_camera_separate", "show_details")
 
 
 class _Run:
@@ -83,7 +83,7 @@ class App:
         self.root = root
         root.title("Board Meeting Minutes Maker")
         k = ui_scale(root)
-        root.minsize(int(640 * k), min(int(480 * k), root.winfo_screenheight() - 100))
+        root.minsize(int(640 * k), min(int(360 * k), root.winfo_screenheight() - 100))
 
         self.vars = {
             "transcript": tk.StringVar(),
@@ -100,6 +100,7 @@ class App:
             "show_activity": tk.BooleanVar(value=False),
             "in_camera": tk.StringVar(value=incamera.LEVEL_LABELS["brief"]),
             "in_camera_separate": tk.BooleanVar(value=False),
+            "show_details": tk.BooleanVar(value=False),  # the Meeting details box is unfolded
         }
         self.typed: dict[str, tk.StringVar] = {}
         self.added_now: dict[str, list[str]] = {}  # entries added since the More options window opened
@@ -179,9 +180,18 @@ class App:
         self.estimate_label.grid(row=4, column=0, columnspan=3, sticky="ew", padx=8)
         files.bind("<Configure>", lambda e: self.estimate_label.configure(wraplength=max(e.width - 24, 200)))
 
-        details = ttk.LabelFrame(main, text="Meeting details", padding=8)
+        # Meeting details: folded away by default (they are remembered), with a one-line summary.
+        self.details_link = tk.Label(main, cursor="hand2", fg="#1D4ED8", font=("TkDefaultFont", 10, "bold"))
+        self.details_link.bind("<Button-1>", lambda _e: self._toggle_details())
+        box = ttk.LabelFrame(main, labelwidget=self.details_link, padding=8)
+        box.pack(fill="x", pady=(10, 0))
+        self.details_summary = tk.Label(box, anchor="w", justify="left", fg="#555555", cursor="hand2",
+                                        wraplength=int(600 * ui_scale(self.root)))
+        box.bind("<Configure>", lambda e: self.details_summary.configure(wraplength=max(e.width - 30, 200)))
+        self.details_summary.pack(fill="x", padx=4)
+        self.details_summary.bind("<Button-1>", lambda _e: self._toggle_details())
+        details = ttk.Frame(box)
         self.details_frame = details
-        details.pack(fill="x", pady=(10, 0))
         details.columnconfigure(1, weight=1)
         ttk.Label(details, text="Organization name:").grid(row=0, column=0, sticky="w", **pad)
         ttk.Entry(details, textvariable=self.vars["org_name"]).grid(row=0, column=1, sticky="ew", **pad)
@@ -216,21 +226,30 @@ class App:
         self._show_more_state()
 
         buttons = ttk.Frame(main)
-        buttons.pack(fill="x", pady=(12, 4))
-        self.generate_btn = ttk.Button(buttons, text="Generate minutes", command=self._start)
-        self.generate_btn.pack(side="left")
-        self.cancel_btn = ttk.Button(buttons, text="Cancel", command=self._cancel, state="disabled")
-        self.cancel_btn.pack(side="left", padx=8)
-        ttk.Button(buttons, text="About", command=self._about).pack(side="right")
+        buttons.pack(fill="x", pady=(14, 6))
         self.setup_btn = ttk.Button(buttons, text="Setup", command=self._setup)
-        self.setup_btn.pack(side="right", padx=(0, 6))
-        ttk.Checkbutton(buttons, text="Show model activity", variable=self.vars["show_activity"],
-                        command=lambda: self._tick(reschedule=False)).pack(side="right", padx=(0, 12))
+        self.setup_btn.pack(side="left")
+        ttk.Button(buttons, text="About", command=self._about).pack(side="left", padx=(6, 0))
+        # The main action: big, blue, on the right, where the eye ends up.
+        self.generate_btn = tk.Button(buttons, text="Generate minutes  \u25B6", command=self._start,
+                                      font=("TkDefaultFont", 12, "bold"), fg="white", bg="#1D4ED8",
+                                      activeforeground="white", activebackground="#1E40AF",
+                                      disabledforeground="#F3F4F6", relief="flat", bd=0, padx=22, pady=8,
+                                      cursor="hand2")
+        self.generate_btn.pack(side="right")
+        self.cancel_btn = ttk.Button(buttons, text="Cancel", command=self._cancel, state="disabled")
 
-        self.progress = ttk.Progressbar(main, mode="determinate", maximum=100)
-        self.progress.pack(fill="x", pady=4)
+        # Progress, status and the activity log: hidden until there is something to show.
+        self.work = ttk.Frame(main)
+        work = self.work
+        top = ttk.Frame(work)
+        top.pack(fill="x")
+        self.progress = ttk.Progressbar(top, mode="determinate", maximum=100)
+        self.progress.pack(side="left", fill="x", expand=True, pady=4)
+        ttk.Checkbutton(top, text="Show model activity", variable=self.vars["show_activity"],
+                        command=lambda: self._tick(reschedule=False)).pack(side="right", padx=(12, 0))
 
-        status_frame = ttk.Frame(main)
+        status_frame = ttk.Frame(work)
         status_frame.pack(fill="x", pady=(0, 6))
         status_frame.columnconfigure(0, weight=1)
         self.status = tk.Label(status_frame, text="Ready.", anchor="w", justify="left",
@@ -245,7 +264,7 @@ class App:
         status_frame.bind("<Configure>", lambda e: (self.status.configure(wraplength=e.width),
                                                      self.detail.configure(wraplength=e.width)))
 
-        log_frame = ttk.Frame(main)
+        log_frame = ttk.Frame(work)
         # Packed last, so on a short screen the activity log gives up its height first.
         log_frame.pack(fill="both", expand=True)
         self.log = tk.Text(log_frame, height=5, wrap="word", state="disabled")
@@ -255,6 +274,13 @@ class App:
         scroll.pack(side="right", fill="y")
         self._log("Your meetings stay on this computer: nothing is sent to the cloud.")
         self._log("Choose a transcript, optionally an agenda, then click 'Generate minutes'.")
+        self.vars["transcript"].trace_add("write", lambda *_: self._update_generate())
+        for key in ("org_name", "meeting_type", "date", "location"):
+            self.vars[key].trace_add("write", lambda *_: self._show_details_state())
+        if not self.vars["org_name"].get().strip():
+            self.vars["show_details"].set(True)  # nothing to summarize yet
+        self._show_details_state()
+        self._update_generate()
 
     def _more_options(self):
         """Names, acronyms and in-camera settings, in their own window; saved as they change."""
@@ -396,6 +422,8 @@ class App:
                 pass
 
     def _set_transcript(self, path: str):
+        if not self.busy:
+            self._show_work(False)  # a new meeting: the last one's progress isn't needed
         path = os.path.normpath(path)  # C:\Users\..., the same way round as the other boxes
         self.vars["transcript"].set(path)
         self.vars["last_folder"].set(str(Path(path).parent))
@@ -403,11 +431,49 @@ class App:
             self.vars["output"].set(_default_output(path))
             self.output_chosen = False
 
+    def _toggle_details(self):
+        self.vars["show_details"].set(not self.vars["show_details"].get())
+        self._show_details_state()
+        self._save_settings()
+        self._fit_to_screen()
+
+    def _show_details_state(self):
+        if not hasattr(self, "details_summary"):
+            return
+        open_ = bool(self.vars["show_details"].get())
+        self.details_link.configure(text=("\u25BE" if open_ else "\u25B8") + " Meeting details")
+        if open_:
+            self.details_summary.pack_forget()
+            self.details_frame.pack(fill="x")
+            return
+        self.details_frame.pack_forget()
+        org = self.vars["org_name"].get().strip() or "Organization name not set"
+        when = [v for v in (self.vars["date"].get().strip(), self.vars["location"].get().strip()) if v]
+        parts = [org, self.vars["meeting_type"].get().strip() or "Meeting",
+                 ", ".join(when) if when else "date and location from the transcript"]
+        self.details_summary.configure(text="   \u00B7   ".join(parts) + "      (click to change)")
+        self.details_summary.pack(fill="x", padx=4)
+
+    def _update_generate(self):
+        """The Generate button is blue and clickable once there is a transcript and nothing is running."""
+        ready = bool(self.vars["transcript"].get().strip()) and not getattr(self, "busy", False)
+        self.generate_btn.configure(state="normal" if ready else "disabled",
+                                    bg="#1D4ED8" if ready else "#9CA3AF", cursor="hand2" if ready else "")
+
+    def _show_work(self, show: bool = True):
+        """Show (or hide) the progress bar, status line and activity log."""
+        if show and not self.work.winfo_ismapped():
+            self.work.pack(fill="both", expand=True)
+            self._fit_to_screen()
+        elif not show and self.work.winfo_ismapped():
+            self.work.pack_forget()
+            self.root.geometry("")  # back to the natural, shorter size
+
     def _set_busy(self, busy: bool):
         """While minutes are made or the model downloads, only Cancel, About and
         'Show model activity' can be used; everything else is greyed out."""
         self.busy = busy
-        roots = [self.files_frame, self.details_frame, self.generate_btn, self.setup_btn]
+        roots = [self.files_frame, self.details_frame, self.setup_btn]
         win = getattr(self, "more_win", None)
         if win is not None and win.winfo_exists():
             roots.append(win)
@@ -422,6 +488,12 @@ class App:
                     pass
         self.drop_area.configure(cursor="" if busy else "hand2")
         self._draw_drop_area()
+        self._update_generate()
+        if busy:
+            self._show_work()
+            self.cancel_btn.pack(side="right", padx=(0, 10))
+        else:
+            self.cancel_btn.pack_forget()
 
     def _draw_drop_area(self):
         c = self.drop_area
