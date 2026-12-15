@@ -84,6 +84,14 @@ def main() -> None:
     layout = ROOT / "build" / "msix-layout"
     shutil.rmtree(layout, ignore_errors=True)
     shutil.copytree(app, layout)
+    # python-docx ships an unpacked copy of its template (it uses templates/default.docx instead). That
+    # copy has a file named "[Content_Types].xml", a name reserved inside a Store package, so makeappx
+    # fails with 0x8007007b. Leave it out.
+    for spare in layout.rglob("default-docx-template"):
+        shutil.rmtree(spare)
+    for found in layout.rglob("*"):
+        if found.is_file() and found.name.lower() == "[content_types].xml":
+            sys.exit(f"Reserved file name in the package: {found}")
     # The app already has an "assets" folder (its icons); Windows names ignore case, so the
     # Store tile images go into the same folder.
     shutil.copytree(ROOT / "assets" / "store", layout / "Assets", dirs_exist_ok=True)
