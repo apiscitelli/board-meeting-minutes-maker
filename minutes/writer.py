@@ -15,6 +15,8 @@ from docx.shared import Inches, Pt, RGBColor
 from .pipeline import Minutes, Motion, Section, is_adjournment, is_call_to_order
 
 TBC = "[to be confirmed]"
+DRAFT_MARK = "DRAFT – subject to approval"
+CONFIDENTIAL_MARK = "CONFIDENTIAL – IN CAMERA"
 CONFIRM_ACTION = "[confirm action item]"
 GREY = RGBColor(0x59, 0x59, 0x59)
 
@@ -49,13 +51,14 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
     if confidential:
         mark = doc.add_paragraph()
         mark.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = mark.add_run("CONFIDENTIAL – IN CAMERA")
+        run = mark.add_run(CONFIDENTIAL_MARK)
         run.bold = True
         run.font.size = Pt(12)
         run.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
-    draft = doc.add_paragraph()
-    draft.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = draft.add_run("DRAFT – for review and approval")
+    # On every page, in the page header, so a printed page can't pass as approved minutes.
+    header = doc.sections[0].header.paragraphs[0]
+    header.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    run = header.add_run((CONFIDENTIAL_MARK + "   |   " if confidential else "") + DRAFT_MARK)
     run.bold = True
     run.font.size = Pt(9)
     run.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)

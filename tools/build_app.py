@@ -67,7 +67,7 @@ def main() -> int:
 
 
 # Bundled Python packages whose licence texts go in the package's licenses folder.
-PACKAGES = ["python-docx", "lxml", "pypdf", "typing_extensions", "pyinstaller"]
+PACKAGES = ["python-docx", "lxml", "pypdf", "typing_extensions", "tkinterdnd2", "pyinstaller"]
 
 
 def _copy_licences(target: Path) -> None:

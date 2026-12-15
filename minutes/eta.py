@@ -68,6 +68,19 @@ def describe(seconds: float | None) -> str:
     return f"About {round(hours * 2) / 2:g} hours left"
 
 
+def describe_total(seconds: float) -> str:
+    """'about 50 minutes', 'about 1 hour 15 minutes': a whole job, before it starts."""
+    minutes = max(1, round(seconds / 60))
+    if minutes < 10:
+        return f"about {minutes} minute{'s' if minutes != 1 else ''}"
+    minutes = 5 * round(minutes / 5)
+    if minutes < 60:
+        return f"about {minutes} minutes"
+    hours, rest = divmod(minutes, 60)
+    text = f"about {hours} hour{'s' if hours != 1 else ''}"
+    return text + (f" {rest} minutes" if rest else "")
+
+
 def updated_speed(previous: float | None, words: int, seconds: float) -> float | None:
     """Fold a finished run into the saved speed (seconds per 1,000 words)."""
     if words < 200 or seconds <= 0:

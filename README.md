@@ -12,7 +12,7 @@ Board discussions are often confidential: personnel matters, finances, legal adv
 It turns a meeting transcript into **formal non-profit board minutes** in Word (.docx).
 
 - **Input:** a transcript (.txt, .docx or .pdf, including the Microsoft Teams Word download, or a Zoom/Teams/Google Meet caption file, .vtt or .srt) and, optionally, the agenda (.txt, .docx or .pdf).
-- **Names and Acronyms (optional):** type a name the transcript tends to get wrong (people, your organization, partners, places) in **Names** and press **Enter** (or click **Add**); it appears in the blue **Saved** line underneath. Do the same in **Acronyms**, with the meaning if you like (`MLS = Maplewood Literacy Society`). The model uses these spellings. Both lists are kept for all future meetings until you change them; they are stored only on your computer. Click **Edit list...** to see the whole list one per line, remove entries, or clear it.
+- **Names and Acronyms (optional, under More options...):** type a name the transcript tends to get wrong (people, your organization, partners, places) in **Names** and press **Enter** (or click **Add**); it appears in the blue **Saved** line underneath. Do the same in **Acronyms**, with the meaning if you like (`MLS = Maplewood Literacy Society`). The model uses these spellings. Both lists are kept for all future meetings until you change them; they are stored only on your computer. Click **Edit list...** to see the whole list one per line, remove entries, or clear it.
 - **With an agenda:** the agenda items (including sub-items like 4.1, 4.2) become the headings, and everything discussed is filed under the right item. Items that weren't discussed are marked as such, and anything off-agenda goes under *Other Business*.
 - **Without an agenda:** the program picks out the topics and gives them formal headings (e.g. *Approval of the Agenda*, *Treasurer's Report*).
 - **Output:** a Word document with attendance (present, regrets, guests, chair, recording secretary, quorum), call to order, a short discussion summary per item, each **motion** (mover, seconder, CARRIED/DEFEATED, vote counts), action items, adjournment, a summary table of action items, and signature lines for approval.
@@ -53,11 +53,12 @@ The AI model and the computer test can't be skipped: the app needs both to make 
 
 In the window:
 
-1. Click **Browse…** next to *Transcript* and choose the file.
-2. Optionally choose the *Agenda*.
+1. Drag the transcript file onto the window, or click **Browse…** next to *Transcript*. The window then shows its length and how long it should take on this computer, for example *About 9,000 words. Estimated time on this computer: about 50 minutes.*
+2. Optionally add the *Agenda* the same way. If you drag both files at once, the one with "agenda" in its name goes in *Agenda*.
 3. Fill in the organization name and meeting type (these are remembered for next time). Date and location are optional: if blank, they're taken from the transcript.
    To add, remove or reorder meeting types, click **Edit list…** next to *Meeting type*. You can also just type a meeting type that isn't in the list.
-4. Click **Generate minutes**. Progress shows in the window; when finished you'll be asked whether to open the document.
+   **More options...** holds the saved names and acronyms and the in-camera settings; the line next to it shows what is saved.
+4. Click **Generate minutes**. Progress shows in the window. You can use other programs meanwhile: the computer won't go to sleep while it works (the screen may still turn off), and when the minutes are ready you'll hear a sound and, if the window is in the background, get a Windows notification and a flashing taskbar button. You'll then be asked whether to open the document.
 
 When the minutes are saved, the transcript, agenda, save location, date and location are cleared, ready for the next meeting. The minutes are saved next to the transcript as *Minutes - (transcript name).docx*; an existing file is never overwritten (a number is added instead).
 
@@ -85,7 +86,7 @@ The **About** button shows the folder where the app keeps your settings, saved n
 
 ## In-camera (closed) sessions
 
-The app always looks for in-camera sessions: an agenda item called "In Camera" or "Closed Session", or words in the transcript such as "move in camera" and "return to open session". Choose how they are written in **In-camera sessions**:
+The app always looks for in-camera sessions: an agenda item called "In Camera" or "Closed Session", or words in the transcript such as "move in camera" and "return to open session". Choose how they are written in **In-camera sessions** (under **More options...**):
 
 - **Brief** (the default): the times the board met in camera, the general topic in a few words (for example "a personnel matter"), the motions and the action items. No discussion summary, no names of people discussed.
 - **Motions only**: the times and the motions, nothing else.
@@ -97,7 +98,7 @@ Tick **Put them in a separate, confidential document** to get a second Word file
 
 - Transcripts with **speaker names** (e.g. `Maria Lopez: I move that…`) give much better results: the program can tell who moved and seconded motions, and who was present.
 - If the chair says the time ("we're starting at 7:03"), quorum, regrets and the adjournment time out loud, those will be picked up.
-- The minutes are always a **draft**: review them, especially motions and names, before circulating.
+- The minutes are always a **draft**: every page says *DRAFT – subject to approval* at the top. Review them, especially motions and names, before circulating, and remove the header (Insert → Header → Remove Header in Word) once they are approved.
 
 ## How it works
 

@@ -28,7 +28,7 @@ from minutes.llm_client import EngineError, RequestAborted
 from minutes.pipeline import Cancelled, Settings, generate_minutes
 from minutes.readers import ReadError, read_document
 from minutes.transcripts import normalize_transcript
-from minutes import applog, incamera, messages
+from minutes import applog, incamera, messages, winsys
 from minutes.writer import in_camera_path, write_docx, write_in_camera_docx
 
 SETTINGS_FILE = paths.settings_file()
@@ -83,7 +83,7 @@ class App:
         self.root = root
         root.title("Board Meeting Minutes Maker")
         k = ui_scale(root)
-        root.minsize(int(640 * k), int(560 * k))
+        root.minsize(int(640 * k), min(int(480 * k), root.winfo_screenheight() - 100))
 
         self.vars = {
             "transcript": tk.StringVar(),
@@ -124,8 +124,17 @@ class App:
         self.run_expected: float | None = None
         self.eta_text = ""
         self.eta_updated = 0.0
+        self.estimate_after = None  # pending word count for the time estimate
+        self.notifier = winsys.Notifier(root, os.path.join(ASSETS_DIR, "icon.ico"))
         self._build()
+        self.can_drop = winsys.drop_support(root)
+        if self.can_drop:
+            self.main.drop_target_register("DND_Files")  # covers the whole window
+            self.main.dnd_bind("<<Drop>>", self._on_drop)
+            self.files_frame.configure(text="Files (or drag them onto this window)")
+        self.vars["transcript"].trace_add("write", lambda *_: self._estimate_soon())
         root.protocol("WM_DELETE_WINDOW", self._on_close)
+        root.after(50, self._fit_to_screen)
         root.after(100, self._poll)
         root.after(500, self._tick)
         if not self.setup_done:
@@ -136,21 +145,26 @@ class App:
         pad = {"padx": 8, "pady": 4}
         main = ttk.Frame(self.root, padding=12)
         main.pack(fill="both", expand=True)
-        main.columnconfigure(1, weight=1)
+        self.main = main
 
         privacy = ttk.Label(main, foreground="#1a7f37", text=(
             "\U0001F512 Private: the AI runs on this computer. Your meetings never go to the cloud."))
-        privacy.grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
+        privacy.pack(fill="x", pady=(0, 6))
 
         files = ttk.LabelFrame(main, text="Files", padding=8)
-        files.grid(row=1, column=0, columnspan=3, sticky="ew")
+        files.pack(fill="x")
         files.columnconfigure(1, weight=1)
+        self.files_frame = files
         self._file_row(files, 0, "Transcript:", "transcript", self._pick_transcript)
         self._file_row(files, 1, "Agenda (optional):", "agenda", self._pick_agenda)
         self._file_row(files, 2, "Save minutes as:", "output", self._pick_output)
+        self.estimate = tk.StringVar()
+        self.estimate_label = tk.Label(files, textvariable=self.estimate, anchor="w", justify="left", fg="#1D4ED8")
+        self.estimate_label.grid(row=3, column=0, columnspan=3, sticky="ew", padx=8)
+        files.bind("<Configure>", lambda e: self.estimate_label.configure(wraplength=max(e.width - 24, 200)))
 
         details = ttk.LabelFrame(main, text="Meeting details", padding=8)
-        details.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(10, 0))
+        details.pack(fill="x", pady=(10, 0))
         details.columnconfigure(1, weight=1)
         ttk.Label(details, text="Organization name:").grid(row=0, column=0, sticky="w", **pad)
         ttk.Entry(details, textvariable=self.vars["org_name"]).grid(row=0, column=1, sticky="ew", **pad)
@@ -162,52 +176,45 @@ class App:
         self.type_box.grid(row=0, column=0, sticky="ew")
         ttk.Button(type_row, text="Edit list...", command=self._edit_meeting_types).grid(
             row=0, column=1, padx=(6, 0))
-        ttk.Label(details, text="Meeting date (optional):").grid(row=2, column=0, sticky="w", **pad)
-        ttk.Entry(details, textvariable=self.vars["date"]).grid(row=2, column=1, sticky="ew", **pad)
-        ttk.Label(details, text="Location (optional):").grid(row=3, column=0, sticky="w", **pad)
-        ttk.Entry(details, textvariable=self.vars["location"]).grid(row=3, column=1, sticky="ew", **pad)
-        ttk.Label(details, text="Leave date and location blank to take them from the transcript.",
-                  foreground="#666").grid(row=4, column=0, columnspan=2, sticky="w", padx=8)
-        self._list_row(details, 5, "Names (optional):", "terms", "Names",
-                       "Names the transcript often gets wrong (people, organizations, places). "
-                       "Type one and press Enter,\ne.g. Jennifer Adeyemi.")
-        self._list_row(details, 8, "Acronyms (optional):", "acronyms", "Acronyms",
-                       "Type an acronym and press Enter, with its meaning if you like,\n"
-                       "e.g. MLS = Maplewood Literacy Society.")
-        ttk.Label(details, text="Saved names and acronyms are used for every meeting until you change them. "
-                                "Click Edit list...\nto see the whole list, remove some or clear it.",
-                  foreground="#666").grid(row=11, column=0, columnspan=2, sticky="w", padx=8)
-        ttk.Label(details, text="In-camera sessions:").grid(row=12, column=0, sticky="w", **pad)
-        camera_row = ttk.Frame(details)
-        camera_row.grid(row=12, column=1, sticky="ew", **pad)
-        ttk.Combobox(camera_row, textvariable=self.vars["in_camera"], state="readonly", width=14,
-                     values=[incamera.LEVEL_LABELS[k] for k in incamera.LEVELS]).pack(side="left")
-        ttk.Checkbutton(camera_row, text="Put them in a separate, confidential document",
-                        variable=self.vars["in_camera_separate"]).pack(side="left", padx=(10, 0))
-        ttk.Label(details, text="Brief: the times, the general topic, motions and action items, with no discussion. "
-                                "Motions only:\nthe times and the motions. Normal: written like any other item.",
-                  foreground="#666").grid(row=13, column=0, columnspan=2, sticky="w", padx=8)
+        ttk.Label(details, text="Meeting date:").grid(row=2, column=0, sticky="w", **pad)
+        when_row = ttk.Frame(details)
+        when_row.grid(row=2, column=1, sticky="ew", **pad)
+        when_row.columnconfigure(0, weight=2)
+        when_row.columnconfigure(2, weight=3)
+        ttk.Entry(when_row, textvariable=self.vars["date"]).grid(row=0, column=0, sticky="ew")
+        ttk.Label(when_row, text="Location:").grid(row=0, column=1, padx=(10, 6))
+        ttk.Entry(when_row, textvariable=self.vars["location"]).grid(row=0, column=2, sticky="ew")
+        ttk.Label(details, text="Both optional: leave them blank to take the date and location from the transcript.",
+                  foreground="#666").grid(row=3, column=0, columnspan=2, sticky="w", padx=8)
 
-        corner = ttk.Frame(main)
-        corner.grid(row=3, column=2, sticky="e", pady=(10, 0))
-        self.setup_btn = ttk.Button(corner, text="Setup", command=self._setup)
-        self.setup_btn.pack(side="left", padx=(0, 6))
-        ttk.Button(corner, text="About", command=self._about).pack(side="left")
+        # Names, acronyms and in-camera settings are saved between meetings, so they live in their own
+        # small window (this also keeps the main window short enough for small laptop screens).
+        more_row = ttk.Frame(details)
+        more_row.grid(row=4, column=0, columnspan=2, sticky="ew", padx=4, pady=(6, 0))
+        ttk.Button(more_row, text="More options...", command=self._more_options).pack(side="left")
+        self.more_summary = tk.StringVar()
+        ttk.Label(more_row, textvariable=self.more_summary, foreground="#666").pack(side="left", padx=(8, 0))
+        for key in ("terms", "acronyms", "in_camera", "in_camera_separate"):
+            self.vars[key].trace_add("write", lambda *_: self._show_more_state())
+        self._show_more_state()
 
         buttons = ttk.Frame(main)
-        buttons.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(12, 4))
+        buttons.pack(fill="x", pady=(12, 4))
         self.generate_btn = ttk.Button(buttons, text="Generate minutes", command=self._start)
         self.generate_btn.pack(side="left")
         self.cancel_btn = ttk.Button(buttons, text="Cancel", command=self._cancel, state="disabled")
         self.cancel_btn.pack(side="left", padx=8)
+        ttk.Button(buttons, text="About", command=self._about).pack(side="right")
+        self.setup_btn = ttk.Button(buttons, text="Setup", command=self._setup)
+        self.setup_btn.pack(side="right", padx=(0, 6))
         ttk.Checkbutton(buttons, text="Show model activity", variable=self.vars["show_activity"],
-                        command=lambda: self._tick(reschedule=False)).pack(side="right")
+                        command=lambda: self._tick(reschedule=False)).pack(side="right", padx=(0, 12))
 
         self.progress = ttk.Progressbar(main, mode="determinate", maximum=100)
-        self.progress.grid(row=6, column=0, columnspan=3, sticky="ew", pady=4)
+        self.progress.pack(fill="x", pady=4)
 
         status_frame = ttk.Frame(main)
-        status_frame.grid(row=7, column=0, columnspan=3, sticky="ew", pady=(0, 6))
+        status_frame.pack(fill="x", pady=(0, 6))
         status_frame.columnconfigure(0, weight=1)
         self.status = tk.Label(status_frame, text="Ready.", anchor="w", justify="left",
                                font=("TkDefaultFont", 10, "bold"))
@@ -222,15 +229,115 @@ class App:
                                                      self.detail.configure(wraplength=e.width)))
 
         log_frame = ttk.Frame(main)
-        log_frame.grid(row=8, column=0, columnspan=3, sticky="nsew")
-        main.rowconfigure(7, weight=1)
-        self.log = tk.Text(log_frame, height=9, wrap="word", state="disabled")
+        # Packed last, so on a short screen the activity log gives up its height first.
+        log_frame.pack(fill="both", expand=True)
+        self.log = tk.Text(log_frame, height=5, wrap="word", state="disabled")
         scroll = ttk.Scrollbar(log_frame, command=self.log.yview)
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
         self._log("Your meetings stay on this computer: nothing is sent to the cloud.")
         self._log("Choose a transcript, optionally an agenda, then click 'Generate minutes'.")
+
+    def _more_options(self):
+        """Names, acronyms and in-camera settings, in their own window; saved as they change."""
+        if getattr(self, "more_win", None) is not None and self.more_win.winfo_exists():
+            self.more_win.lift()
+            return
+        pad = {"padx": 8, "pady": 4}
+        win = tk.Toplevel(self.root)
+        self.more_win = win
+        win.title("More options")
+        win.transient(self.root)
+        win.geometry(f"+{self.root.winfo_rootx() + 40}+{max(self.root.winfo_rooty() - 20, 0)}")
+        frame = ttk.Frame(win, padding=12)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(1, weight=1)
+        self._list_row(frame, 0, "Names:", "terms", "Names",
+                       "Names the transcript often gets wrong (people, organizations, places).\n"
+                       "Type one and press Enter.")
+        self._list_row(frame, 3, "Acronyms:", "acronyms", "Acronyms",
+                       "Type an acronym and press Enter, with its meaning if you like,\n"
+                       "e.g. MLS = Maplewood Literacy Society.")
+        ttk.Label(frame, text="Saved names and acronyms are used for every meeting until you change them.",
+                  foreground="#666").grid(row=6, column=0, columnspan=2, sticky="w", padx=8, pady=(0, 8))
+        ttk.Separator(frame).grid(row=7, column=0, columnspan=2, sticky="ew", pady=4)
+        ttk.Label(frame, text="In-camera sessions:").grid(row=8, column=0, sticky="w", **pad)
+        ttk.Combobox(frame, textvariable=self.vars["in_camera"], state="readonly", width=14,
+                     values=[incamera.LEVEL_LABELS[k] for k in incamera.LEVELS]).grid(row=8, column=1, sticky="w", **pad)
+        ttk.Checkbutton(frame, text="Put them in a separate, confidential document",
+                        variable=self.vars["in_camera_separate"]).grid(row=9, column=1, sticky="w", **pad)
+        ttk.Label(frame, text="Brief: the times, the general topic, motions and action items, with no discussion.\n"
+                              "Motions only: the times and the motions. Normal: written like any other item.",
+                  foreground="#666").grid(row=10, column=0, columnspan=2, sticky="w", padx=8)
+
+        def close():
+            for key in self.typed:  # a name typed but not yet added still counts
+                self._add_to_list(key)
+            self._save_settings()
+            win.destroy()
+        ttk.Button(frame, text="Done", command=close).grid(row=11, column=1, sticky="e", pady=(12, 0))
+        win.protocol("WM_DELETE_WINDOW", close)
+        win.bind("<Escape>", lambda _e: close())
+
+    def _show_more_state(self):
+        if not hasattr(self, "more_summary"):
+            return
+        names = len(_split_entries(self.vars["terms"].get()))
+        acronyms = len(_split_entries(self.vars["acronyms"].get()))
+        parts = [f"{names} name{'s' if names != 1 else ''}" if names else "no names",
+                 f"{acronyms} acronym{'s' if acronyms != 1 else ''}" if acronyms else "no acronyms"]
+        camera = self.vars["in_camera"].get()
+        if self.vars["in_camera_separate"].get():
+            camera += ", separate document"
+        self.more_summary.set(f"Saved: {', '.join(parts)}.   In-camera: {camera}.")
+
+    def _fit_to_screen(self):
+        """Keep the whole window on screen, including small laptop screens (e.g. 1366 x 768):
+        if it would be too tall, make it as tall as the screen allows; the activity log shrinks."""
+        root = self.root
+        root.update_idletasks()
+        room = root.winfo_screenheight() - int(90 * ui_scale(root))  # taskbar and title bar
+        wanted = root.winfo_reqheight()
+        if wanted > room:
+            width = max(root.winfo_width(), root.winfo_reqwidth())
+            root.geometry(f"{width}x{room}+{max(root.winfo_x(), 0)}+0")
+        elif root.winfo_height() > room or root.winfo_y() + wanted > room + int(40 * ui_scale(root)):
+            root.geometry(f"+{max(root.winfo_x(), 0)}+0")
+
+    def _estimate_soon(self):
+        """Count the transcript's words shortly after it changes, to show how long it will take."""
+        if self.estimate_after is not None:
+            self.root.after_cancel(self.estimate_after)
+        self.estimate.set("")
+        self.estimate_after = self.root.after(400, self._estimate_now)
+
+    def _estimate_now(self):
+        self.estimate_after = None
+        path = self.vars["transcript"].get().strip()
+        if not path or not Path(path).is_file():
+            return
+
+        def work():
+            try:
+                words = len(normalize_transcript(read_document(path)).split())
+            except Exception:  # noqa: BLE001 - a file that can't be read is reported when Generate is clicked
+                words = None
+            self.messages.put((None, "file_words", path, words))
+        threading.Thread(target=work, daemon=True).start()
+
+    def estimate_text(self, words: int) -> str:
+        """What the window says before starting: the length and how long it should take here."""
+        backend = self.vars["engine_backend"].get()
+        speed = self.speed_for(f"{model_files.MODEL.name} ({backend})") if backend else None
+        text = f"About {words:,} words."
+        if not speed:
+            return text + " Run the computer test (Setup) to see how long it will take on this computer."
+        seconds = eta.expected_seconds(words, speed)
+        text += f" Estimated time on this computer: {eta.describe_total(seconds)}."
+        if seconds > 45 * 60:
+            text += " Plug in the laptop and leave the window open; it won't go to sleep while it works."
+        return text
 
     def _file_row(self, parent, row, label, key, command):
         ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=8, pady=4)
@@ -242,11 +349,43 @@ class App:
         path = filedialog.askopenfilename(title="Choose the meeting transcript", filetypes=FILE_TYPES,
                                           initialdir=self.vars["last_folder"].get())
         if path:
-            self.vars["transcript"].set(path)
-            self.vars["last_folder"].set(str(Path(path).parent))
-            if not self.output_chosen or not self.vars["output"].get():
-                self.vars["output"].set(_default_output(path))
-                self.output_chosen = False
+            self._set_transcript(path)
+
+    def _set_transcript(self, path: str):
+        self.vars["transcript"].set(path)
+        self.vars["last_folder"].set(str(Path(path).parent))
+        if not self.output_chosen or not self.vars["output"].get():
+            self.vars["output"].set(_default_output(path))
+            self.output_chosen = False
+
+    def _on_drop(self, event):
+        """Files dragged onto the window: one named like an agenda goes in Agenda, the other in Transcript."""
+        self._take_files(list(self.root.tk.splitlist(event.data)))
+        return getattr(event, "action", None)
+
+    def _take_files(self, dropped: list[str]):
+        if self.active_client is not None or self.busy_with_model:
+            messagebox.showinfo("Please wait", "Please wait until the current job has finished, or cancel it.")
+            return
+        known = {ext.lstrip("*") for ext in FILE_TYPES[0][1].split()}
+        files = [p for p in dropped if Path(p).is_file()]
+        usable = [p for p in files if Path(p).suffix.lower() in known]
+        if not usable:
+            messagebox.showwarning(
+                "Can't use that file",
+                "Please drop a transcript or agenda: a Word, PDF, text, VTT or SRT file." if files else
+                "Please drop a file, not a folder.")
+            return
+        agendas = [p for p in usable if "agenda" in Path(p).name.lower()]
+        others = [p for p in usable if p not in agendas]
+        if others:
+            self._set_transcript(others[0])
+        if agendas:
+            self.vars["agenda"].set(agendas[0])
+        elif len(others) > 1:
+            self.vars["agenda"].set(others[1])  # two files, neither named "agenda": the check before starting sorts them
+        if len(usable) > 2:
+            self._log("Only the first two files were used.")
 
     def _pick_agenda(self):
         path = filedialog.askopenfilename(title="Choose the meeting agenda (optional)", filetypes=FILE_TYPES,
@@ -372,6 +511,10 @@ class App:
             self.messages.put((None, "model_progress", done / total, text))
 
         def work():
+            with winsys.keep_awake():
+                get_model()
+
+        def get_model():
             try:
                 if download:
                     model_files.download(cancel=self.model_cancel, progress=progress)
@@ -440,7 +583,11 @@ class App:
                   output, settings, run, picked))
         self.worker.start()
 
-    def _run(self, run_id, cancel_event, transcript_path, agenda_path, output, settings, run, picked):
+    def _run(self, *args):
+        with winsys.keep_awake():  # no sleep part way through; ends with this thread
+            self._run_job(*args)
+
+    def _run_job(self, run_id, cancel_event, transcript_path, agenda_path, output, settings, run, picked):
         def post(message):
             self.messages.put((run_id,) + message)
 
@@ -526,6 +673,7 @@ class App:
                         self._log(f"Saved the in-camera minutes (confidential) separately: {message[2]}")
                     self._clear_meeting_fields()
                     self._log("Ready for the next meeting: choose another transcript.")
+                    self._tell_done("Your minutes are ready", f"Saved: {Path(message[1]).name}")
                     extra = ""
                     if len(message) > 2 and message[2]:
                         extra = (f"\n\nThe in-camera minutes are in a separate, confidential document:\n"
@@ -543,10 +691,19 @@ class App:
                         self._log("Cancelled.")
                     else:
                         self._log("Error: " + message[1])
+                        self._tell_done("The minutes were not finished", "Open the app to see what happened.")
                         messagebox.showerror("Something went wrong", message[1])
         except queue.Empty:
             pass
         self.root.after(100, self._poll)
+
+    def _tell_done(self, title: str, text: str):
+        """A sound, and if the window is in the background, a Windows notification and a flashing
+        taskbar button, so people can do other work while the minutes are made."""
+        winsys.beep()
+        if not winsys.window_has_focus(self.root):
+            self.notifier.show(title, text)
+            winsys.flash(self.root)
 
     def _handle_side_message(self, message):
         """Messages about the engine choice, the model download and the engine test."""
@@ -566,6 +723,9 @@ class App:
             self._save_settings()
             if self.run_started is not None and self.run_expected is None and self.run_words:
                 self.run_expected = eta.expected_seconds(self.run_words, message[2]) + self.run_setup
+        elif kind == "file_words":
+            if message[1] == self.vars["transcript"].get().strip() and self.run_started is None:
+                self.estimate.set(self.estimate_text(message[2]) if message[2] else "")
         elif kind == "model_progress":
             self.progress["value"] = message[1] * 100
             self.status.configure(text=message[2], fg="#1f3a5f")
@@ -956,6 +1116,7 @@ class App:
             pass
 
     def _on_close(self):
+        self.notifier.hide()
         self._save_settings()
         self.cancel_event.set()
         if self.active_client is not None:

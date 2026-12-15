@@ -70,9 +70,39 @@ def _sample_minutes(e, say) -> bool:
     return True
 
 
+def _window_extras(say) -> bool:
+    """Drag and drop (packaged correctly), keep-awake and the notification, on a real window."""
+    import tkinter as tk
+    from . import winsys
+
+    with winsys.keep_awake() as awake:
+        say(f"Keep awake: {'OK' if awake else 'not available'}")
+    if winsys.IS_WINDOWS and not awake:
+        say("FAILED: could not keep the computer awake")
+        return False
+    root = tk.Tk()
+    try:
+        dnd = winsys.drop_support(root)
+        say(f"Drag and drop: {'OK' if dnd else 'not available'}")
+        if not dnd:
+            say("FAILED: drag and drop did not load (is tkinterdnd2 in the package?)")
+            return False
+        icon = paths.program_dir() / "assets" / "icon.ico"
+        notifier = winsys.Notifier(root, str(icon))
+        root.update()
+        # Informational only: a build machine may have no taskbar to show it on.
+        say(f"Notification: {'shown' if notifier.show('Self-test', 'Board Meeting Minutes Maker self-test') else 'not shown'}")
+        notifier.hide()
+    finally:
+        root.destroy()
+    return True
+
+
 def run(model: str, say=print) -> bool:
     model_path = Path(model)
     say(f"Program folder: {paths.program_dir()}")
+    if not _window_extras(say):
+        return False
     say(f"Engines found: {engine.available_backends()}")
     if not engine.available_backends():
         say("FAILED: no engine found next to the program")
