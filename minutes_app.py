@@ -96,6 +96,7 @@ class App:
             "last_folder": tk.StringVar(value=str(Path.home())),
             "show_activity": tk.BooleanVar(value=False),
         }
+        self.typed: dict[str, tk.StringVar] = {}  # what is being typed into the names/acronyms boxes
         self.meeting_types = list(MEETING_TYPES)  # replaced by the saved list, if any
         self.output_chosen = False  # True once the user picks the save location themselves
         self.speeds: dict[str, float] = {}  # seconds per 1,000 words, per model, on this computer
@@ -163,14 +164,14 @@ class App:
         ttk.Label(details, text="Leave date and location blank to take them from the transcript.",
                   foreground="#666").grid(row=4, column=0, columnspan=2, sticky="w", padx=8)
         self._list_row(details, 5, "Names (optional):", "terms", "Names",
-                       "Names the transcript often gets wrong, separated by commas: people, organizations, "
-                       "places,\ne.g. Jennifer Adeyemi, Brightline Studio, Riverside Library.")
-        self._list_row(details, 7, "Acronyms (optional):", "acronyms", "Acronyms",
-                       "Acronyms, separated by commas, with their meaning if you like,\n"
-                       "e.g. MLS = Maplewood Literacy Society, ED = Executive Director, AGM.")
-        ttk.Label(details, text="Names and acronyms are kept for all future meetings until you change or "
-                                "clear them.\nClick Edit... to see the whole list, change it or clear it.",
-                  foreground="#666").grid(row=9, column=0, columnspan=2, sticky="w", padx=8)
+                       "Names the transcript often gets wrong (people, organizations, places). "
+                       "Type one and press Enter,\ne.g. Jennifer Adeyemi.")
+        self._list_row(details, 8, "Acronyms (optional):", "acronyms", "Acronyms",
+                       "Type an acronym and press Enter, with its meaning if you like,\n"
+                       "e.g. MLS = Maplewood Literacy Society.")
+        ttk.Label(details, text="Saved names and acronyms are used for every meeting until you change them. "
+                                "Click Edit list...\nto see the whole list, remove some or clear it.",
+                  foreground="#666").grid(row=11, column=0, columnspan=2, sticky="w", padx=8)
 
         corner = ttk.Frame(main)
         corner.grid(row=3, column=2, sticky="e", pady=(10, 0))
@@ -367,6 +368,8 @@ class App:
         threading.Thread(target=work, daemon=True).start()
 
     def _start(self):
+        for key in self.typed:  # a name typed but not yet added still counts
+            self._add_to_list(key)
         transcript_path = self.vars["transcript"].get().strip()
         if not transcript_path:
             messagebox.showwarning("Missing transcript", "Please choose a transcript file.")
@@ -613,16 +616,44 @@ class App:
         self.output_chosen = False
 
     def _list_row(self, parent, row: int, label: str, key: str, title: str, hint: str):
+        """One saved list (names or acronyms): type an entry, press Enter or Add, and it is
+        added to the list shown underneath. The list itself is kept in self.vars[key]."""
         pad = {"padx": 8, "pady": 4}
         ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", **pad)
         line = ttk.Frame(parent)
         line.grid(row=row, column=1, sticky="ew", **pad)
         line.columnconfigure(0, weight=1)
-        ttk.Entry(line, textvariable=self.vars[key]).grid(row=0, column=0, sticky="ew")
-        ttk.Button(line, text="Edit...", command=lambda: self._edit_list(key, title)).grid(
+        typed = tk.StringVar()
+        self.typed[key] = typed
+        entry = ttk.Entry(line, textvariable=typed)
+        entry.grid(row=0, column=0, sticky="ew")
+        entry.bind("<Return>", lambda _e: self._add_to_list(key))
+        entry.bind("<KP_Enter>", lambda _e: self._add_to_list(key))
+        ttk.Button(line, text="Add", width=6, command=lambda: self._add_to_list(key)).grid(
             row=0, column=1, padx=(6, 0))
+        ttk.Button(line, text="Edit list...", command=lambda: self._edit_list(key, title)).grid(
+            row=0, column=2, padx=(6, 0))
         ttk.Label(parent, text=hint, foreground="#666").grid(row=row + 1, column=0, columnspan=2,
                                                             sticky="w", padx=8)
+        shown = tk.StringVar()
+        ttk.Label(parent, textvariable=shown, foreground="#1D4ED8").grid(
+            row=row + 2, column=0, columnspan=2, sticky="w", padx=8)
+        self.vars[key].trace_add("write", lambda *_: shown.set(_saved_summary(self.vars[key].get())))
+        shown.set(_saved_summary(self.vars[key].get()))
+
+    def _add_to_list(self, key: str):
+        """Move what was typed into the saved list (commas allowed for several at once)."""
+        typed = self.typed[key]
+        new = [e.strip() for e in typed.get().split(",") if e.strip()]
+        if not new:
+            return "break"
+        current = [e.strip() for e in self.vars[key].get().split(",") if e.strip()]
+        known = {e.lower() for e in current}
+        current += [e for e in new if e.lower() not in known]
+        self.vars[key].set(", ".join(current))
+        typed.set("")
+        self._save_settings()
+        return "break"
 
     def speed_for(self, key: str) -> float | None:
         """Seconds per 1,000 words on this computer: measured, or the engine test's first guess."""
@@ -900,6 +931,21 @@ def _open_file(path: str):
 
 
 ASSETS_DIR = str(paths.program_dir() / "assets")
+
+
+def _saved_summary(saved: str, limit: int = 90) -> str:
+    """'Saved (3): A, B, C' for under the names/acronyms box, shortened if long."""
+    entries = [e.strip() for e in saved.split(",") if e.strip()]
+    if not entries:
+        return "Nothing saved yet."
+    text, shown = "", 0
+    for e in entries:
+        if text and len(text) + len(e) > limit:
+            break
+        text = f"{text}, {e}" if text else e
+        shown += 1
+    more = len(entries) - shown
+    return f"Saved ({len(entries)}): {text}" + (f" ... and {more} more" if more else "")
 
 
 def _make_dpi_aware():
