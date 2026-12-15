@@ -979,11 +979,15 @@ class App:
         folder_row.pack(anchor="w", pady=(4, 0))
         ttk.Button(folder_row, text="Open logs and models folder",
                    command=lambda: _open_file(str(paths.data_dir()))).pack(side="left")
-        ttk.Button(folder_row, text="Create support report...",
+        help_row = ttk.Frame(frame)
+        help_row.pack(anchor="w", pady=(10, 0))
+        ttk.Button(help_row, text="Email support...", command=lambda: self._email_support(win)).pack(side="left")
+        ttk.Button(help_row, text="Save support report...",
                    command=lambda: self._support_report(win)).pack(side="left", padx=6)
         ttk.Label(frame, justify="left", foreground="#666", text=(
-            f"Need help? Report a problem at {ISSUES_URL}\nor email {SUPPORT_EMAIL}. Attach a support report: it "
-            "has no meeting content.")).pack(anchor="w", pady=(6, 0))
+            f"Email support opens a new message to {SUPPORT_EMAIL} in your own email program, with a short\n"
+            "report about this computer and the app (no meeting content). Nothing is sent until you click Send.\n"
+            f"You can also report a problem at {ISSUES_URL}")).pack(anchor="w", pady=(6, 0))
         here = paths.program_dir()
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
@@ -995,11 +999,46 @@ class App:
             side="left", padx=6)
         ttk.Button(buttons, text="Close", command=win.destroy).pack(side="right")
 
-    def _support_report(self, parent):
-        """Save a support report (computer, set-up, recent errors; no meeting content) where the user chooses."""
+    def _report_text(self) -> str:
         settings = {k: self.vars[k].get() for k in SAVED_FIELDS}
         settings.update(speeds=self.speeds, speed_estimates=self.speed_estimates, setup_done=self.setup_done)
-        text = applog.support_report(__version__, settings)
+        return applog.support_report(__version__, settings)
+
+    def _email_support(self, parent):
+        """Open a new email to support in the user's own email program, with the report in it.
+        The app itself sends nothing: the user reads the message and clicks Send."""
+        text = self._report_text()
+        intro = "Please describe what happened (no meeting content, please):\n\n\n\n--- Support report ---\n"
+        body = intro + text
+        mail = _mailto(SUPPORT_EMAIL, f"{APP_NAME} {__version__}: help", body)
+        copied = False
+        if len(mail) > 1800:  # too long for some email programs: put the report on the clipboard instead
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+            copied = True
+            mail = _mailto(SUPPORT_EMAIL, f"{APP_NAME} {__version__}: help",
+                           intro + "(The report is on the clipboard: click here and press Ctrl+V to paste it.)\n")
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(mail)  # type: ignore[attr-defined]  # the default email program
+            else:
+                import webbrowser
+                if not webbrowser.open(mail):
+                    raise OSError("no email program")
+        except OSError:  # no email program set up: copy the report so it can be pasted into webmail
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+            copied = True
+        applog.info("Support email opened")
+        if copied:
+            messagebox.showinfo("Email support", (
+                f"If no new email opened, write to {SUPPORT_EMAIL} from your usual email.\n\n"
+                "The support report has been copied: paste it into the email with Ctrl+V. It has no meeting "
+                "content: no transcripts, minutes, names or organization."), parent=parent)
+
+    def _support_report(self, parent):
+        """Save a support report (computer, set-up, recent errors; no meeting content) where the user chooses."""
+        text = self._report_text()
         desktop = Path.home() / "Desktop"
         path = self._ask(
             filedialog.asksaveasfilename, parent=parent, title="Save support report", defaultextension=".txt",
@@ -1248,6 +1287,11 @@ def _clock(seconds: float) -> str:
     seconds = int(seconds)
     hours, rest = divmod(seconds, 3600)
     return f"{hours}:{rest // 60:02d}:{rest % 60:02d}" if hours else f"{rest // 60}:{rest % 60:02d}"
+
+
+def _mailto(to: str, subject: str, body: str) -> str:
+    from urllib.parse import quote
+    return f"mailto:{to}?subject={quote(subject)}&body={quote(body.replace(chr(13), ''))}"
 
 
 def _default_output(transcript_path: str) -> str:
