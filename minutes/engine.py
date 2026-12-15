@@ -168,7 +168,10 @@ class LlamaServerEngine:
                 kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
             else:
                 kwargs["start_new_session"] = True
-                kwargs["preexec_fn"] = _die_with_parent_linux
+                # The kernel's "parent died" signal follows the starting *thread*, not the app, so it is
+                # only safe from the main thread (else the engine would stop when a worker thread ends).
+                if threading.current_thread() is threading.main_thread():
+                    kwargs["preexec_fn"] = _die_with_parent_linux
             try:
                 self.process = subprocess.Popen(self.command(), **kwargs)
             except OSError as exc:

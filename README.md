@@ -40,7 +40,14 @@ To make it easier to find, right-click it → *Show more options* → *Send to* 
 The test version is not yet signed, so the first time Windows may say **"Windows protected your PC"**.
 Click **More info**, then **Run anyway**. (The Microsoft Store version won't show this.)
 
-**The first time you click Generate minutes**, the app asks to download its AI model (about 2.5 GB, once). If the download is interrupted, it continues where it stopped. If that computer has no internet, you can copy the file `Qwen3-4B-Q4_K_M.gguf` from another computer instead (from https://huggingface.co/Qwen/Qwen3-4B-GGUF) and choose it when asked. Then the app tests once whether this computer's graphics card or its processor runs the AI faster, and remembers the answer.
+**The first time you open it**, a short setup window walks you through five pages:
+1. **Welcome**: what the app does, and the privacy promise: your meetings never leave this computer.
+2. **Computer check**: memory, free disk space and Windows version.
+3. **AI model**: downloads the model (about 2.5 GB, once; this is the only time the app goes online, and nothing about your meetings is sent). If the download is interrupted, it continues where it stopped. If that computer has no internet, copy the file `Qwen3-4B-Q4_K_M.gguf` from another computer (from https://huggingface.co/Qwen/Qwen3-4B-GGUF) and choose **Load it from a file**.
+4. **Test this computer**: about a minute. It checks whether the graphics card or the processor runs the AI faster, remembers the answer, and estimates how long a one-hour meeting will take.
+5. **Your organization**: the name and the usual meeting type for the minutes heading.
+
+You can stop at any page with **Finish later** and reopen it with the **Setup** button in the main window. To try the app first, the program's **examples** folder has a made-up meeting.
 
 In the window:
 

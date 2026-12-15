@@ -91,6 +91,8 @@ class App:
         self.meeting_types = list(MEETING_TYPES)  # replaced by the saved list, if any
         self.output_chosen = False  # True once the user picks the save location themselves
         self.speeds: dict[str, float] = {}  # seconds per 1,000 words, per model, on this computer
+        self.speed_estimates: dict[str, float] = {}  # first guesses from the engine test, until a real run
+        self.setup_done = False  # the first-run setup was finished
         self._load_settings()
         self.messages: queue.Queue = queue.Queue()
         self.cancel_event = threading.Event()
@@ -112,6 +114,8 @@ class App:
         root.protocol("WM_DELETE_WINDOW", self._on_close)
         root.after(100, self._poll)
         root.after(500, self._tick)
+        if not self.setup_done:
+            root.after(200, lambda: self._setup(first_run=True))
 
     # ------------------------------------------------------------------ layout
     def _build(self):
@@ -160,7 +164,10 @@ class App:
                                 "clear them.\nClick Edit... to see the whole list, change it or clear it.",
                   foreground="#666").grid(row=9, column=0, columnspan=2, sticky="w", padx=8)
 
-        ttk.Button(main, text="About", command=self._about).grid(row=3, column=2, sticky="e", pady=(10, 0))
+        corner = ttk.Frame(main)
+        corner.grid(row=3, column=2, sticky="e", pady=(10, 0))
+        ttk.Button(corner, text="Setup", command=self._setup).pack(side="left", padx=(0, 6))
+        ttk.Button(corner, text="About", command=self._about).pack(side="left")
 
         buttons = ttk.Frame(main)
         buttons.grid(row=5, column=0, columnspan=3, sticky="ew", pady=(12, 4))
@@ -260,6 +267,8 @@ class App:
                 label = BACKEND_LABELS[result.backend]
                 post(("log", f"  {label}: {result.describe()}"))
             post(("backend", wanted))
+            best = next(r for r in results if r.backend == wanted)
+            post(("speed_estimate", wanted, eta.speed_from_test(best.seconds)))
         post(("step", "Starting the AI engine (loading the model into memory)..."))
         engine = LlamaServerEngine(model, wanted)
         try:
@@ -456,7 +465,7 @@ class App:
         try:
             while True:
                 run_id, *message = self.messages.get_nowait()
-                if run_id is None or message[0] == "backend":
+                if run_id is None or message[0] in ("backend", "speed_estimate"):
                     self._handle_side_message(message)
                     continue
                 if run_id != self.run_id or self.active_client is None:
@@ -466,7 +475,7 @@ class App:
                     self._log(message[1])
                 elif kind == "words":
                     self.run_words = message[1]
-                    self.run_expected = eta.expected_seconds(self.run_words, self.speeds.get(self.run_model))
+                    self.run_expected = eta.expected_seconds(self.run_words, self.speed_for(self.run_model))
                     self.eta_text = ""  # show the estimate from earlier runs straight away
                 elif kind == "step":
                     self.current_step = message[1]
@@ -516,6 +525,11 @@ class App:
                 self.run_model = f"{model_files.MODEL.name} ({message[1]})"
                 self.run_setup = time.monotonic() - self.run_started
             self._save_settings()
+        elif kind == "speed_estimate":
+            self.speed_estimates[f"{model_files.MODEL.name} ({message[1]})"] = message[2]
+            self._save_settings()
+            if self.run_started is not None and self.run_expected is None and self.run_words:
+                self.run_expected = eta.expected_seconds(self.run_words, message[2]) + self.run_setup
         elif kind == "model_progress":
             self.progress["value"] = message[1] * 100
             self.status.configure(text=message[2], fg="#1f3a5f")
@@ -610,6 +624,18 @@ class App:
         ttk.Label(parent, text=hint, foreground="#666").grid(row=row + 1, column=0, columnspan=2,
                                                             sticky="w", padx=8)
 
+    def speed_for(self, key: str) -> float | None:
+        """Seconds per 1,000 words on this computer: measured, or the engine test's first guess."""
+        return self.speeds.get(key) or self.speed_estimates.get(key)
+
+    def _setup(self, first_run: bool = False):
+        """The guided setup: shown on first start, and again from the Setup button."""
+        if self.active_client is not None or self.busy_with_model:
+            messagebox.showinfo("Setup", "Please wait until the current job has finished, or cancel it.")
+            return
+        from setup_wizard import SetupWizard
+        self.wizard = SetupWizard(self, first_run)
+
     def _about(self):
         """Name, version, licence and where to get the source code (required by the AGPL)."""
         win = tk.Toplevel(self.root)
@@ -700,11 +726,12 @@ class App:
         ttk.Button(frame, text="Save", command=save).grid(row=2, column=2, sticky="e", padx=(6, 0), pady=(8, 0))
         text.focus_set()
 
-    def _edit_meeting_types(self):
+    def _edit_meeting_types(self, parent=None, on_change=None):
         """A small window for adding, removing and reordering meeting types."""
-        win = tk.Toplevel(self.root)
+        parent = parent or self.root
+        win = tk.Toplevel(parent)
         win.title("Meeting types")
-        win.transient(self.root)
+        win.transient(parent)
         win.resizable(False, False)
         frame = ttk.Frame(win, padding=12)
         frame.pack(fill="both", expand=True)
@@ -722,6 +749,8 @@ class App:
             self.meeting_types = list(listbox.get(0, "end"))
             self.type_box.configure(values=self.meeting_types)
             self._save_settings()
+            if on_change:
+                on_change()
 
         def add(_event=None):
             name = new_name.get().strip()
@@ -804,6 +833,11 @@ class App:
         speeds = data.get("speeds")
         if isinstance(speeds, dict):
             self.speeds = {str(k): float(v) for k, v in speeds.items() if isinstance(v, (int, float)) and v > 0}
+        self.setup_done = bool(data.get("setup_done", False))
+        guesses = data.get("speed_estimates")
+        if isinstance(guesses, dict):
+            self.speed_estimates = {str(k): float(v) for k, v in guesses.items()
+                                    if isinstance(v, (int, float)) and v > 0}
         types = data.get("meeting_types")
         if isinstance(types, list) and all(isinstance(t, str) for t in types):
             self.meeting_types = [t for t in types if t.strip()]
@@ -817,6 +851,8 @@ class App:
             data = {k: self.vars[k].get() for k in SAVED_FIELDS}
             data["meeting_types"] = self.meeting_types
             data["speeds"] = self.speeds
+            data["setup_done"] = self.setup_done
+            data["speed_estimates"] = self.speed_estimates
             SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
         except OSError:
             pass

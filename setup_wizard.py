@@ -1,0 +1,376 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""First-run setup: a short guided window shown the first time the app starts.
+
+Welcome -> computer check -> AI model -> test this computer -> your organization.
+It can be run again from the main window's Setup button. Everything happens on this computer;
+the only time it goes online is the one-time model download.
+"""
+
+from __future__ import annotations
+
+import queue
+import threading
+import time
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from minutes import APP_NAME, eta, model_files, paths, system_check
+from minutes.engine import BACKEND_LABELS
+from minutes.llm_client import EngineError, RequestAborted
+from minutes.pipeline import Cancelled
+
+PAGES = ["Welcome", "Computer check", "AI model", "Test this computer", "Your organization"]
+SLOW_HOUR = 45 * 60  # a one-hour meeting taking longer than this is "slow"
+GREEN, ORANGE, RED, GREY = "#1a7f37", "#b35900", "#c00000", "#555555"
+CHECK, WARN, LOCK = "✔", "⚠", "\U0001F512"
+
+
+class SetupWizard:
+    def __init__(self, app, first_run: bool):
+        self.app = app
+        self.first_run = first_run
+        self.win = tk.Toplevel(app.root)
+        self.win.title(f"Set up {APP_NAME}")
+        self.win.minsize(640, 460)
+        self.win.protocol("WM_DELETE_WINDOW", self._close)
+        self.messages: queue.Queue = queue.Queue()
+        self.cancel = threading.Event()
+        self.busy = False  # a download or the test is running
+        self.page = 0
+        self.test_lines: list[str] = []  # e.g. "Graphics card: 13.6 seconds"
+        self.tested_where = ""  # e.g. "graphics card (Intel(R) UHD Graphics)"
+        app.root.withdraw()  # only the setup window is shown while it is open
+
+        outer = ttk.Frame(self.win, padding=16)
+        outer.pack(fill="both", expand=True)
+        outer.columnconfigure(0, weight=1)
+        outer.rowconfigure(1, weight=1)
+        self.steps = ttk.Label(outer, foreground=GREY)
+        self.steps.grid(row=0, column=0, sticky="w")
+        self.body = ttk.Frame(outer)
+        self.body.grid(row=1, column=0, sticky="nsew", pady=(8, 8))
+        self.body.columnconfigure(0, weight=1)
+        nav = ttk.Frame(outer)
+        nav.grid(row=2, column=0, sticky="ew")
+        self.back_btn = ttk.Button(nav, text="< Back", command=lambda: self._go(self.page - 1))
+        self.back_btn.pack(side="left")
+        self.next_btn = ttk.Button(nav, text="Next >", command=self._next)
+        self.next_btn.pack(side="right")
+        self.later_btn = ttk.Button(nav, text="Finish later", command=self._close)
+        self.later_btn.pack(side="right", padx=8)
+        self._go(0)
+        self.win.after(100, self._poll)
+        self.win.lift()
+        self.win.focus_force()
+
+    # ---------------------------------------------------------------- pages
+    def _go(self, page: int):
+        if self.busy:
+            return
+        self.page = max(0, min(page, len(PAGES) - 1))
+        for child in self.body.winfo_children():
+            child.destroy()
+        self.steps.configure(text="   >   ".join(
+            f"[{name}]" if i == self.page else name for i, name in enumerate(PAGES)))
+        self.back_btn.configure(state="normal" if self.page else "disabled")
+        self.next_btn.configure(text="Finish" if self.page == len(PAGES) - 1 else "Next >", state="normal")
+        self.later_btn.configure(state="normal")
+        getattr(self, f"_page_{self.page}")()
+
+    def _next(self):
+        if self.page == len(PAGES) - 1:
+            self._finish()
+        else:
+            self._go(self.page + 1)
+
+    def _title(self, text: str):
+        ttk.Label(self.body, text=text, font=("TkDefaultFont", 14, "bold")).grid(
+            row=0, column=0, sticky="w", pady=(0, 10))
+
+    def _text(self, row: int, text: str, **kw):
+        label = ttk.Label(self.body, text=text, justify="left", wraplength=580, **kw)
+        label.grid(row=row, column=0, sticky="w", pady=(0, 8))
+        return label
+
+    def _page_0(self):
+        self._title(f"Welcome to {APP_NAME}")
+        self._text(1, "This app turns a meeting transcript (and the agenda, if you have one) into draft "
+                      "minutes in Word, ready for your board to review and approve.")
+        self._text(2, f"{LOCK} Your meetings never leave this computer. The AI runs here, not in the cloud. "
+                      "There is no account and no tracking. The only time the app goes online is to download "
+                      "its AI model, once.", foreground=GREEN, font=("TkDefaultFont", 10, "bold"))
+        self._text(3, "Setup takes a few minutes: a quick check of this computer, the AI model download "
+                      "(about 2.5 GB, once) and a short test of this computer's speed. "
+                      "You can stop at any point and finish later.")
+
+    def _page_1(self):
+        self._title("Computer check")
+        lines = system_check.check(paths.data_dir(), model_files.is_installed())
+        grid = ttk.Frame(self.body)
+        grid.grid(row=1, column=0, sticky="w")
+        row = 0
+        for line in lines:
+            mark, color = (CHECK, GREEN) if line.ok else (WARN, ORANGE)
+            tk.Label(grid, text=mark, fg=color, font=("TkDefaultFont", 12, "bold")).grid(row=row, column=0, padx=(0, 6))
+            ttk.Label(grid, text=line.label + ":").grid(row=row, column=1, sticky="w")
+            ttk.Label(grid, text=line.value, font=("TkDefaultFont", 10, "bold")).grid(
+                row=row, column=2, sticky="w", padx=(10, 0))
+            row += 1
+            if line.advice:
+                ttk.Label(grid, text=line.advice, foreground=ORANGE, wraplength=520, justify="left").grid(
+                    row=row, column=1, columnspan=2, sticky="w", pady=(0, 6))
+                row += 1
+        if all(line.ok for line in lines):
+            self._text(2, "This computer meets the requirements.", foreground=GREEN)
+        else:
+            self._text(2, "You can continue anyway, but the app may be slow or may not work on this computer.")
+        ttk.Button(self.body, text="Check again", command=lambda: self._go(1)).grid(row=3, column=0, sticky="w")
+
+    def _page_2(self):
+        self._title("The AI model")
+        model = model_files.MODEL
+        if model_files.is_installed():
+            self._text(1, f"{CHECK} The AI model ({model.name}) is on this computer.", foreground=GREEN)
+            return
+        self._text(1, f"The app needs its AI model, {model.name} (about {model.size / 1e9:.1f} GB). "
+                      "This is the only time the app goes online, and nothing about your meetings is sent. "
+                      "If the download is interrupted, it continues where it stopped.")
+        buttons = ttk.Frame(self.body)
+        buttons.grid(row=2, column=0, sticky="w", pady=(4, 8))
+        self.download_btn = ttk.Button(buttons, text="Download the AI model", command=lambda: self._get_model(True))
+        self.download_btn.pack(side="left")
+        self.file_btn = ttk.Button(buttons, text="Load it from a file...", command=lambda: self._get_model(False))
+        self.file_btn.pack(side="left", padx=8)
+        self.job_cancel_btn = ttk.Button(buttons, text="Cancel", command=self.cancel.set, state="disabled")
+        self.job_cancel_btn.pack(side="left")
+        self.bar = ttk.Progressbar(self.body, mode="determinate", maximum=100)
+        self.bar.grid(row=3, column=0, sticky="ew")
+        self.job_status = self._text(4, "")
+        self._text(5, f"No internet on this computer? Download {model.filename} on another computer from "
+                      "huggingface.co/Qwen/Qwen3-4B-GGUF, copy it here (for example on a USB stick), and choose "
+                      "\"Load it from a file\".", foreground=GREY)
+        self.next_btn.configure(state="disabled")
+
+    def _page_3(self):
+        self._title("Test this computer")
+        if not model_files.is_installed():
+            self._text(1, "The AI model isn't on this computer yet. Go back to \"AI model\" first.",
+                       foreground=ORANGE)
+            self.next_btn.configure(state="disabled")
+            return
+        backend = self.app.vars["engine_backend"].get()
+        if backend:
+            where = self.tested_where or BACKEND_LABELS[backend].lower()
+            self._text(1, f"{CHECK} Tested: the AI runs on the {where}.", foreground=GREEN)
+            if self.test_lines:
+                self._text(2, "Test results:  " + "   |   ".join(self.test_lines), foreground=GREY)
+            speed = self._speed()
+            if speed:
+                self._text(3, self._hour_text(speed))
+            ttk.Button(self.body, text="Test again", command=lambda: self._test(retest=True)).grid(
+                row=4, column=0, sticky="w")
+            self._text(5, "You can test again later from Setup, for example after updating the graphics driver.",
+                       foreground=GREY)
+        else:
+            self._text(1, "The app checks whether this computer's graphics card or its processor runs the AI "
+                          "faster, and remembers the answer. This takes a minute or two.")
+            ttk.Button(self.body, text="Start the test", command=lambda: self._test(retest=False)).grid(
+                row=2, column=0, sticky="w")
+            self.next_btn.configure(state="disabled")
+        self.job_status = self._text(6, "")
+
+    def _page_4(self):
+        self._title("Your organization")
+        self._text(1, "These are used in the heading of every set of minutes. You can change them any time "
+                      "in the main window.")
+        form = ttk.Frame(self.body)
+        form.grid(row=2, column=0, sticky="ew")
+        form.columnconfigure(1, weight=1)
+        ttk.Label(form, text="Organization name:").grid(row=0, column=0, sticky="w", pady=4)
+        entry = ttk.Entry(form, textvariable=self.app.vars["org_name"], width=48)
+        entry.grid(row=0, column=1, sticky="ew", padx=8, pady=4)
+        ttk.Label(form, text="Usual meeting type:").grid(row=1, column=0, sticky="w", pady=4)
+        box = ttk.Combobox(form, textvariable=self.app.vars["meeting_type"], values=self.app.meeting_types)
+        box.grid(row=1, column=1, sticky="ew", padx=8, pady=4)
+        ttk.Button(form, text="Edit list...", command=lambda: self.app._edit_meeting_types(
+            parent=self.win, on_change=lambda: box.configure(values=self.app.meeting_types))).grid(
+            row=1, column=2, pady=4)
+        self._text(3, "Add your own meeting types (for example \"Program Committee\") with Edit list.",
+                   foreground=GREY)
+        self._text(4, "To try the app first, the program's examples folder has a made-up meeting "
+                      "(sample_transcript.txt and sample_agenda.txt).", foreground=GREY)
+        entry.focus_set()
+
+    # ------------------------------------------------------------- helpers
+    def _speed(self) -> float | None:
+        backend = self.app.vars["engine_backend"].get()
+        return self.app.speed_for(f"{model_files.MODEL.name} ({backend})") if backend else None
+
+    @staticmethod
+    def _hour_text(speed: float) -> str:
+        hour = system_check.one_hour_estimate(speed)
+        text = (f"A one-hour meeting should take about {_minutes(hour)} on this computer. "
+                "This is a first guess; the estimate gets more accurate after each meeting.")
+        if hour > SLOW_HOUR:
+            text += (" That is slow, but it works: start it, plug in the laptop and leave the window open "
+                     "(for example over lunch). Computers with a graphics card are much faster.")
+        return text
+
+    def _busy(self, on: bool):
+        self.busy = on
+        state = "disabled" if on else "normal"
+        for button in (self.back_btn, self.next_btn, self.later_btn):
+            button.configure(state=state)
+        for name in ("download_btn", "file_btn"):
+            self._set(name, state=state)
+        self._set("job_cancel_btn", state="normal" if on else "disabled")
+
+    def _set(self, widget_name: str, **kw):
+        widget = getattr(self, widget_name, None)
+        try:
+            if widget is not None and widget.winfo_exists():
+                widget.configure(**kw)
+        except tk.TclError:
+            pass
+
+    # ----------------------------------------------------------- the jobs
+    def _get_model(self, download: bool):
+        source = None
+        if not download:
+            source = filedialog.askopenfilename(parent=self.win, title=f"Choose {model_files.MODEL.filename}",
+                                                filetypes=[("AI model", "*.gguf"), ("All files", "*.*")])
+            if not source:
+                return
+        self.cancel = threading.Event()
+        self.job_cancel_btn.configure(command=self.cancel.set)
+        self._busy(True)
+        started = time.monotonic()
+        action = "Downloading" if download else "Checking"
+
+        def progress(done, total):
+            elapsed = time.monotonic() - started
+            text = f"{action}: {done / 1e6:,.0f} of {total / 1e6:,.0f} MB"
+            if download and done > 0 and elapsed > 3:
+                text += "   |   " + eta.describe((total - done) * elapsed / done)
+            self.messages.put(("progress", done / total, text))
+
+        def work():
+            try:
+                if download:
+                    model_files.download(cancel=self.cancel, progress=progress)
+                else:
+                    model_files.load_from_file(Path(source), cancel=self.cancel, progress=progress)
+                self.messages.put(("model_done", None))
+            except model_files.DownloadCancelled:
+                self.messages.put(("model_done", "cancelled"))
+            except (model_files.ModelError, OSError) as exc:
+                self.messages.put(("model_done", str(exc)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _test(self, retest: bool):
+        if retest:
+            self.app._stop_engine()
+            self.app.vars["engine_backend"].set("")
+        self.cancel = threading.Event()
+        self.test_lines = []
+        self.tested_where = ""
+        self._busy(True)
+        self._set("job_status", text="Testing... this takes a minute or two.", foreground=GREY)
+
+        def work():
+            try:
+                engine = self.app._get_engine(self.cancel, "", self._post)
+                card = engine.graphics_name()
+                where = BACKEND_LABELS[engine.backend].lower() + (f" ({card})" if card else "")
+                self.messages.put(("test_done", None, where))
+            except (EngineError, Cancelled, RequestAborted) as exc:
+                self.messages.put(("test_done", str(exc) or "Cancelled", ""))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _post(self, message):
+        """Messages from the app's engine start-up (log lines, the engine it chose, the speed guess)."""
+        self.messages.put(("app",) + tuple(message))
+
+    def _poll(self):
+        try:
+            if not self.win.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        try:
+            while True:
+                kind, *rest = self.messages.get_nowait()
+                getattr(self, f"_on_{kind}")(*rest)
+        except queue.Empty:
+            pass
+        self.win.after(100, self._poll)
+
+    def _on_app(self, kind, *rest):
+        if kind in ("backend", "speed_estimate"):
+            self.app._handle_side_message([kind, *rest])
+        elif kind in ("log", "step"):
+            self.app._log(rest[0])
+            self._set("job_status", text=rest[0], foreground=GREY)
+            if rest[0].startswith("  "):  # one line of the test results
+                self.test_lines.append(rest[0].strip())
+
+    def _on_progress(self, fraction, text):
+        self._set("bar", value=fraction * 100)
+        self._set("job_status", text=text, foreground=GREY)
+
+    def _on_model_done(self, error):
+        self._busy(False)
+        if error is None:
+            self.app._log("The AI model is ready.")
+            self._go(2)
+        elif error == "cancelled":
+            self._set("job_status", text="Download stopped. Next time it continues where it stopped.",
+                      foreground=GREY)
+            self.next_btn.configure(state="disabled")
+        else:
+            self._set("job_status", text=error, foreground=RED)
+            self.next_btn.configure(state="disabled")
+
+    def _on_test_done(self, error, where):
+        self._busy(False)
+        if error is None:
+            self.tested_where = where
+            self.app._log(f"The AI engine is running on the {where}.")
+            self._go(3)
+        else:
+            self._go(3)
+            self._set("job_status", text=error, foreground=GREY if error == "Cancelled" else RED)
+
+    # ---------------------------------------------------------- finishing
+    def _finish(self):
+        self.app.setup_done = True
+        self.app._save_settings()
+        self._done()
+        self.app._log("Setup is finished. Choose a transcript and click 'Generate minutes'.")
+
+    def _close(self):
+        if self.busy:
+            if not messagebox.askyesno("Stop setup?", "Something is still running. Stop it and close setup?",
+                                       parent=self.win):
+                return
+            self.cancel.set()
+        if self.first_run and not self.app.setup_done:
+            messagebox.showinfo("Setup", "You can finish setup later: it will open again next time you start "
+                                "the app, or click Setup in the main window.", parent=self.win)
+        self.app._save_settings()
+        self._done()
+
+    def _done(self):
+        self.win.destroy()
+        self.app.root.deiconify()
+        self.app.root.lift()
+
+
+def _minutes(seconds: float) -> str:
+    minutes = max(1, round(seconds / 60))
+    if minutes < 90:
+        return f"{minutes} minute{'s' if minutes != 1 else ''}"
+    return f"{minutes / 60:.1f} hours"

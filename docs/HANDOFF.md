@@ -78,6 +78,6 @@ and are tested on the made-up meetings in `tests/fixtures/synthetic/` only.
 4. Test tool: `python tools/baseline.py tests/fixtures/synthetic --both --engine cpu -o <results>`.
 
 ## Next build steps (from the spec)
-4. First-run setup screen (welcome with the privacy promise, model download with progress/resume, load from file).
+4. DONE: first-run setup window (`setup_wizard.py`): Welcome, Computer check, AI model, Test this computer, Your organization. No practice run. Setup button reopens it.
 5. Main-window additions. 6. VTT import + in-camera handling. 7. Errors/logs/support report (no Advanced section).
 8. PyInstaller + MSIX via GitHub Actions. 9. Docs and Store materials (privacy first). 10. Hardware testing.

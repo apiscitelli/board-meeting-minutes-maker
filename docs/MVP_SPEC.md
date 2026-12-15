@@ -79,15 +79,15 @@ At first run, try the Vulkan build with a short test prompt. If it fails to star
 
 ## 5. First-run setup screen
 
-A short guided flow, shown once (with "Re-run setup" in a menu):
+A short guided flow, shown once (with a **Setup** button in the main window to run it again). Built in Step 4 (`setup_wizard.py`, `minutes/system_check.py`):
 
 1. **Welcome**: one paragraph on what the app does and the privacy promise ("Your meetings never leave this computer. The only time the app goes online is to download the AI model once.").
 2. **Computer check**: RAM (`psutil`), free disk (need ~5 GB free), Windows version. Every computer uses Qwen3 4B.
    - 8 GB or more → fine.
    - <8 GB → plain explanation that this computer is probably too small; allow continuing at the user's own risk.
 3. **Model download**: progress bar with MB and time remaining; **resumable** (HTTP Range); verify the SHA-256 against a value pinned in the code; retry on failure. Also a **"Load model from file…"** button for organizations without internet on that computer (the guide tells them which Hugging Face file to download elsewhere and copy over).
-4. **Engine test and speed test**: pick Vulkan or CPU (4.3), then time a short prompt to measure words per second. Save the result for time estimates.
-5. **Practice run**: generate minutes from a bundled sample transcript and agenda, and open the result.
+4. **Engine test and speed test**: pick Vulkan or CPU (4.3); the winning test time gives a first time estimate (`eta.speed_from_test`), replaced by real timings after each meeting.
+5. ~~Practice run~~: dropped from the MVP (decided 15 Dec 2026: it took 3–10 minutes and its only benefit, a speed figure, now comes from the engine test). The made-up sample meeting stays in the `examples` folder.
 6. **Organization basics**: organization name (used in the minutes heading) and the meeting-types list (existing feature).
 
 If the speed test shows the computer is very slow (estimate of more than ~45 minutes for a 1-hour meeting), say so plainly: a long meeting may take an hour or more, so plug in and leave the window open.

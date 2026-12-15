@@ -9,6 +9,18 @@ from __future__ import annotations
 
 import math
 
+# The one-time engine test (reading about 700 words and writing a short reply) predicts real speed
+# roughly: on the development computer the Qwen3 4B test took about 20 seconds and real meetings took
+# about 7.4 minutes per 1,000 words (docs/baseline.md), so seconds per 1,000 words = 22 x test seconds.
+# It is only a first guess; the first real meeting replaces it.
+TEST_TO_SPEED = 22
+
+
+def speed_from_test(test_seconds: float) -> float:
+    """A first guess at seconds per 1,000 words, from the engine test."""
+    return TEST_TO_SPEED * test_seconds
+
+
 # Below this much progress the live pace is too noisy to use on its own.
 _TRUST_LIVE_FROM = 0.10
 
