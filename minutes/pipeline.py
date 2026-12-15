@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Callable
 
-from . import checks, names, prompts
+from . import checks, incamera, names, prompts
 
 ProgressFn = Callable[[float, str], None]
 
@@ -91,6 +91,8 @@ class Minutes:
     sections: list[Section]
     used_agenda: bool
     model: str = ""
+    # In-camera sections for a separate, confidential document (empty unless that setting is on).
+    in_camera_sections: list[Section] = field(default_factory=list)
 
     def all_action_items(self) -> list[ActionItem]:
         return [a for s in self.sections for a in s.action_items]
@@ -106,6 +108,8 @@ class Settings:
     acronyms: str = ""  # acronyms, optionally with their meaning: "MLS = Maplewood Literacy Society"
     chunk_words: int = 1800
     overlap_words: int = 150
+    in_camera: str = "brief"  # how in-camera sessions are written: "normal", "brief" or "motions"
+    in_camera_separate: bool = False  # put them in a separate, confidential document
 
 
 # ------------------------------------------------------------------ pipeline
@@ -130,7 +134,6 @@ def generate_minutes(
     if not speakers:
         speakers = detect_speakers(transcript)
     names_note = prompts.known_names_note(speakers, settings.terms, settings.acronyms)
-    chunks = split_into_chunks(transcript, settings.chunk_words, settings.overlap_words)
     agenda_sections: list[Section] = []
     agenda_date = ""
     if agenda and agenda.strip():
@@ -138,6 +141,22 @@ def generate_minutes(
         agenda_sections, agenda_date = parse_agenda_and_date(client, agenda)
         progress(0.04, f"Found {len(agenda_sections)} agenda items.")
     use_agenda = bool(agenda_sections)
+
+    # In-camera sessions are always looked for. Unless they are to be written like any other item,
+    # in the same document, they are taken out and written up on their own, at the chosen level.
+    level = settings.in_camera if settings.in_camera in incamera.LEVELS else "brief"
+    detection = incamera.find_sessions(transcript, [s.title for s in agenda_sections])
+    for session in detection.sessions:
+        when = (f": {session.start_time}" + (f" to {session.end_time}" if session.end_time else "")
+                if session.start_time else "")
+        progress(0.04, f"In-camera session found{when}." + ("" if session.clear else
+                                                             " Its end is unclear; check what is included."))
+    if detection.unclear and not detection.sessions:
+        progress(0.04, "There may have been an in-camera session, but the transcript doesn't show where.")
+    handle_in_camera = bool(detection.sessions) and (level != "normal" or settings.in_camera_separate)
+    open_transcript, in_camera_parts = (incamera.split(transcript, detection.sessions) if handle_in_camera
+                                        else (transcript, []))
+    chunks = split_into_chunks(open_transcript, settings.chunk_words, settings.overlap_words)
 
     # Rough share of the progress bar: extraction 70%, summaries 25%.
     info = MeetingInfo()
@@ -227,9 +246,27 @@ def generate_minutes(
             paragraphs = tidy_summary([" ".join(_sentence(p) for p in section.key_points)], section)
         section.paragraphs = paragraphs
 
+    in_camera_sections: list[Section] = []
+    if handle_in_camera:
+        for index, (session, part) in enumerate(zip(detection.sessions, in_camera_parts), start=1):
+            check_cancel()
+            progress(0.98, f"Writing in-camera session {index} of {len(detection.sessions)}...")
+            in_camera_sections.append(_in_camera_section(client, part, session, level, names_note, speakers))
+        if settings.in_camera_separate:
+            for session, section in zip(detection.sessions, in_camera_sections):
+                marker = Section(number="", title=incamera.TITLE,
+                                 paragraphs=[incamera.open_session_sentence(session)])
+                _place_in_camera(sections, marker)
+        else:
+            for section in in_camera_sections:
+                _place_in_camera(sections, section)
+            in_camera_sections = []
+    elif detection.unclear and not detection.sessions and level != "normal":
+        _place_in_camera(sections, Section(number="", title=incamera.TITLE, paragraphs=[incamera.UNCLEAR_NOTE]))
+
     progress(0.99, "Checking names, figures and dates against the transcript...")
-    _use_known_names(sections, info, speakers)
-    counts = checks.verify(sections, info, transcript, agenda or "")
+    _use_known_names(sections + in_camera_sections, info, speakers)
+    counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "")
     to_confirm = sum(1 for s in sections for a in s.action_items if a.confirm)
     if to_confirm:
         progress(0.99, f"  Marked {to_confirm} action item(s) [confirm action item]: it was not clear "
@@ -242,7 +279,7 @@ def generate_minutes(
     if settings.location.strip():
         info.location = settings.location.strip()
 
-    for section in sections:
+    for section in sections + in_camera_sections:
         for item in section.action_items:
             item.section = section.heading
 
@@ -254,7 +291,55 @@ def generate_minutes(
         sections=sections,
         used_agenda=use_agenda,
         model=getattr(client, "model", ""),
+        in_camera_sections=in_camera_sections,
     )
+
+
+def _in_camera_section(client, excerpt: str, session, level: str, names_note: str,
+                       speakers: list[str]) -> Section:
+    """Write up one in-camera session at the chosen level. The level is enforced here, in code."""
+    section = Section(number="", title=incamera.TITLE)
+    try:
+        data = client.chat_json(prompts.SYSTEM, prompts.in_camera_prompt(excerpt, names_note),
+                                prompts._in_camera_schema())
+    except ValueError:
+        data = {}
+    data["action_items"] = [a for a in data.get("action_items") or []
+                            if isinstance(a, dict) and checks.quote_supported(str(a.get("quote", "")), excerpt)
+                            and _keep_action(a) and not _is_meeting_business(a, [data])]
+    _add_content(section, data)
+    if level == "normal" and section.key_points:
+        notes = "\n".join(f"- {p}" for p in section.key_points)
+        try:
+            reply = client.chat_json(prompts.SYSTEM, prompts.summary_prompt(section.title, notes,
+                                                                            len(section.key_points)),
+                                     prompts.SUMMARY_SCHEMA)
+            paragraphs = [str(p).strip() for p in reply.get("paragraphs") or [] if str(p).strip()]
+        except ValueError:
+            paragraphs = []
+        section.paragraphs = tidy_summary(paragraphs, section) or tidy_summary(
+            [" ".join(_sentence(p) for p in section.key_points)], section)
+    _dedupe(section)
+    incamera.apply_level(section, level, session, str(data.get("topic", "")), speakers)
+    return section
+
+
+def _place_in_camera(sections: list[Section], new: Section) -> None:
+    """Put an in-camera section where it happened: on the agenda's in-camera item if there is one,
+    otherwise after the item where the board moved in camera, otherwise before the adjournment."""
+    slot = next((s for s in sections if incamera.is_in_camera_title(s.title)
+                 and not (s.paragraphs and s.paragraphs[0].startswith("The board "))), None)
+    if slot is not None:
+        new.number, new.title = slot.number, slot.title
+        # Anything the open-session reading filed here (e.g. the motion to go in camera) stays.
+        new.motions = slot.motions + [m for m in new.motions if m not in slot.motions]
+        sections[sections.index(slot)] = new
+        return
+    after = next((i for i, s in enumerate(sections)
+                  if any(re.search(r"\bcamera\b|closed session", m.text, re.I) for m in s.motions)), None)
+    if after is None:
+        after = next((i for i, s in enumerate(sections) if is_adjournment(s.title)), len(sections)) - 1
+    sections.insert(after + 1, new)
 
 
 # -------------------------------------------------------------------- agenda

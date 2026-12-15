@@ -15,7 +15,7 @@ from .llm_client import EngineError
 from .pipeline import Settings, generate_minutes
 from .readers import ReadError, read_document
 from .transcripts import normalize_transcript
-from .writer import write_docx
+from .writer import in_camera_path, write_docx, write_in_camera_docx
 
 
 def main(argv=None) -> int:
@@ -31,6 +31,10 @@ def main(argv=None) -> int:
                         help="Run the AI on the graphics card (vulkan), the processor (cpu), or test both (auto)")
     parser.add_argument("--model-file", help="The model file (default: the one the app downloaded)")
     parser.add_argument("--chunk-words", type=int, default=1800)
+    parser.add_argument("--in-camera", choices=("normal", "brief", "motions"), default="brief",
+                        help="How in-camera sessions are written (default: brief)")
+    parser.add_argument("--in-camera-separate", action="store_true",
+                        help="Put in-camera sessions in a separate, confidential document")
     parser.add_argument("--terms", default="",
                         help="Names the transcript may misspell, separated by commas")
     parser.add_argument("--acronyms", default="",
@@ -46,7 +50,8 @@ def main(argv=None) -> int:
 
     settings = Settings(org_name=args.org, meeting_type=args.meeting_type, meeting_date=args.date,
                         location=args.location, chunk_words=args.chunk_words, terms=args.terms,
-                        acronyms=args.acronyms)
+                        acronyms=args.acronyms, in_camera=args.in_camera,
+                        in_camera_separate=args.in_camera_separate)
     output = Path(args.output) if args.output else Path(args.transcript).with_name(
         f"Minutes - {Path(args.transcript).stem}.docx")
     engine = None
@@ -62,6 +67,9 @@ def main(argv=None) -> int:
             engine.stop()
     write_docx(minutes, output)
     print(f"Saved: {output}")
+    confidential = write_in_camera_docx(minutes, in_camera_path(output))
+    if confidential:
+        print(f"Saved the in-camera minutes (confidential): {confidential}")
     return 0
 
 

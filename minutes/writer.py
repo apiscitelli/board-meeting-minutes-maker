@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from docx import Document
@@ -24,12 +25,34 @@ def meeting_title(meeting_type: str) -> str:
     return name if name.lower().endswith("meeting") else f"{name} Meeting"
 
 
-def write_docx(minutes: Minutes, path: str | Path) -> Path:
+def write_in_camera_docx(minutes: Minutes, path: str | Path) -> Path | None:
+    """The separate, confidential document with the in-camera minutes (None if there are none)."""
+    if not minutes.in_camera_sections:
+        return None
+    return write_docx(replace(minutes, sections=list(minutes.in_camera_sections), in_camera_sections=[]),
+                      path, confidential=True)
+
+
+def in_camera_path(path: str | Path) -> Path:
+    """'Minutes - x.docx' -> 'In-camera minutes - x.docx' in the same folder."""
+    path = Path(path)
+    stem = re.sub(r"^Minutes\s*-\s*", "", path.stem, flags=re.I)
+    return path.with_name(f"In-camera minutes - {stem}{path.suffix or '.docx'}")
+
+
+def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -> Path:
     path = Path(path)
     doc = Document()
     _base_styles(doc)
 
     # ---------------------------------------------------------------- header
+    if confidential:
+        mark = doc.add_paragraph()
+        mark.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = mark.add_run("CONFIDENTIAL – IN CAMERA")
+        run.bold = True
+        run.font.size = Pt(12)
+        run.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
     draft = doc.add_paragraph()
     draft.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     run = draft.add_run("DRAFT – for review and approval")
@@ -46,7 +69,7 @@ def write_docx(minutes: Minutes, path: str | Path) -> Path:
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run(f"Minutes of the {meeting_title(minutes.meeting_type)}")
+    r = p.add_run(("In-Camera " if confidential else "") + f"Minutes of the {meeting_title(minutes.meeting_type)}")
     r.bold = True
     r.font.size = Pt(14)
 
@@ -79,11 +102,11 @@ def write_docx(minutes: Minutes, path: str | Path) -> Path:
     )
 
     # An agenda may open with e.g. a land acknowledgement before the call to order.
-    if not any(is_call_to_order(s.title) for s in sections[:3]):
+    if not confidential and not any(is_call_to_order(s.title) for s in sections[:3]):
         sections.insert(0, Section(number="", title="Call to Order"))
-    if not any(is_adjournment(s.title) for s in sections):
+    if not confidential and not any(is_adjournment(s.title) for s in sections):
         sections.append(Section(number="", title="Adjournment"))
-    if numbered_by_us:
+    if numbered_by_us and not confidential:
         for i, section in enumerate(sections, start=1):
             section.number = str(i)
 

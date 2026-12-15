@@ -11,7 +11,7 @@ Board discussions are often confidential: personnel matters, finances, legal adv
 
 It turns a meeting transcript into **formal non-profit board minutes** in Word (.docx).
 
-- **Input:** a transcript (.txt, .docx or .pdf, or a Zoom/Teams/Google Meet caption file, .vtt or .srt) and, optionally, the agenda (.txt, .docx or .pdf).
+- **Input:** a transcript (.txt, .docx or .pdf, including the Microsoft Teams Word download, or a Zoom/Teams/Google Meet caption file, .vtt or .srt) and, optionally, the agenda (.txt, .docx or .pdf).
 - **Names and Acronyms (optional):** type a name the transcript tends to get wrong (people, your organization, partners, places) in **Names** and press **Enter** (or click **Add**); it appears in the blue **Saved** line underneath. Do the same in **Acronyms**, with the meaning if you like (`MLS = Maplewood Literacy Society`). The model uses these spellings. Both lists are kept for all future meetings until you change them; they are stored only on your computer. Click **Edit list...** to see the whole list one per line, remove entries, or clear it.
 - **With an agenda:** the agenda items (including sub-items like 4.1, 4.2) become the headings, and everything discussed is filed under the right item. Items that weren't discussed are marked as such, and anything off-agenda goes under *Other Business*.
 - **Without an agenda:** the program picks out the topics and gives them formal headings (e.g. *Approval of the Agenda*, *Treasurer's Report*).
@@ -80,6 +80,16 @@ While it runs, the line under the progress bar shows the time elapsed, an estima
 There are no technical settings to manage. The app decides by itself whether to run the AI on the graphics card or the processor: it tests once, remembers the faster one, and switches to the processor on its own if the graphics card ever stops working.
 
 The **About** button shows the folder where the app keeps your settings, saved names and acronyms, the AI model and its logs, only on this computer (on Windows, `%LOCALAPPDATA%\MeetingMinutes`), with an **Open logs and models folder** button. Deleting `settings.json` there resets everything to the defaults.
+
+## In-camera (closed) sessions
+
+The app always looks for in-camera sessions: an agenda item called "In Camera" or "Closed Session", or words in the transcript such as "move in camera" and "return to open session". Choose how they are written in **In-camera sessions**:
+
+- **Brief** (the default): the times the board met in camera, the general topic in a few words (for example "a personnel matter"), the motions and the action items. No discussion summary, no names of people discussed.
+- **Motions only**: the times and the motions, nothing else.
+- **Normal**: written like any other item.
+
+Tick **Put them in a separate, confidential document** to get a second Word file, *In-camera minutes - (name).docx*, marked CONFIDENTIAL – IN CAMERA, with the same heading and attendance. The regular minutes then say only when the board moved in camera and returned to open session. The in-camera part of the transcript is read on its own, so none of it reaches the regular minutes. If the transcript doesn't show clearly where the session ended, the minutes say so in yellow; check what is included. Both settings are remembered.
 
 ## Tips for best results
 

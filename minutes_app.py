@@ -28,7 +28,8 @@ from minutes.llm_client import EngineError, RequestAborted
 from minutes.pipeline import Cancelled, Settings, generate_minutes
 from minutes.readers import ReadError, read_document
 from minutes.transcripts import normalize_transcript
-from minutes.writer import write_docx
+from minutes import incamera
+from minutes.writer import in_camera_path, write_docx, write_in_camera_docx
 
 SETTINGS_FILE = paths.settings_file()
 FILE_TYPES = [("Documents", "*.txt *.docx *.pdf *.md *.vtt *.srt"), ("Word", "*.docx"), ("PDF", "*.pdf"),
@@ -46,7 +47,8 @@ OLD_MEETING_TYPES = {"Board of Directors": "Board of Directors Meeting",
 STALL_BEFORE_FIRST_WORD = 300  # seconds (loading a model on a slow computer takes a while)
 STALL_WHILE_WRITING = 120  # seconds
 SLOW_SPEED = 2.0  # tokens per second
-SAVED_FIELDS = ("org_name", "meeting_type", "terms", "acronyms", "engine_backend", "last_folder", "show_activity")
+SAVED_FIELDS = ("org_name", "meeting_type", "terms", "acronyms", "engine_backend", "last_folder", "show_activity",
+                "in_camera", "in_camera_separate")
 
 
 class _Run:
@@ -96,6 +98,8 @@ class App:
             "engine_backend": tk.StringVar(value=""),  # what the automatic test picked on this computer
             "last_folder": tk.StringVar(value=str(Path.home())),
             "show_activity": tk.BooleanVar(value=False),
+            "in_camera": tk.StringVar(value=incamera.LEVEL_LABELS["brief"]),
+            "in_camera_separate": tk.BooleanVar(value=False),
         }
         self.typed: dict[str, tk.StringVar] = {}  # what is being typed into the names/acronyms boxes
         self.meeting_types = list(MEETING_TYPES)  # replaced by the saved list, if any
@@ -173,6 +177,16 @@ class App:
         ttk.Label(details, text="Saved names and acronyms are used for every meeting until you change them. "
                                 "Click Edit list...\nto see the whole list, remove some or clear it.",
                   foreground="#666").grid(row=11, column=0, columnspan=2, sticky="w", padx=8)
+        ttk.Label(details, text="In-camera sessions:").grid(row=12, column=0, sticky="w", **pad)
+        camera_row = ttk.Frame(details)
+        camera_row.grid(row=12, column=1, sticky="ew", **pad)
+        ttk.Combobox(camera_row, textvariable=self.vars["in_camera"], state="readonly", width=14,
+                     values=[incamera.LEVEL_LABELS[k] for k in incamera.LEVELS]).pack(side="left")
+        ttk.Checkbutton(camera_row, text="Put them in a separate, confidential document",
+                        variable=self.vars["in_camera_separate"]).pack(side="left", padx=(10, 0))
+        ttk.Label(details, text="Brief: the times, the general topic, motions and action items, with no discussion. "
+                                "Motions only:\nthe times and the motions. Normal: written like any other item.",
+                  foreground="#666").grid(row=13, column=0, columnspan=2, sticky="w", padx=8)
 
         corner = ttk.Frame(main)
         corner.grid(row=3, column=2, sticky="e", pady=(10, 0))
@@ -395,6 +409,8 @@ class App:
             location=self.vars["location"].get(),
             terms=self.vars["terms"].get(),
             acronyms=self.vars["acronyms"].get(),
+            in_camera=_in_camera_level(self.vars["in_camera"].get()),
+            in_camera_separate=bool(self.vars["in_camera_separate"].get()),
         )
         # Each run gets its own cancel flag and client, so a cancelled run that is
         # still winding down cannot interfere with a new one.
@@ -447,7 +463,8 @@ class App:
             if cancel_event.is_set():
                 raise Cancelled()
             path = write_docx(minutes, output)
-            post(("done", str(path)))
+            confidential = write_in_camera_docx(minutes, in_camera_path(output))
+            post(("done", str(path), str(confidential or "")))
         except (Cancelled, RequestAborted):
             post(("error", None))
         except EngineError as exc:
@@ -501,11 +518,19 @@ class App:
                     self._finish(f"Finished in {_clock(time.monotonic() - self.run_started)}.", "#1a7f37")
                     self.active_client = None
                     self._log(f"Saved: {message[1]}")
+                    if len(message) > 2 and message[2]:
+                        self._log(f"Saved the in-camera minutes (confidential) separately: {message[2]}")
                     self._clear_meeting_fields()
                     self._log("Ready for the next meeting: choose another transcript.")
+                    extra = ""
+                    if len(message) > 2 and message[2]:
+                        extra = (f"\n\nThe in-camera minutes are in a separate, confidential document:\n"
+                                 f"{message[2]}")
                     if messagebox.askyesno("Minutes ready",
-                                           f"The draft minutes were saved to:\n{message[1]}\n\nOpen them now?"):
+                                           f"The draft minutes were saved to:\n{message[1]}{extra}\n\nOpen them now?"):
                         _open_file(message[1])
+                        if extra:
+                            _open_file(message[2])
                 elif kind == "error":
                     self._finish("Cancelled." if message[1] is None else "Stopped because of an error.",
                                  "#555555" if message[1] is None else "#c00000")
@@ -957,6 +982,12 @@ def _saved_summary(saved: str, limit: int = 90) -> str:
         shown += 1
     more = len(entries) - shown
     return f"Saved ({len(entries)}): {text}" + (f" ... and {more} more" if more else "")
+
+
+def _in_camera_level(label: str) -> str:
+    """'Motions only' -> 'motions'; anything unknown -> the default, 'brief'."""
+    return next((k for k, v in incamera.LEVEL_LABELS.items() if v.lower() == str(label).strip().lower()
+                 or k == str(label).strip().lower()), "brief")
 
 
 def _make_dpi_aware():

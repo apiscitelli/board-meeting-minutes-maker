@@ -219,6 +219,34 @@ def actions_prompt(context: str, excerpt: str, names_note: str = "") -> str:
     )
 
 
+def _in_camera_schema() -> dict:
+    import copy
+    item = CHUNK_SCHEMA["properties"]["sections"]["items"]["properties"]
+    return {
+        "type": "object",
+        "properties": {"topic": _STR, "key_points": _STR_LIST, "motions": copy.deepcopy(item["motions"]),
+                       "action_items": copy.deepcopy(item["action_items"])},
+        "required": ["topic", "key_points", "motions", "action_items"],
+    }
+
+
+def in_camera_prompt(excerpt: str, names_note: str = "") -> str:
+    """The closed (in-camera) part of a meeting, read on its own."""
+    return names_note + (
+        "This TRANSCRIPT EXCERPT is the in-camera (closed, confidential) part of a board meeting.\n"
+        "Extract:\n"
+        "- topic: the general subject in at most six words, with NO names, figures or confidential detail "
+        "(for example \"a personnel matter\", \"a property negotiation\", \"a legal matter\").\n"
+        "- key_points: the main points discussed, briefly.\n"
+        "- motions: every formal motion (motion wording, moved_by, seconded_by, result, vote_details), "
+        "as in the rest of the minutes. Leave out the motion to go in camera or to return to open session.\n"
+        "- action_items: tasks a specific person or committee will do after the meeting (quote, task, owner, "
+        "due, firm), as in the rest of the minutes.\n"
+        "Use only names, numbers and dates that appear in the transcript.\n\n"
+        f"TRANSCRIPT EXCERPT:\n{excerpt}"
+    )
+
+
 def known_names_note(people: list[str], terms: str = "", acronyms: str = "") -> str:
     """Spellings the model should use. Speech recognition often mishears names, terms and acronyms."""
     note = ""

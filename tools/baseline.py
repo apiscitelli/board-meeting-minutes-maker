@@ -43,7 +43,7 @@ from minutes.llm_client import EngineError, LlamaServerClient  # noqa: E402
 from minutes.pipeline import Minutes, Settings, generate_minutes  # noqa: E402
 from minutes.readers import SUPPORTED_EXTENSIONS, read_document  # noqa: E402
 from minutes.transcripts import normalize_transcript  # noqa: E402
-from minutes.writer import write_docx  # noqa: E402
+from minutes.writer import in_camera_path, write_docx, write_in_camera_docx  # noqa: E402
 
 
 # ----------------------------------------------------------------- the runs
@@ -145,6 +145,7 @@ def run_one(client, meeting: dict, use_agenda: bool, out_dir: Path, settings: Se
     seconds = time.monotonic() - start
     out_path = out_dir / f"Minutes - {meeting['name']} - {'agenda' if agenda else 'no agenda'}.docx"
     write_docx(minutes, out_path)
+    write_in_camera_docx(minutes, in_camera_path(out_path))
     doc_text = docx_text(out_path)
     result = {
         "label": label,
@@ -532,6 +533,8 @@ def main(argv=None) -> int:
     parser.add_argument("--model-file", help="The model file (default: the one the app downloaded)")
     parser.add_argument("--server-url", help="Use a llama-server you already started, instead of the built-in engine")
     parser.add_argument("--chunk-words", type=int, default=1800)
+    parser.add_argument("--in-camera", choices=("normal", "brief", "motions"), default="brief")
+    parser.add_argument("--in-camera-separate", action="store_true")
     parser.add_argument("--terms", default=None,
                         help="Names the transcript may misspell, separated by commas "
                              "(default: the NAMES section of terms.txt in the folder)")
@@ -578,7 +581,8 @@ def _run_all(args, meetings, client, engine_label) -> int:
     names, acronyms = read_terms_file(terms_file.read_text(encoding="utf-8"))
     if terms is None:
         terms = names
-    settings = Settings(org_name="", chunk_words=args.chunk_words, terms=terms or "", acronyms=acronyms)
+    settings = Settings(org_name="", chunk_words=args.chunk_words, terms=terms or "", acronyms=acronyms,
+                        in_camera=args.in_camera, in_camera_separate=args.in_camera_separate)
 
     results = []
     for meeting in meetings:
