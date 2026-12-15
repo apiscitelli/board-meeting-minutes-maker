@@ -68,7 +68,14 @@ def main() -> None:
     text = config.read_text(encoding="utf-8")
     text = re.sub(r"<packaging>.*?</packaging>", "", text, flags=re.S)
     config.write_text(text, encoding="utf-8")
-    subprocess.run([makepri, "new", "/pr", str(layout), "/cf", str(config), "/of", str(layout / "resources.pri"),
+    # Index only the tile images: the app's own files (Python libraries and so on) have names that
+    # look like resource qualifiers, which breaks makeappx. The index is built from a folder holding
+    # just Assets and the manifest, so its paths still match the package.
+    pri_root = ROOT / "build" / "pri-root"
+    shutil.rmtree(pri_root, ignore_errors=True)
+    shutil.copytree(ROOT / "assets" / "store", pri_root / "Assets")
+    shutil.copy(layout / "AppxManifest.xml", pri_root / "AppxManifest.xml")
+    subprocess.run([makepri, "new", "/pr", str(pri_root), "/cf", str(config), "/of", str(layout / "resources.pri"),
                     "/mn", str(layout / "AppxManifest.xml"), "/o"], check=True)
 
     for extra in layout.glob("resources.*.pri"):
