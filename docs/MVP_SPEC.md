@@ -85,7 +85,7 @@ A short guided flow, shown once (with a **Setup** button in the main window to r
 2. **Computer check**: RAM (`psutil`), free disk (need ~5 GB free), Windows version. Every computer uses Qwen3 4B.
    - 8 GB or more → fine.
    - <8 GB → plain explanation that this computer is probably too small; allow continuing at the user's own risk.
-3. **Model download**: progress bar with MB and time remaining; **resumable** (HTTP Range); verify the SHA-256 against a value pinned in the code; retry on failure. Also a **"Load model from file…"** button for organizations without internet on that computer (the guide tells them which Hugging Face file to download elsewhere and copy over).
+3. **Model download**: progress bar with MB and time remaining; **resumable** (HTTP Range); verify the SHA-256 against a value pinned in the code; retry on failure. ~~"Load model from file…" button~~ dropped (15 Dec 2026): it would confuse people, and a model from elsewhere (e.g. Ollama's copy) never matches the tested file. Download is the only way to get the model.
 4. **Engine test and speed test**: pick Vulkan or CPU (4.3); the winning test time gives a first time estimate (`eta.speed_from_test`), replaced by real timings after each meeting.
 5. ~~Practice run~~: dropped from the MVP (decided 15 Dec 2026: it took 3–10 minutes and its only benefit, a speed figure, now comes from the engine test). The made-up sample meeting stays in the `examples` folder.
 6. **Organization basics**: organization name (used in the minutes heading) and the meeting-types list (existing feature).
@@ -141,7 +141,7 @@ Boards often go "in camera" (closed session). The app always looks for in-camera
 
 ## 10. Settings → Advanced
 
-**Dropped** (15 Dec 2026, see section 2): there is no Advanced section. The engine choice is automatic, context size and words per part are fixed, "Show model activity" stays a checkbox in the main window, "load model from file" is offered when the model is missing, and the data folder is shown in the About box.
+**Dropped** (15 Dec 2026, see section 2): there is no Advanced section. The engine choice is automatic, context size and words per part are fixed, "Show model activity" stays a checkbox in the main window, the model download is offered when the model is missing, and the data folder is shown in the About box.
 
 ## 11. Packaging and Microsoft Store
 

@@ -12,8 +12,7 @@ import queue
 import threading
 import time
 import tkinter as tk
-from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 
 from minutes import APP_NAME, eta, model_files, paths, system_check
 from minutes.engine import BACKEND_LABELS
@@ -147,18 +146,13 @@ class SetupWizard:
                       "If the download is interrupted, it continues where it stopped.")
         buttons = ttk.Frame(self.body)
         buttons.grid(row=2, column=0, sticky="w", pady=(4, 8))
-        self.download_btn = ttk.Button(buttons, text="Download the AI model", command=lambda: self._get_model(True))
-        self.download_btn.pack(side="left")
-        self.file_btn = ttk.Button(buttons, text="Load it from a file...", command=lambda: self._get_model(False))
-        self.file_btn.pack(side="left", padx=8)
+        self.download_btn = ttk.Button(buttons, text="Download the AI model", command=self._get_model)
+        self.download_btn.pack(side="left", padx=(0, 8))
         self.job_cancel_btn = ttk.Button(buttons, text="Cancel", command=self.cancel.set, state="disabled")
         self.job_cancel_btn.pack(side="left")
         self.bar = ttk.Progressbar(self.body, mode="determinate", maximum=100)
         self.bar.grid(row=3, column=0, sticky="ew")
         self.job_status = self._text(4, "")
-        self._text(5, f"No internet on this computer? Download {model.filename} on another computer from "
-                      "huggingface.co/Qwen/Qwen3-4B-GGUF, copy it here (for example on a USB stick), and choose "
-                      "\"Load it from a file\".", foreground=GREY)
         self.next_btn.configure(state="disabled")
 
     def _page_3(self):
@@ -231,8 +225,7 @@ class SetupWizard:
         state = "disabled" if on else "normal"
         for button in (self.back_btn, self.next_btn, self.later_btn):
             button.configure(state=state)
-        for name in ("download_btn", "file_btn"):
-            self._set(name, state=state)
+        self._set("download_btn", state=state)
         self._set("job_cancel_btn", state="normal" if on else "disabled")
 
     def _set(self, widget_name: str, **kw):
@@ -244,32 +237,22 @@ class SetupWizard:
             pass
 
     # ----------------------------------------------------------- the jobs
-    def _get_model(self, download: bool):
-        source = None
-        if not download:
-            source = filedialog.askopenfilename(parent=self.win, title=f"Choose {model_files.MODEL.filename}",
-                                                filetypes=[("AI model", "*.gguf"), ("All files", "*.*")])
-            if not source:
-                return
+    def _get_model(self):
         self.cancel = threading.Event()
         self.job_cancel_btn.configure(command=self.cancel.set)
         self._busy(True)
         started = time.monotonic()
-        action = "Downloading" if download else "Checking"
 
         def progress(done, total):
             elapsed = time.monotonic() - started
-            text = f"{action}: {done / 1e6:,.0f} of {total / 1e6:,.0f} MB"
-            if download and done > 0 and elapsed > 3:
+            text = f"Downloading: {done / 1e6:,.0f} of {total / 1e6:,.0f} MB"
+            if done > 0 and elapsed > 3:
                 text += "   |   " + eta.describe((total - done) * elapsed / done)
             self.messages.put(("progress", done / total, text))
 
         def work():
             try:
-                if download:
-                    model_files.download(cancel=self.cancel, progress=progress)
-                else:
-                    model_files.load_from_file(Path(source), cancel=self.cancel, progress=progress)
+                model_files.download(cancel=self.cancel, progress=progress)
                 self.messages.put(("model_done", None))
             except model_files.DownloadCancelled:
                 self.messages.put(("model_done", "cancelled"))
