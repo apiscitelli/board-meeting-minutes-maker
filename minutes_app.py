@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -648,10 +649,10 @@ class App:
     def _add_to_list(self, key: str):
         """Move what was typed into the saved list (commas allowed for several at once)."""
         typed = self.typed[key]
-        new = [e.strip() for e in typed.get().split(",") if e.strip()]
+        new = _split_entries(typed.get())
         if not new:
             return "break"
-        current = [e.strip() for e in self.vars[key].get().split(",") if e.strip()]
+        current = _split_entries(self.vars[key].get())
         known = {e.lower() for e in current}
         current += [e for e in new if e.lower() not in known]
         self.vars[key].set(", ".join(current))
@@ -743,12 +744,11 @@ class App:
                   justify="left").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
         text = tk.Text(frame, width=50, height=14, wrap="none", undo=True)
         text.grid(row=1, column=0, columnspan=3, sticky="nsew")
-        entries = [e.strip() for e in self.vars[key].get().split(",") if e.strip()]
+        entries = _split_entries(self.vars[key].get())
         text.insert("1.0", "\n".join(entries))
 
         def save():
-            lines = [ln.strip().strip(",") for ln in text.get("1.0", "end").splitlines()]
-            self.vars[key].set(", ".join(ln for ln in lines if ln))
+            self.vars[key].set(", ".join(_split_entries(text.get("1.0", "end").replace("\n", ","))))
             self._save_settings()
             win.destroy()
 
@@ -881,6 +881,8 @@ class App:
                 value = data[key]
                 if key == "meeting_type":
                     value = OLD_MEETING_TYPES.get(str(value), value)
+                elif key in ("terms", "acronyms"):  # tidy lists saved with semicolons
+                    value = ", ".join(_split_entries(str(value)))
                 self.vars[key].set(value if isinstance(value, bool) else str(value))
 
     def _save_settings(self):
@@ -937,9 +939,14 @@ def _open_file(path: str):
 ASSETS_DIR = str(paths.program_dir() / "assets")
 
 
+def _split_entries(text: str) -> list[str]:
+    """Names or acronyms typed with commas or semicolons between them."""
+    return [e.strip() for e in re.split(r"[,;]", text) if e.strip()]
+
+
 def _saved_summary(saved: str, limit: int = 90) -> str:
     """'Saved (3): A, B, C' for under the names/acronyms box, shortened if long."""
-    entries = [e.strip() for e in saved.split(",") if e.strip()]
+    entries = _split_entries(saved)
     if not entries:
         return "Nothing saved yet."
     text, shown = "", 0

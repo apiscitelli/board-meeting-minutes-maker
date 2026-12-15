@@ -47,7 +47,7 @@ Click **More info**, then **Run anyway**. (The Microsoft Store version won't sho
 4. **Test this computer**: about a minute. It checks whether the graphics card or the processor runs the AI faster, remembers the answer, and estimates how long a one-hour meeting will take.
 5. **Your organization**: the name and the usual meeting type for the minutes heading.
 
-The AI model and the computer test can't be skipped: the app needs both to make minutes. If you close the window before the end, setup opens again the next time you start the app; you can also reopen it with the **Setup** button in the main window. To try the app first, the program's **examples** folder has a made-up meeting.
+The AI model and the computer test can't be skipped: the app needs both to make minutes. You can stop with **Finish later**: setup opens again the next time you start the app, or reopen it with the **Setup** button in the main window. To try the app first, the program's **examples** folder has a made-up meeting.
 
 In the window:
 
