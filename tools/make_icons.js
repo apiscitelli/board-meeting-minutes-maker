@@ -6,7 +6,7 @@ const {chromium} = require('playwright');
 const fs = require('fs'), path = require('path'), {execFileSync} = require('child_process');
 const A = path.join(__dirname, '..', 'assets'), T = fs.mkdtempSync(path.join(require('os').tmpdir(), 'icons-'));
 const SIZES = [16, 20, 24, 30, 32, 36, 40, 48, 64, 96, 128, 256];
-const pick = s => s <= 16 ? 'icon-16.svg' : s <= 40 ? 'icon-small.svg' : 'icon.svg';
+const pick = s => s <= 16 ? 'icon-16.svg' : s <= 30 ? 'icon-24.svg' : s <= 40 ? 'icon-small.svg' : 'icon.svg';
 (async () => {
   const b = await chromium.launch();
   for (const s of SIZES) {
@@ -17,7 +17,7 @@ const pick = s => s <= 16 ? 'icon-16.svg' : s <= 40 ? 'icon-small.svg' : 'icon.s
     await p.close();
   }
   await b.close();
-  for (const s of [16, 32, 48, 256]) fs.copyFileSync(path.join(T, `${s}.png`), path.join(A, `icon-${s}.png`));
+  for (const s of [16, 24, 32, 48, 256]) fs.copyFileSync(path.join(T, `${s}.png`), path.join(A, `icon-${s}.png`));
   // Pack every size into one .ico, each from its own drawing (not shrunk from the big one).
   execFileSync('python3', ['-c', `
 import sys

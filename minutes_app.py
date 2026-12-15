@@ -985,11 +985,37 @@ def ui_scale(root):
         return 1.0
 
 
+def _set_exact_size_icons(root, ico: str):
+    """Hand Windows the icon drawn for this screen's exact sizes (title bar and taskbar),
+    so it isn't shrinking a bigger picture, which looks soft. Windows only; best effort."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.restype = wintypes.HANDLE
+        user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT,
+                                      ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        root.update_idletasks()
+        hwnd = int(root.wm_frame(), 16)
+        IMAGE_ICON, LR_LOADFROMFILE, WM_SETICON = 1, 0x10, 0x80
+        for which, metric in ((0, 49), (1, 11)):  # ICON_SMALL / SM_CXSMICON, ICON_BIG / SM_CXICON
+            size = user32.GetSystemMetrics(metric)
+            handle = user32.LoadImageW(None, ico, IMAGE_ICON, size, size, LR_LOADFROMFILE)
+            if handle:
+                user32.SendMessageW(hwnd, WM_SETICON, which, handle)
+                root._icon_handles = getattr(root, "_icon_handles", []) + [handle]
+    except Exception:  # noqa: BLE001 - a nicer icon is never worth a crash
+        pass
+
+
 def _set_window_icon(root):
     """Show the app icon in the title bar and taskbar. A missing icon is not an error."""
     try:
         if sys.platform.startswith("win"):
-            root.iconbitmap(default=os.path.join(ASSETS_DIR, "icon.ico"))
+            ico = os.path.join(ASSETS_DIR, "icon.ico")
+            root.iconbitmap(default=ico)
+            _set_exact_size_icons(root, ico)
         else:
             icons = [tk.PhotoImage(file=os.path.join(ASSETS_DIR, f"icon-{n}.png")) for n in (256, 48, 32, 16)]
             root.iconphoto(True, *icons)
