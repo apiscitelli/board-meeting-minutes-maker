@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Board Meeting Minutes Maker app icon: the minutes as a speech bubble above three people. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect x="8" y="8" width="240" height="240" rx="52" fill="#2563EB"/>
+<path d="M62 34h132a12 12 0 0 1 12 12v64a12 12 0 0 1-12 12h-52l-14 16-14-16h-52a12 12 0 0 1-12-12v-64a12 12 0 0 1 12-12z" fill="#fff"/>
+<rect x="72" y="54" width="70" height="10" rx="5" fill="#2563EB"/><rect x="72" y="74" width="112" height="10" rx="5" fill="#A7C1F7"/><rect x="72" y="94" width="88" height="10" rx="5" fill="#A7C1F7"/>
+<circle cx="68" cy="168" r="17" fill="#BFD3FB"/><circle cx="188" cy="168" r="17" fill="#BFD3FB"/><circle cx="128" cy="160" r="19" fill="#fff"/>
+<path d="M40 222a28 26 0 0 1 56 0z" fill="#BFD3FB"/><path d="M160 222a28 26 0 0 1 56 0z" fill="#BFD3FB"/><path d="M94 222a34 30 0 0 1 68 0z" fill="#fff"/></svg>

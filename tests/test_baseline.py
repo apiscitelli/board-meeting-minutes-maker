@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Checks the baseline tool's scoring against an answer key."""
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from baseline import score  # noqa: E402
+from minutes.pipeline import ActionItem, MeetingInfo, Minutes, Motion, Section  # noqa: E402
+
+KEY = json.loads((ROOT / "tests/fixtures/synthetic/finance_committee.key.json").read_text())
+
+
+def perfect_minutes():
+    section = Section(number="", title="Reserve Fund Investment")
+    section.motions = [Motion("That the committee recommend investing $70,000 of the reserve in a GIC ladder",
+                              "Robert Fontaine", "Sam Osei", "Carried")]
+    section.action_items = [
+        ActionItem("Bring the recommendation to the November board meeting", "Grace Liu"),
+        ActionItem("Write a one-page summary for the board package", "Robert Fontaine", "November 9"),
+        ActionItem("Prepare the draft budget", "Jennifer", "January 15"),
+        ActionItem("Book a committee meeting for the week of January 19", "Grace Liu"),
+        ActionItem("Draft the audit RFP", "Jennifer", "end of November"),
+    ]
+    info = MeetingInfo(chair="Grace Liu", recorder="Grace Liu", called_to_order_time="12:05 p.m.",
+                       adjourned_time="12:58 p.m.", present=["Grace Liu", "Robert Fontaine", "Sam"],
+                       guests=["Jennifer (staff)"])
+    return Minutes("", "Finance Committee", info, [section], used_agenda=False)
+
+
+def test_perfect_minutes_score_100():
+    result = score(perfect_minutes(), KEY, "Minutes text")
+    assert result["percent"] == 100, result["failed"]
+
+
+def test_mistakes_are_caught():
+    minutes = perfect_minutes()
+    minutes.sections[0].motions[0].seconded_by = "Grace Liu"
+    minutes.sections[0].motions[0].result = "Defeated"
+    minutes.sections[0].motions.append(Motion("That staff buy new chairs", "", "", "Carried"))  # invented
+    minutes.info.regrets = ["Tyler"]
+    result = score(minutes, KEY, "Speaker 2 said hello")
+    failed = " | ".join(result["failed"])
+    assert "Motion seconder" in failed and "Motion result" in failed
+    assert "No one wrongly listed in regrets" in failed
+    assert "generic speaker labels" in failed
+    assert result["extra_motions"] == ["That staff buy new chairs"]
+
+
+def test_terms_file_has_names_and_acronyms_sections():
+    import baseline
+    assert baseline.read_terms_file(baseline.TERMS_TEMPLATE) == ("", "")
+    text = baseline.TERMS_TEMPLATE + "\n".join([
+        "NAMES:", "Ana Ruiz", "Oakline Fencing", "", "ACRONYMS:", "GFC = Garden Fence Committee", "AGM"])
+    assert baseline.read_terms_file(text) == ("Ana Ruiz, Oakline Fencing", "GFC = Garden Fence Committee, AGM")
+    assert baseline.read_terms_file("Old Style Name\nAnother") == ("Old Style Name, Another", "")
+
+
+def test_acronyms_reach_the_model():
+    from minutes import prompts
+    note = prompts.known_names_note(["Ana Ruiz"], "Oakline Fencing", "GFC = Garden Fence Committee")
+    assert "Oakline Fencing" in note and "GFC = Garden Fence Committee" in note
+    assert "Acronyms" not in prompts.known_names_note([], "Oakline Fencing", "")

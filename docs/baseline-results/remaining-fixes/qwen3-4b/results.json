@@ -1,0 +1,1251 @@
+{
+  "computer": {
+    "os": "Linux 6.18.44-fc-v1782",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "ram_gb": 15.7,
+    "engine": "llama-server",
+    "model": "qwen3-4B"
+  },
+  "results": [
+    {
+      "label": "agm_june (with agenda)",
+      "name": "agm_june",
+      "with_agenda": true,
+      "words": 849,
+      "seconds": 485.4,
+      "model_calls": 12,
+      "pieces_written": 2979,
+      "sections": 9,
+      "motions": 6,
+      "actions": 1,
+      "present": 5,
+      "to_be_confirmed": 6,
+      "check_figure": 0,
+      "output": "Minutes - agm_june - agenda.docx",
+      "extracted": {
+        "chair": "Helen Park",
+        "recorder": "Omar Haddad",
+        "date": "Wednesday, June 17, 2026",
+        "called_to_order": "7:04 p.m.",
+        "adjourned": "7:52 p.m.",
+        "quorum": "Twenty-five voting members for quorum. Forty-two voting members were present, meeting the quorum requirement.",
+        "present": [
+          "Helen Park",
+          "Omar Haddad",
+          "Marcus Bell",
+          "Diane Roy",
+          "Grace Liu"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "1. Call to Order and Confirmation of Quorum",
+          "2. Approval of the Agenda",
+          "3. Approval of the Minutes of the 2025 Annual General Meeting",
+          "4. President's Report",
+          "5. Presentation and Approval of the 2025-26 Audited Financial Statements",
+          "6. Appointment of the Auditor for 2026-27",
+          "7. Special Resolution: By-law Amendment (Board Size)",
+          "8. Election of Directors",
+          "9. Adjournment"
+        ],
+        "motions": [
+          {
+            "section": "2. Approval of the Agenda",
+            "text": "That the agenda be approved as circulated.",
+            "moved_by": "Marcus Bell",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          },
+          {
+            "section": "3. Approval of the Minutes of the 2025 Annual General Meeting",
+            "text": "That the minutes of the 2025 AGM be approved.",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          },
+          {
+            "section": "5. Presentation and Approval of the 2025-26 Audited Financial Statements",
+            "text": "That the audited financial statements for the year ending March 31, 2026 be approved.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Marcus Bell",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          },
+          {
+            "section": "6. Appointment of the Auditor for 2026-27",
+            "text": "That Clarke and Doyle LLP be appointed as auditor for the 2026-27 fiscal year.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          },
+          {
+            "section": "7. Special Resolution: By-law Amendment (Board Size)",
+            "text": "That section 4.1 of the by-laws be amended to change the board size to between 7 and 11 directors.",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Marcus Bell",
+            "result": "Carried",
+            "vote": "35 in favour, 4 opposed, 3 abstentions"
+          },
+          {
+            "section": "9. Adjournment",
+            "text": "That the meeting be adjourned.",
+            "moved_by": "Diane Roy",
+            "seconded_by": "",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          }
+        ],
+        "actions": [
+          {
+            "task": "Send orientation package to new directors",
+            "owner": "Omar Haddad",
+            "due": "Next week"
+          }
+        ]
+      },
+      "score": {
+        "passed": 45,
+        "total": 48,
+        "percent": 94,
+        "failed": [
+          "Election recorded: Osei",
+          "Election recorded: Raman",
+          "Election recorded: Tremblay"
+        ],
+        "motions": [
+          {
+            "name": "Approve agenda",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Approve 2025 AGM minutes",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Approve audited financial statements",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Appoint Clarke and Doyle as auditor",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": null,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Special resolution: board of 7 to 11 directors",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true,
+            "vote_ok": true
+          },
+          {
+            "name": "Adjourn",
+            "optional": true,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": null,
+            "result_ok": true,
+            "heading_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Send orientation package to new directors",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "agm_june (no agenda)",
+      "name": "agm_june",
+      "with_agenda": false,
+      "words": 849,
+      "seconds": 358.6,
+      "model_calls": 7,
+      "pieces_written": 2143,
+      "sections": 5,
+      "motions": 5,
+      "actions": 2,
+      "present": 5,
+      "to_be_confirmed": 2,
+      "check_figure": 0,
+      "output": "Minutes - agm_june - no agenda.docx",
+      "extracted": {
+        "chair": "Helen Park",
+        "recorder": "Omar Haddad",
+        "date": "2026",
+        "called_to_order": "7:04 p.m.",
+        "adjourned": "7:52 p.m.",
+        "quorum": "Quorum was confirmed as twenty-five voting members, with forty-two voting members present.",
+        "present": [
+          "Helen Park",
+          "Omar Haddad",
+          "Marcus Bell",
+          "Diane Roy",
+          "Grace Liu"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "2. Administrative Matters",
+          "3. Financial Reporting and Accountability",
+          "4. Election of Auditor",
+          "5. Governance and Compliance",
+          "6. Membership Recognition"
+        ],
+        "motions": [
+          {
+            "section": "2. Administrative Matters",
+            "text": "That the agenda be approved as circulated.",
+            "moved_by": "Marcus Bell",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "2. Administrative Matters",
+            "text": "That the minutes of the 2025 AGM be approved.",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "3. Financial Reporting and Accountability",
+            "text": "That the audited financial statements for the year ending March 31, 2026 be approved.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Marcus Bell",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "4. Election of Auditor",
+            "text": "That Clarke and Doyle LLP be appointed as auditor for the 2026-2027 fiscal year.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "5. Governance and Compliance",
+            "text": "That section 4.1 of the by-laws be amended to allow the board to consist of not fewer than 7 and not more than 11 directors.",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Marcus Bell",
+            "result": "Carried",
+            "vote": "35 in favour, 4 opposed, 3 abstentions"
+          }
+        ],
+        "actions": [
+          {
+            "task": "Appoint auditor for the twenty twenty-six, twenty-seven fiscal year",
+            "owner": "Grace Liu",
+            "due": ""
+          },
+          {
+            "task": "Send orientation package to new directors",
+            "owner": "Omar Haddad",
+            "due": "Next week"
+          }
+        ]
+      },
+      "score": {
+        "passed": 38,
+        "total": 38,
+        "percent": 100,
+        "failed": [],
+        "motions": [
+          {
+            "name": "Approve agenda",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Approve 2025 AGM minutes",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Approve audited financial statements",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Appoint Clarke and Doyle as auditor",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": null,
+            "result_ok": true
+          },
+          {
+            "name": "Special resolution: board of 7 to 11 directors",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "vote_ok": true
+          },
+          {
+            "name": "Adjourn",
+            "optional": true,
+            "found": false
+          }
+        ],
+        "actions": [
+          {
+            "name": "Send orientation package to new directors",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "board_october (with agenda)",
+      "name": "board_october",
+      "with_agenda": true,
+      "words": 2038,
+      "seconds": 907.9,
+      "model_calls": 15,
+      "pieces_written": 4886,
+      "sections": 14,
+      "motions": 10,
+      "actions": 7,
+      "present": 8,
+      "to_be_confirmed": 5,
+      "check_figure": 0,
+      "output": "Minutes - board_october - agenda.docx",
+      "extracted": {
+        "chair": "Helen Park",
+        "recorder": "Omar Haddad",
+        "date": "Tuesday, October 14, 2026",
+        "called_to_order": "6:34",
+        "adjourned": "8:36 p.m.",
+        "quorum": "Six of eight directors present, with Linda and Tyler sending regrets",
+        "present": [
+          "Helen Park",
+          "Samuel Osei",
+          "Omar Haddad",
+          "Robert Fontaine",
+          "Nadia Kowalski",
+          "Grace Liu",
+          "Jennifer Adeyemi",
+          "Paul Nguyen"
+        ],
+        "regrets": [
+          "Linda",
+          "Tyler"
+        ],
+        "guests": [],
+        "sections": [
+          "1. Call to Order",
+          "2. Land Acknowledgement",
+          "3. Approval of the Agenda",
+          "4. Approval of the Minutes of September 16, 2026",
+          "5. Business Arising",
+          "5.1 Office Lease Renewal",
+          "6. Reports",
+          "6.1 Treasurer's Report",
+          "6.2 Executive Director's Report",
+          "7. New Business",
+          "7.1 Learner Fee Waiver Policy",
+          "7.2 Spring Gala Date",
+          "8. In Camera Session",
+          "9. Adjournment"
+        ],
+        "motions": [
+          {
+            "section": "3. Approval of the Agenda",
+            "text": "That the agenda be approved as amended with seven point three added.",
+            "moved_by": "Robert Fontaine",
+            "seconded_by": "Nadia Kowalski",
+            "result": "Carried",
+            "vote": "All in favour, opposed none."
+          },
+          {
+            "section": "4. Approval of the Minutes of September 16, 2026",
+            "text": "That the September 16 minutes be approved as corrected.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Samuel Osei",
+            "result": "Carried",
+            "vote": "All in favour, opposed none."
+          },
+          {
+            "section": "5.1 Office Lease Renewal",
+            "text": "That the office lease be renewed at the Maplewood Community Hub for three years at $2150 per month.",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Grace Liu",
+            "result": "Carried",
+            "vote": "Five to one."
+          },
+          {
+            "section": "5.1 Office Lease Renewal",
+            "text": "That the term be changed to two years with an option to renew.",
+            "moved_by": "Nadia Kowalski",
+            "seconded_by": "Robert Fontaine",
+            "result": "Defeated",
+            "vote": "Two to four."
+          },
+          {
+            "section": "6.1 Treasurer's Report",
+            "text": "That the treasurer's report be received.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Robert Fontaine",
+            "result": "Carried",
+            "vote": "All in favour, opposed none."
+          },
+          {
+            "section": "6.2 Executive Director's Report",
+            "text": "That the board approve a motion to adopt the revised executive director performance review process.",
+            "moved_by": "",
+            "seconded_by": "",
+            "result": "Carried unanimously",
+            "vote": "unanimous"
+          },
+          {
+            "section": "7.1 Learner Fee Waiver Policy",
+            "text": "That we adopt the learner fee waiver policy as circulated.",
+            "moved_by": "Samuel Osei",
+            "seconded_by": "Omar Haddad",
+            "result": "Tabled",
+            "vote": ""
+          },
+          {
+            "section": "7.1 Learner Fee Waiver Policy",
+            "text": "That the learner fee waiver policy be tabled until the November meeting.",
+            "moved_by": "Nadia Kowalski",
+            "seconded_by": "Grace Liu",
+            "result": "Carried",
+            "vote": "All in favour, opposed none."
+          },
+          {
+            "section": "7.1 Learner Fee Waiver Policy",
+            "text": "That the board approve spending up to $9,000 from the capacity-building fund for the website redesign with Brightline Studio.",
+            "moved_by": "Robert Fontaine",
+            "seconded_by": "Samuel Osei",
+            "result": "Carried unanimously",
+            "vote": "unanimous"
+          },
+          {
+            "section": "9. Adjournment",
+            "text": "That the meeting be adjourned.",
+            "moved_by": "Samuel Osei",
+            "seconded_by": "",
+            "result": "Carried unanimously",
+            "vote": "unanimous"
+          }
+        ],
+        "actions": [
+          {
+            "task": "Notify the landlord of the lease renewal decision",
+            "owner": "Jennifer Adeyemi",
+            "due": ""
+          },
+          {
+            "task": "Prepare a revised cash flow forecast for November",
+            "owner": "Grace Liu",
+            "due": ""
+          },
+          {
+            "task": "Circulate the draft capacity grant application to the board by November 15",
+            "owner": "Jennifer Adeyemi",
+            "due": "November 15"
+          },
+          {
+            "task": "Review the draft policy with Jennifer",
+            "owner": "Samuel Osei",
+            "due": ""
+          },
+          {
+            "task": "Obtain legal review of the learner fee waiver policy before the next meeting",
+            "owner": "Jennifer Adeyemi",
+            "due": "November"
+          },
+          {
+            "task": "Sign the Brightline contract with Brightline Studio",
+            "owner": "Robert Fontaine and Jennifer Adeyemi",
+            "due": "this week"
+          },
+          {
+            "task": "Confirm the venue booking for the spring gala",
+            "owner": "Nadia Kowalski",
+            "due": "End of October"
+          }
+        ]
+      },
+      "score": {
+        "passed": 77,
+        "total": 79,
+        "percent": 97,
+        "failed": [
+          "Motion agenda heading: Website redesign up to $9,000",
+          "Motion agenda heading: Reported out: ED performance review process"
+        ],
+        "motions": [
+          {
+            "name": "Approve agenda as amended",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Approve September minutes as corrected",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Amendment: two-year lease term",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Renew office lease, 3 years at $2,150",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Receive treasurer's report",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Adopt fee waiver policy (tabled)",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Table the fee waiver motion",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Website redesign up to $9,000",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": false
+          },
+          {
+            "name": "Move in camera",
+            "optional": true,
+            "found": false
+          },
+          {
+            "name": "Reported out: ED performance review process",
+            "optional": true,
+            "found": true,
+            "moved_ok": null,
+            "seconded_ok": null,
+            "result_ok": true,
+            "heading_ok": false
+          },
+          {
+            "name": "Adjourn",
+            "optional": true,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": null,
+            "result_ok": true,
+            "heading_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Notify landlord / sign lease renewal",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Revised cash flow forecast for November",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Circulate draft grant application by Nov 15",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Review grant draft",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Legal review of fee waiver policy",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Confirm gala venue booking",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Sign website contract",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "board_october (no agenda)",
+      "name": "board_october",
+      "with_agenda": false,
+      "words": 2038,
+      "seconds": 901.5,
+      "model_calls": 13,
+      "pieces_written": 5173,
+      "sections": 8,
+      "motions": 10,
+      "actions": 8,
+      "present": 8,
+      "to_be_confirmed": 3,
+      "check_figure": 1,
+      "output": "Minutes - board_october - no agenda.docx",
+      "extracted": {
+        "chair": "Helen Park",
+        "recorder": "Omar Haddad",
+        "date": "October 2026",
+        "called_to_order": "6:34",
+        "adjourned": "8:36 p.m.",
+        "quorum": "We do have quorum. Six of our eight directors are present, with regrets from Linda and Tyler.",
+        "present": [
+          "Helen Park",
+          "Samuel Osei",
+          "Omar Haddad",
+          "Robert Fontaine",
+          "Nadia Kowalski",
+          "Grace Liu",
+          "Jennifer Adeyemi",
+          "Paul Nguyen"
+        ],
+        "regrets": [
+          "Linda",
+          "Tyler"
+        ],
+        "guests": [],
+        "sections": [
+          "2. Meeting Procedures",
+          "3. Administrative Matters",
+          "4. Financial Reporting",
+          "5. Executive Overview",
+          "6. Policy and Program Matters",
+          "7. Event Planning",
+          "8. Technology and Operations",
+          "9. Legal and Compliance Matters"
+        ],
+        "motions": [
+          {
+            "section": "2. Meeting Procedures",
+            "text": "That the agenda be approved as amended with the addition of the website redesign quote.",
+            "moved_by": "Robert Fontaine",
+            "seconded_by": "Nadia Kowalski",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "2. Meeting Procedures",
+            "text": "That the September 16th minutes be approved as corrected.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Samuel Osei",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "2. Meeting Procedures",
+            "text": "That the meeting be adjourned.",
+            "moved_by": "Samuel Osei",
+            "seconded_by": "",
+            "result": "Carried unanimously",
+            "vote": "Unanimous"
+          },
+          {
+            "section": "3. Administrative Matters",
+            "text": "That the office lease be renewed at the Maplewood Community Hub for three years at $2,150 per month.",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Grace Liu",
+            "result": "Carried",
+            "vote": "Five to one"
+          },
+          {
+            "section": "3. Administrative Matters",
+            "text": "That the term be changed to two years with an option to renew.",
+            "moved_by": "Nadia Kowalski",
+            "seconded_by": "Robert Fontaine",
+            "result": "Defeated",
+            "vote": "Two to four"
+          },
+          {
+            "section": "4. Financial Reporting",
+            "text": "That the treasurer's report be received.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Robert Fontaine",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "6. Policy and Program Matters",
+            "text": "That we adopt the learner fee waiver policy as circulated.",
+            "moved_by": "Samuel Osei",
+            "seconded_by": "Omar Haddad",
+            "result": "Tabled",
+            "vote": ""
+          },
+          {
+            "section": "6. Policy and Program Matters",
+            "text": "That the learner fee waiver policy be tabled until the November meeting.",
+            "moved_by": "Nadia Kowalski",
+            "seconded_by": "Grace Liu",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "8. Technology and Operations",
+            "text": "That the board approve spending up to $9,000 from the capacity-building fund for the website redesign with Brightline Studio.",
+            "moved_by": "Robert Fontaine",
+            "seconded_by": "Samuel Osei",
+            "result": "Carried unanimously",
+            "vote": "Unanimous"
+          },
+          {
+            "section": "9. Legal and Compliance Matters",
+            "text": "That the board approve a motion to adopt the revised executive director performance review process.",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Grace Liu",
+            "result": "Carried",
+            "vote": "Unanimous"
+          }
+        ],
+        "actions": [
+          {
+            "task": "Notify the landlord of the lease renewal decision.",
+            "owner": "Jennifer Adeyemi",
+            "due": ""
+          },
+          {
+            "task": "Prepare a revised cash flow forecast for the November meeting.",
+            "owner": "Grace Liu",
+            "due": ""
+          },
+          {
+            "task": "Circulate the grant draft to the board by November 15.",
+            "owner": "Jennifer Adeyemi",
+            "due": "November 15"
+          },
+          {
+            "task": "Review the draft learner fee waiver policy with Jennifer",
+            "owner": "Samuel Osei",
+            "due": ""
+          },
+          {
+            "task": "Obtain legal review of the fee waiver policy before the next meeting.",
+            "owner": "Jennifer Adeyemi",
+            "due": "November"
+          },
+          {
+            "task": "Confirm the gala venue booking and pay the deposit by the end of October.",
+            "owner": "Nadia Kowalski",
+            "due": "End of October"
+          },
+          {
+            "task": "Work with Jennifer Adeyemi to sign the contract",
+            "owner": "Robert Fontaine",
+            "due": ""
+          },
+          {
+            "task": "Sign the Brightline contract this week",
+            "owner": "Jennifer Adeyemi",
+            "due": "This week"
+          }
+        ]
+      },
+      "score": {
+        "passed": 67,
+        "total": 68,
+        "percent": 99,
+        "failed": [
+          "Action owner: Sign website contract"
+        ],
+        "motions": [
+          {
+            "name": "Approve agenda as amended",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Approve September minutes as corrected",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Amendment: two-year lease term",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Renew office lease, 3 years at $2,150",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Receive treasurer's report",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Adopt fee waiver policy (tabled)",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Table the fee waiver motion",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Website redesign up to $9,000",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Move in camera",
+            "optional": true,
+            "found": false
+          },
+          {
+            "name": "Reported out: ED performance review process",
+            "optional": true,
+            "found": true,
+            "moved_ok": null,
+            "seconded_ok": null,
+            "result_ok": true
+          },
+          {
+            "name": "Adjourn",
+            "optional": true,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": null,
+            "result_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Notify landlord / sign lease renewal",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Revised cash flow forecast for November",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Circulate draft grant application by Nov 15",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Review grant draft",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Legal review of fee waiver policy",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Confirm gala venue booking",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Sign website contract",
+            "found": true,
+            "owner_ok": false
+          }
+        ],
+        "extra_motions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "finance_committee (no agenda)",
+      "name": "finance_committee",
+      "with_agenda": false,
+      "words": 722,
+      "seconds": 279.0,
+      "model_calls": 5,
+      "pieces_written": 1703,
+      "sections": 2,
+      "motions": 1,
+      "actions": 6,
+      "present": 4,
+      "to_be_confirmed": 1,
+      "check_figure": 0,
+      "output": "Minutes - finance_committee - no agenda.docx",
+      "extracted": {
+        "chair": "Grace Liu",
+        "recorder": "Grace Liu",
+        "date": "",
+        "called_to_order": "12:05",
+        "adjourned": "12:58",
+        "quorum": "",
+        "present": [
+          "Grace Liu",
+          "Robert Fontaine",
+          "Sam",
+          "Jennifer"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "2. Financial Planning and Reporting",
+          "3. Audit and Financial Oversight"
+        ],
+        "motions": [
+          {
+            "section": "2. Financial Planning and Reporting",
+            "text": "That the finance committee recommend to the board that $70,000 of the reserve fund be invested in a three-year GIC ladder at the credit union, with the remaining $25,000 held in a high-interest savings account.",
+            "moved_by": "Robert Fontaine",
+            "seconded_by": "Sam",
+            "result": "Carried",
+            "vote": "All in favour"
+          }
+        ],
+        "actions": [
+          {
+            "task": "Confirm the start date of the program coordinator",
+            "owner": "Robert Fontaine",
+            "due": ""
+          },
+          {
+            "task": "Prepare a one-page summary for the board package",
+            "owner": "Robert Fontaine",
+            "due": "November 9"
+          },
+          {
+            "task": "Recommend to the board the investment of $70,000 in a three-year GIC ladder and $25,000 in a high-interest savings account",
+            "owner": "Robert Fontaine",
+            "due": ""
+          },
+          {
+            "task": "Prepare the draft budget for January 15th",
+            "owner": "Jennifer",
+            "due": "January 15"
+          },
+          {
+            "task": "Book a committee meeting for the week of January 19th",
+            "owner": "Grace Liu",
+            "due": ""
+          },
+          {
+            "task": "Draft the RFP",
+            "owner": "Jennifer",
+            "due": "By the end of November"
+          }
+        ]
+      },
+      "score": {
+        "passed": 24,
+        "total": 25,
+        "percent": 96,
+        "failed": [
+          "Action owner: Bring recommendation to November board meeting"
+        ],
+        "motions": [
+          {
+            "name": "Recommend $70,000 GIC ladder to the board",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Bring recommendation to November board meeting",
+            "found": true,
+            "owner_ok": false
+          },
+          {
+            "name": "One-page summary by Nov 9",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Draft budget by Jan 15",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Book committee meeting week of Jan 19",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Draft audit RFP by end of November",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "zoom_board (no agenda)",
+      "name": "zoom_board",
+      "with_agenda": false,
+      "words": 682,
+      "seconds": 311.7,
+      "model_calls": 6,
+      "pieces_written": 1934,
+      "sections": 4,
+      "motions": 4,
+      "actions": 4,
+      "present": 5,
+      "to_be_confirmed": 4,
+      "check_figure": 1,
+      "output": "Minutes - zoom_board - no agenda.docx",
+      "extracted": {
+        "chair": "Hannah Okafor",
+        "recorder": "Priya Nair",
+        "date": "",
+        "called_to_order": "07:04",
+        "adjourned": "07:52",
+        "quorum": "quorum was confirmed with Luis, Daniel, Marta and Priya from staff",
+        "present": [
+          "Hannah Okafor",
+          "Daniel Kim",
+          "Luis Moreno",
+          "Marta Silva",
+          "Priya Nair"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "2. Meeting Procedures and Formality",
+          "3. Election of Secretary",
+          "4. Financial Reporting and Accountability",
+          "5. Volunteer Management and Engagement"
+        ],
+        "motions": [
+          {
+            "section": "2. Meeting Procedures and Formality",
+            "text": "That the agenda be approved.",
+            "moved_by": "Luis Moreno",
+            "seconded_by": "Marta Silva",
+            "result": "Carried",
+            "vote": "Four in favour, no opposition."
+          },
+          {
+            "section": "2. Meeting Procedures and Formality",
+            "text": "That this meeting be adjourned.",
+            "moved_by": "Marta Silva",
+            "seconded_by": "Daniel Kim",
+            "result": "Carried",
+            "vote": "Four in favour, no opposition."
+          },
+          {
+            "section": "3. Election of Secretary",
+            "text": "That Marta Silva be acclaimed as secretary.",
+            "moved_by": "",
+            "seconded_by": "",
+            "result": "Acclaimed",
+            "vote": "Unanimous."
+          },
+          {
+            "section": "4. Financial Reporting and Accountability",
+            "text": "That the printing invoice be paid to Riverside Printing for $4,850.",
+            "moved_by": "Daniel Kim",
+            "seconded_by": "Luis Moreno",
+            "result": "Carried",
+            "vote": "Three in favour, one abstention (Luis Moreno)."
+          }
+        ],
+        "actions": [
+          {
+            "task": "Accept the secretary position",
+            "owner": "Marta Silva",
+            "due": ""
+          },
+          {
+            "task": "File the annual charity return",
+            "owner": "Luis Moreno",
+            "due": "June 30"
+          },
+          {
+            "task": "Send the volunteer sign-up form to all members",
+            "owner": "Priya Nair",
+            "due": "Friday"
+          },
+          {
+            "task": "Contact the school about a food drive and student volunteers",
+            "owner": "Daniel Kim",
+            "due": ""
+          }
+        ]
+      },
+      "score": {
+        "passed": 43,
+        "total": 43,
+        "percent": 100,
+        "failed": [],
+        "motions": [
+          {
+            "name": "Approve the agenda",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Pay Riverside Printing $4,850",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Adjourn",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Secretary acclaimed",
+            "optional": true,
+            "found": true,
+            "moved_ok": null,
+            "seconded_ok": null,
+            "result_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Send volunteer sign-up form by Friday",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "File charity return by June 30",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Contact the high school",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "wrong_regrets": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+# Board Meeting Minutes Maker — MVP build instructions (Microsoft Store release)
+
+Owner: Anthony Piscitelli (hobby project, free forever for users)
+Audience for this document: Claude Code, building on Anthony's Windows PC.
+
+## 1. Goal
+
+A free Windows app, published in the Microsoft Store, that turns a meeting transcript (plus an optional agenda) into formal non-profit board minutes as a Word file. Everything runs on the user's computer. After a one-time model download, it works fully offline. Nothing about the meeting ever leaves the computer.
+
+**Privacy is the headline** (decided 15 Dec 2026): the main selling point is that minutes are made **without putting anything in the cloud**. Every document and promotional text leads with it: the Store listing (first line of the description and the short description), screenshots captions, the README, the quick-start guide, the privacy policy, the About box and the app window itself. Suggested lines: "Meeting minutes, made privately on your own computer." / "Your meetings never leave your computer: no cloud, no account, no uploads." / "Board discussions stay confidential: the AI runs on your laptop, not on someone else's server." Keep every claim true: the one exception (the one-time model download from Hugging Face, which sends nothing about meetings) is always stated plainly where it matters.
+
+The target user is a volunteer board secretary or small-organization executive director with an ordinary laptop, no admin rights, and no technical background. Every design choice should favour "it just works" over flexibility.
+
+## 2. Decisions already made (do not revisit without asking Anthony)
+
+| Topic | Decision |
+|---|---|
+| Starting point | Reuse the existing Python/Tkinter app (repo `apiscitelli/apiscitelli`, branch `claude/compassionate-fermat-j7yipe`, folder `meeting-minutes/`). Do not rewrite in another language or framework. |
+| Repository | **`apiscitelli/board-meeting-minutes-maker`** (decided 15 Dec 2026), private until Anthony makes it public. It started from one clean commit with no earlier history; the old `meeting-minutes` repo is deleted. |
+| Licence | **AGPL-3.0-or-later.** Add `LICENSE` (full AGPL-3.0 text), a licence note in the README, an SPDX header (`# SPDX-License-Identifier: AGPL-3.0-or-later`) in each source file, an "About" box in the app showing the licence and a link to the source repo, and `THIRD_PARTY_LICENSES.md`. |
+| Distribution | **Microsoft Store only** for the MVP (MSIX package, Microsoft signs and hosts it). No direct-download installer yet. |
+| Publisher | Individual developer account in Anthony's name. |
+| AI engine | **llama.cpp `llama-server.exe` bundled inside the app.** No Ollama install required. |
+| Model | **Qwen3 4B only** (GGUF, Q4_K_M, about 2.5 GB) from Qwen's official Hugging Face repo, on every computer (decided 15 Dec 2026: after the Step 0 fixes 4B scored 94–100% on the test meetings and is about twice as fast as 8B). Downloaded on first run, not shipped in the package. 8B may come back later as an Advanced option. |
+| Ollama | **Not in the MVP** (decided 15 Dec 2026). The app uses only the bundled engine. The developer test tool (`run_baseline_windows.bat`) keeps using Ollama until the bundled engine works (step 3); then the Ollama code is removed. It can be added back later if needed. |
+| Cloud AI | None. No Claude/OpenAI/Copilot option. No telemetry. No automatic update checks (the Store handles updates). |
+| Name | **Board Meeting Minutes Maker** (decided 15 Dec 2026; reserved in Partner Center as an MSIX app). |
+| Platform | Windows 10/11, **x64 only** (no separate ARM build in the MVP; "x64 recommended" in the listing), per-user install, no admin rights. No Mac or Linux version. |
+| Support | **GitHub Issues** on the repo plus the public support email **anthonyp@outlook.com**. |
+| Privacy policy | Hosted on **GitHub Pages** from the repo once it is public; Claude Code writes the text. |
+| Public repo | Anthony makes it public when he is ready. No GitHub Support purge is needed: the new repo has no old history. |
+| Slow computers | Accepted for the MVP: show the time estimate up front, keep the computer awake, and say in the listing that a graphics card makes it much faster. |
+| Out of scope (confirmed) | Transcripts from recordings, French, a web version, and the 8B model stay out of the MVP. |
+| Language | English only. |
+
+## 3. Step 0 — real-model baseline (do this first, before any new features)
+
+The app has only been tested against a fake Ollama server. Before building anything:
+
+1. Run the current app with real Ollama + `qwen3:8b` on 2–3 real board-meeting transcripts Anthony provides, with and without agendas.
+2. Save each transcript, agenda, generated minutes, and (if available) the minutes the board actually approved into `tests/fixtures/real/` (git-ignored if they contain real names; keep a redacted copy that can be committed).
+3. Write a short `docs/baseline.md`: what came out right, what was wrong (attendance, motions, movers/seconders, vote counts, action items, hallucinations), run time, and the computer used.
+4. Stop and show Anthony the results before continuing. If quality is poor, fix the prompts first; the rest of this plan assumes the model is good enough.
+
+Repeat the same check with `qwen3:4b` so we know whether 8 GB machines are realistic.
+
+## 4. Architecture changes
+
+### 4.1 Provider layer
+Create one small interface that all minutes-generation code calls, e.g.:
+
+```python
+class ModelProvider(Protocol):
+    def start(self) -> None: ...
+    def generate_json(self, messages: list[dict], schema: dict, *, cancel: threading.Event) -> dict: ...
+    def stop(self) -> None: ...
+```
+
+- `LlamaServerProvider`: the only provider in the MVP (Ollama was dropped on 15 Dec 2026; see section 2).
+  Keep the interface small so another engine could be added later if ever needed.
+
+### 4.2 Bundled llama-server
+- Ship two llama.cpp Windows builds in the package: **Vulkan** (uses NVIDIA/AMD/Intel graphics) and **CPU**. Pin a specific llama.cpp release and record it in `THIRD_PARTY_LICENSES.md`.
+- Start `llama-server.exe` as a hidden child process when the app needs it (no console window: `CREATE_NO_WINDOW`), and kill it when the app exits — including on crash (use a Windows Job Object so the child dies with the parent).
+- Bind to **127.0.0.1 only**, on a free port chosen at runtime. Never 0.0.0.0.
+- Pass `--jinja` and an explicit context size (`-c`) large enough for the transcript chunk size. Wait for `GET /health` before sending requests.
+- Use the OpenAI-compatible `/v1/chat/completions` endpoint with a JSON-schema `response_format`, so the existing structured-output schemas still apply.
+- Turn Qwen3 "thinking" off (chat-template kwarg `enable_thinking: false`), matching current behaviour.
+- Cancel must stop generation immediately (abort the HTTP request; if needed, restart the server).
+- Keep the server running while the app is open, so the second meeting starts quickly.
+
+### 4.3 GPU/CPU selection
+At first run, try the Vulkan build with a short test prompt. If it fails to start, crashes, or is slower than CPU, fall back to the CPU build. Save the choice. Allow changing it under Advanced.
+
+### 4.4 Where files live
+- The MSIX install folder is read-only. Settings, logs, and models go in the user's app-data folder (`%LOCALAPPDATA%\MeetingMinutes\...`; under MSIX this is redirected into the package's private storage and is removed on uninstall — that is the intended behaviour).
+- Generated minutes go wherever the user chooses (default: Documents\Meeting Minutes). Never overwrite existing files (keep current behaviour).
+
+## 5. First-run setup screen
+
+A short guided flow, shown once (with "Re-run setup" in a menu):
+
+1. **Welcome**: one paragraph on what the app does and the privacy promise ("Your meetings never leave this computer. The only time the app goes online is to download the AI model once.").
+2. **Computer check**: RAM (`psutil`), free disk (need ~5 GB free), Windows version. Every computer uses Qwen3 4B.
+   - 8 GB or more → fine.
+   - <8 GB → plain explanation that this computer is probably too small; allow continuing at the user's own risk.
+3. **Model download**: progress bar with MB and time remaining; **resumable** (HTTP Range); verify the SHA-256 against a value pinned in the code; retry on failure. Also a **"Load model from file…"** button for organizations without internet on that computer (the guide tells them which Hugging Face file to download elsewhere and copy over).
+4. **Engine test and speed test**: pick Vulkan or CPU (4.3), then time a short prompt to measure words per second. Save the result for time estimates.
+5. **Practice run**: generate minutes from a bundled sample transcript and agenda, and open the result.
+6. **Organization basics**: organization name (used in the minutes heading) and the meeting-types list (existing feature).
+
+If the speed test shows the computer is very slow (estimate of more than ~45 minutes for a 1-hour meeting), say so plainly and suggest the 4B model.
+
+## 6. Everyday use (main window)
+
+Keep the existing window and behaviour (Cancel, status line, optional "Show model activity", fields clearing after each meeting, editable meeting types, never overwrite), plus:
+
+- **Drag-and-drop** for the transcript and agenda (e.g. `tkinterdnd2`; confirm it packages cleanly with PyInstaller, otherwise keep the file pickers only).
+- **Accepted transcript formats**: .txt, .docx, .pdf (existing) **+ .vtt** (new, see 7).
+- **Time estimate before starting**, from transcript length and the saved speed: "This meeting will take about 25 minutes on this computer. Plug in your laptop and leave this window open."
+- **Progress**: "Part 3 of 8" plus time remaining, updated as it goes.
+- **Keep the computer awake** during a run (`SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`), released when finished or cancelled.
+- **When finished**: a Windows notification and sound ("Your minutes are ready"), and a button to open the file.
+- **DRAFT marking**: every generated document has the header "DRAFT — subject to board approval".
+- **[to be confirmed]** highlighting stays as it is.
+
+## 7. New feature: Teams/Zoom transcript import (.vtt)
+
+- Parse WebVTT files from Microsoft Teams and Zoom:
+  - Teams: speaker in voice tags, e.g. `<v Jane Smith>text</v>`.
+  - Zoom: speaker as a prefix, e.g. `Jane Smith: text`.
+- Drop timestamps and cue numbers; merge consecutive cues from the same speaker into one paragraph; output plain `Name: text` lines that feed the existing pipeline.
+- Keep the first and last timestamps so the minutes can state the meeting's start and end time (as [to be confirmed] if unclear).
+- Also accept the Teams **.docx** transcript download (speaker name + timestamp lines), if its format is easy to detect; otherwise treat it as plain .docx.
+- Unit tests with small sample files for each format (write synthetic samples; do not commit real meetings).
+
+## 8. New feature: in-camera handling
+
+Boards often go "in camera" (closed session). Minutes of the open meeting should record that it happened, not what was discussed.
+
+- **Detection**:
+  - Agenda items whose title contains "in camera", "in-camera", "closed session", or "confidential session".
+  - In the transcript, phrases such as "move in camera", "go in camera", "move out of camera", "return to open session".
+  - A checkbox per detected agenda item in the window ("Treat as in camera"), so the user can confirm or add one.
+- **Output** for an in-camera section: only
+  - the time the board moved in camera (and mover/seconder if stated),
+  - the time it returned to open session,
+  - any motion the chair explicitly reports out in open session.
+  No discussion summary, names of people discussed, or figures from the closed portion.
+- **Enforcement**: instruct the model, *and* remove in-camera transcript text before it is sent to the model wherever the boundaries are clear. If boundaries are unclear, insert a yellow note: "[to be confirmed: an in-camera session may have occurred here — check that no confidential discussion is included]".
+- Separate confidential in-camera minutes are **out of scope** for the MVP.
+
+## 9. Errors, logs, support
+
+- All error messages in plain language with a suggested next step (e.g. "The AI engine stopped unexpectedly. Click Try again. If it keeps happening, switch to 'Use processor only' in Settings → Advanced.").
+- Local log file in the app-data folder, rotated, **never containing meeting text**.
+- "Create support report" button: saves a .txt with app version, Windows version, RAM, CPU/GPU choice, model, speed test result, and the last error — no transcript or minutes content. The user emails it themselves; the app sends nothing.
+
+## 10. Settings → Advanced
+
+Engine (Vulkan / processor only), model (load from file), context size, "Show model activity", re-run setup. Everything technical lives here and nowhere else.
+
+## 11. Packaging and Microsoft Store
+
+1. **PyInstaller `--onedir`** build (not `--onefile`). Include both llama-server builds, the sample transcript/agenda, icons. Exclude models.
+2. **MSIX package** (Windows SDK `makeappx`, or the MSIX Packaging Tool):
+   - Desktop app with `runFullTrust`.
+   - Identity, publisher and display name taken from Partner Center after the app name is reserved.
+   - App icons and tile assets at the required sizes.
+3. **Local testing**: sign with a self-signed test certificate, install on Anthony's PC, and confirm: launch, first-run download, engine start/stop, minutes generated, uninstall removes everything. Run the **Windows App Certification Kit**.
+4. **Store submission prep** (Anthony does the account steps; Claude Code prepares the files):
+   - Store description, short description, feature list (all leading with privacy: no cloud, no account, no uploads; see section 1), system requirements (Windows 10/11 64-bit, 8 GB RAM minimum, 16 GB recommended, ~5 GB free disk).
+   - 4–6 screenshots from the real app.
+   - **Privacy policy** page text (Anthony will host it): no data collection; the only network use is the model download from Hugging Face.
+   - Age-rating questionnaire answers.
+   - Note in the listing that the app is free and open source (AGPL-3.0) with a link to the repo.
+5. Write `docs/release.md` with the exact build → package → submit steps so future releases are repeatable.
+
+## 12. Documentation shipped with the MVP
+
+- `README.md` (for developers and curious users): leads with the privacy promise, then what it is and how to build.
+- **One-page printable quick-start guide** (PDF) with screenshots, opening with the privacy promise and how it works offline.
+- **"What the AI can get wrong"** note: always check attendance, motions, votes and names; treat every [to be confirmed] as a question for the chair; minutes are a draft until approved.
+- Offline model instructions (which file to download and how to load it).
+
+## 13. Testing
+
+- Unit tests: VTT parsing, in-camera detection/removal, provider layer against the fake server, download resume and checksum, time estimate.
+- Regression: the `tests/fixtures/` transcripts must still produce valid minutes after every prompt change.
+- **Hardware check** before Store submission: at least three Windows laptops — one with no graphics card and 8 GB RAM, one ordinary 16 GB laptop, one with a graphics card. Record time per hour of meeting for each in `docs/hardware-results.md` and use the numbers in the quick-start guide.
+
+## 14. Out of scope for the MVP
+
+Recordings and speech-to-text, speaker separation, organization profile/board roster, source quotes on motions, separate in-camera minutes, cloud AI, Mac, French, custom templates/logos, direct-download installer, code signing outside the Store, in-app purchases.
+
+## 15. Build order and checkpoints
+
+Stop and check in with Anthony at the end of each step.
+
+1. Step 0 baseline with real model (section 3).
+2. New repo, licence, About box (2). No Ollama provider: Ollama is not in the MVP (see section 2).
+3. Bundled llama-server provider, GPU/CPU fallback, file locations (4.2–4.4).
+4. First-run setup screen (5).
+5. Main-window additions: estimate, progress, keep-awake, notification, DRAFT header (6).
+6. VTT import (7) and in-camera handling (8).
+7. Errors, logs, support report, Advanced settings (9–10).
+8. PyInstaller + MSIX packaging, local install test, WACK (11.1–11.3).
+9. Docs and Store listing materials (11.4–12).
+10. Hardware testing on three laptops (13), then Anthony submits to the Store.
+
+## 16. Things Claude Code needs from Anthony
+
+- DONE: real meeting transcripts for Step 0 (tested on Anthony's PC only; nothing from them is kept in the repo).
+- DONE: Partner Center account; "Board Meeting Minutes Maker" reserved. Product identity (for step 8):
+  - Package/Identity/Name: `AnthonyPiscitelli.BoardMeetingMinutesMaker`
+  - Package/Identity/Publisher: `CN=F6B7E1F5-75CA-4B73-B53D-B65180DD48DA`
+  - Package/Properties/PublisherDisplayName: `Anthony Piscitelli`
+  - Package Family Name: `AnthonyPiscitelli.BoardMeetingMinutesMaker_2ennej33sr94a`; Store ID: `9P09JFJ35TF7`
+- DONE: recordings, French, a web version and the 8B model confirmed out of the MVP.
+- DONE: app icon chosen (option D2: the minutes as a speech bubble above three people, blue #2563EB). Source `assets/icon.svg`; `assets/icon.ico` and PNGs for the window; Store tile sizes are made from the SVG in step 8.
+- DONE: Anthony's PC has Intel graphics only (no separate card). It is the test machine for the Vulkan path on integrated graphics, the most common non-profit case; a laptop with an NVIDIA/AMD card is still needed in step 10.
+- DONE (15 Dec 2026): new repo `apiscitelli/board-meeting-minutes-maker` with one clean starting commit. TO DO: Anthony deletes the old
+  `apiscitelli/meeting-minutes` repo (and withdraws the GitHub Support purge request, now not needed), makes the new repo public
+  when ready, then switches on GitHub Pages for the privacy policy (step 9).
+- Three borrowed test laptops: 8 GB with no graphics card, an ordinary 16 GB laptop, one with a graphics card (step 10).

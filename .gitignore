@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Baseline test: real meetings and their results never go to GitHub
+baseline_input/*
+!baseline_input/README.txt
+baseline_results/
+tests/fixtures/real/
+
+# Windows engine builds (tools/fetch_engine.py downloads them; the build adds them to the package)
+engine/

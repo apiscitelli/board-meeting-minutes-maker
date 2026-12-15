@@ -1,0 +1,877 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Turn transcript text (and optional agenda text) into structured minutes.
+
+Steps:
+1. If an agenda is given, ask the model for its list of items (these become the headings).
+2. Split the transcript into overlapping excerpts that fit in the model's context.
+3. For each excerpt, ask the model for attendance details, discussion points, motions,
+   decisions and action items, filed under an agenda item (or a topic heading).
+4. Without an agenda, merge similar topic headings into one final list.
+5. For each heading, ask the model to write a short formal discussion summary.
+6. Check names, figures and dates against the transcript (see checks.py).
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+from dataclasses import dataclass, field
+from difflib import SequenceMatcher
+from typing import Callable
+
+from . import checks, names, prompts
+
+ProgressFn = Callable[[float, str], None]
+
+
+class Cancelled(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- data model
+@dataclass
+class Motion:
+    text: str
+    moved_by: str = ""
+    seconded_by: str = ""
+    result: str = "Unclear"
+    vote_details: str = ""
+
+
+@dataclass
+class ActionItem:
+    task: str
+    owner: str = ""
+    due: str = ""
+    section: str = ""
+    quote: str = ""  # the transcript words where the task was taken on, when the model gave them
+
+
+@dataclass
+class Section:
+    number: str
+    title: str
+    key_points: list[str] = field(default_factory=list)
+    motions: list[Motion] = field(default_factory=list)
+    decisions: list[str] = field(default_factory=list)
+    action_items: list[ActionItem] = field(default_factory=list)
+    paragraphs: list[str] = field(default_factory=list)
+
+    @property
+    def heading(self) -> str:
+        if not self.number:
+            return self.title
+        # "4." for top-level items, "4.1" (no trailing dot) for sub-items
+        return f"{self.number} {self.title}" if "." in self.number else f"{self.number}. {self.title}"
+
+    def has_content(self) -> bool:
+        return bool(self.key_points or self.motions or self.decisions or self.action_items)
+
+
+@dataclass
+class MeetingInfo:
+    date: str = ""
+    location: str = ""
+    chair: str = ""
+    recorder: str = ""
+    called_to_order_time: str = ""
+    adjourned_time: str = ""
+    quorum: str = ""
+    present: list[str] = field(default_factory=list)
+    regrets: list[str] = field(default_factory=list)
+    guests: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Minutes:
+    org_name: str
+    meeting_type: str
+    info: MeetingInfo
+    sections: list[Section]
+    used_agenda: bool
+    model: str = ""
+
+    def all_action_items(self) -> list[ActionItem]:
+        return [a for s in self.sections for a in s.action_items]
+
+
+@dataclass
+class Settings:
+    org_name: str = ""
+    meeting_type: str = "Board of Directors"
+    meeting_date: str = ""
+    location: str = ""
+    terms: str = ""  # names the organization uses (people, organizations, places), for correct spelling
+    acronyms: str = ""  # acronyms, optionally with their meaning: "MLS = Maplewood Literacy Society"
+    chunk_words: int = 1800
+    overlap_words: int = 150
+
+
+# ------------------------------------------------------------------ pipeline
+def generate_minutes(
+    client,
+    transcript: str,
+    agenda: str | None,
+    settings: Settings,
+    progress: ProgressFn | None = None,
+    cancel: threading.Event | None = None,
+) -> Minutes:
+    progress = progress or (lambda fraction, message: None)
+
+    def check_cancel():
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
+
+    # "Speaker 3: Seconded, Diane Roy." -> "Diane Roy: Seconded, Diane Roy."
+    transcript, _ = checks.resolve_speaker_labels(transcript)
+    # "FT Ola Berg Lead Coordinator L101:" -> "Ola Berg:"; one name per person.
+    transcript, speakers, _ = names.tidy_speakers(transcript)
+    if not speakers:
+        speakers = detect_speakers(transcript)
+    names_note = prompts.known_names_note(speakers, settings.terms, settings.acronyms)
+    chunks = split_into_chunks(transcript, settings.chunk_words, settings.overlap_words)
+    agenda_sections: list[Section] = []
+    agenda_date = ""
+    if agenda and agenda.strip():
+        progress(0.01, "Reading the agenda...")
+        agenda_sections, agenda_date = parse_agenda_and_date(client, agenda)
+        progress(0.04, f"Found {len(agenda_sections)} agenda items.")
+    use_agenda = bool(agenda_sections)
+
+    # Rough share of the progress bar: extraction 70%, summaries 25%.
+    info = MeetingInfo()
+    raw_sections: list[tuple[str, dict]] = []  # (agenda_item reference, section dict)
+    previous = ""
+    agenda_list = "\n".join(f"{s.number}. {s.title}" for s in agenda_sections)
+    agenda_numbers = [s.number for s in agenda_sections]
+    chunk_schema = prompts.chunk_schema_for_agenda(agenda_numbers) if use_agenda else prompts.CHUNK_SCHEMA
+    example_number = next((n for n in agenda_numbers if "." in n), agenda_numbers[1] if len(agenda_numbers) > 1
+                          else (agenda_numbers[0] if agenda_numbers else "2"))
+    for index, (context, excerpt) in enumerate(chunks, start=1):
+        check_cancel()
+        progress(0.05 + 0.65 * (index - 1) / len(chunks),
+                 f"Reading transcript part {index} of {len(chunks)}...")
+        if use_agenda:
+            user = prompts.chunk_prompt_with_agenda(agenda_list, previous, context, excerpt, example_number,
+                                                    names_note)
+        else:
+            user = prompts.chunk_prompt_no_agenda(previous, context, excerpt, names_note)
+        try:
+            result = client.chat_json(prompts.SYSTEM, user, chunk_schema)
+        except ValueError as exc:
+            progress(0.05 + 0.65 * index / len(chunks),
+                     f"  Warning: could not read the model's answer for part {index} ({exc}); skipping it.")
+            continue
+        merge_info(info, result.get("meeting_info") or {})
+        chunk_sections: list[dict] = []
+        for sec in result.get("sections") or []:
+            if not isinstance(sec, dict):
+                continue
+            # An action item must quote the words where someone took it on.
+            sec["action_items"] = [a for a in sec.get("action_items") or []
+                                   if isinstance(a, dict) and checks.quote_supported(
+                                       str(a.get("quote", "")), context + "\n" + excerpt)]
+            ref = str(sec.get("agenda_item", "")).strip()
+            raw_sections.append((ref, sec))
+            chunk_sections.append(sec)
+            if ref:
+                previous = ref if not use_agenda else _describe_item(ref, agenda_sections)
+        for sec in chunk_sections:
+            sec["action_items"] = [a for a in sec["action_items"] if not _is_meeting_business(a, chunk_sections)]
+        _add_separate_actions(client, context, excerpt, names_note, chunk_sections)
+
+    check_cancel()
+    if use_agenda:
+        sections = _file_under_agenda(raw_sections, agenda_sections)
+    else:
+        progress(0.71, "Organizing topics into headings...")
+        sections = _consolidate_topics(client, raw_sections, len(transcript.split()))
+    _dedupe_across_sections(sections)
+
+    # Attendance: keep people who spoke or who are named in a line about attendance;
+    # people named as speakers in the transcript ("Maria Lopez: ...") count as present.
+    info.present, _ = checks.check_attendance(info.present, speakers, transcript)
+    info.present = names.dedupe_names(speakers + info.present, speakers)
+    info.regrets = names.dedupe_names(
+        [n for n in info.regrets if not checks.is_generic(n) and checks.name_in_text(n, transcript)], speakers)
+    info.guests = names.dedupe_names(
+        [n for n in info.guests if not checks.is_generic(n) and checks.name_in_text(n, transcript)], speakers)
+    info.present = [p for p in info.present
+                    if not _name_in(p, info.regrets) and not _name_in(p, info.guests)]
+    if agenda_date:
+        info.date = agenda_date  # the agenda's date beats one guessed from a transcript title
+
+    # Write a formal summary for each heading.
+    to_summarize = [s for s in sections if s.key_points or s.decisions]
+    for index, section in enumerate(to_summarize, start=1):
+        check_cancel()
+        progress(0.73 + 0.25 * (index - 1) / max(1, len(to_summarize)),
+                 f"Writing section {index} of {len(to_summarize)}: {section.title}")
+        notes = "\n".join(f"- {p}" for p in section.key_points)
+        if section.decisions:
+            notes += "\nDecisions:\n" + "\n".join(f"- {d}" for d in section.decisions)
+        try:
+            reply = client.chat_json(prompts.SYSTEM,
+                                     prompts.summary_prompt(section.title, notes, len(section.key_points)),
+                                     prompts.SUMMARY_SCHEMA)
+            paragraphs = [str(p).strip() for p in reply.get("paragraphs") or [] if str(p).strip()]
+        except ValueError:
+            paragraphs = []
+        section.paragraphs = paragraphs or [" ".join(_sentence(p) for p in section.key_points)]
+
+    progress(0.99, "Checking names, figures and dates against the transcript...")
+    _use_known_names(sections, info, speakers)
+    counts = checks.verify(sections, info, transcript, agenda or "")
+    if counts["names_removed"] or counts["figures_flagged"] or counts["date_removed"]:
+        progress(0.99, f"  Left {counts['names_removed'] + counts['date_removed']} unsupported name(s) or date(s) "
+                       f"as [to be confirmed]; marked {counts['figures_flagged']} figure(s) to check.")
+    if settings.meeting_date.strip():
+        info.date = settings.meeting_date.strip()
+    if settings.location.strip():
+        info.location = settings.location.strip()
+
+    for section in sections:
+        for item in section.action_items:
+            item.section = section.heading
+
+    progress(1.0, "Minutes are ready.")
+    return Minutes(
+        org_name=settings.org_name.strip(),
+        meeting_type=settings.meeting_type.strip() or "Board of Directors",
+        info=info,
+        sections=sections,
+        used_agenda=use_agenda,
+        model=getattr(client, "model", ""),
+    )
+
+
+# -------------------------------------------------------------------- agenda
+_AGENDA_LINE = re.compile(r"^\s*((?:\d+(?:\.\d+)*)|[A-Za-z]|[IVXivx]{1,5})[.)]\s+(\S.*)$")
+
+
+def parse_agenda(client, agenda_text: str) -> list[Section]:
+    return parse_agenda_and_date(client, agenda_text)[0]
+
+
+_DATE_IN_TEXT = re.compile(
+    r"\b(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,?\s+)?"
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|"
+    r"Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}\b")
+
+
+def parse_agenda_and_date(client, agenda_text: str) -> tuple[list[Section], str]:
+    items: list[tuple[str, str]] = []
+    date = ""
+    header = "\n".join(agenda_text.splitlines()[:8])
+    match = _DATE_IN_TEXT.search(header)
+    if match:
+        date = match.group(0).strip()
+    try:
+        reply = client.chat_json(prompts.SYSTEM, prompts.agenda_prompt(agenda_text), prompts.AGENDA_SCHEMA)
+        model_date = str(reply.get("meeting_date") or "").strip()
+        if not date and model_date and re.search(r"\d", model_date) and model_date in agenda_text:
+            date = model_date
+        for item in reply.get("items") or []:
+            if isinstance(item, dict) and str(item.get("title", "")).strip():
+                items.append((str(item.get("number", "")).strip().rstrip("."),
+                              str(item["title"]).strip()))
+    except ValueError:
+        items = []
+    if not items:  # fall back to reading numbered lines
+        for line in agenda_text.splitlines():
+            match = _AGENDA_LINE.match(line)
+            if match:
+                title = re.split(r"\s[-–—]\s|\s{2,}|\t", match.group(2))[0].strip()
+                items.append((match.group(1), title))
+    if not items:
+        items = [("", line.strip("-•* ").strip()) for line in agenda_text.splitlines()
+                 if 2 < len(line.strip("-•* ").strip()) < 90]
+
+    numbers = [n for n, _ in items]
+    if any(not n for n in numbers) or len(set(numbers)) != len(numbers):
+        items = [(str(i), title) for i, (_, title) in enumerate(items, start=1)]
+    return [Section(number=n, title=t) for n, t in items], date
+
+
+def _normalize_ref(ref: str) -> str:
+    ref = ref.strip().lower()
+    ref = re.sub(r"^(agenda\s+)?item\s*", "", ref)
+    return ref.rstrip(".").strip()
+
+
+def _match_agenda(ref: str, agenda: list[Section]) -> Section | None:
+    norm = _normalize_ref(ref)
+    if not norm or norm == "other":
+        return None
+    for section in agenda:
+        if section.number.lower() == norm:
+            return section
+    # A sub-item that isn't on the agenda ("2.1" when the agenda only has "2"): use its parent.
+    parent = re.match(r"^(\d+)\.\d+$", norm)
+    if parent:
+        for section in agenda:
+            if section.number.lower() == parent.group(1):
+                return section
+    # "4.2 Treasurer's report" or just the title
+    head = norm.split()[0].rstrip(".:")
+    for section in agenda:
+        if section.number.lower() == head:
+            return section
+    for section in agenda:
+        title = section.title.lower()
+        if norm in title or title in norm:
+            return section
+    return None
+
+
+def _describe_item(ref: str, agenda: list[Section]) -> str:
+    section = _match_agenda(ref, agenda)
+    return section.heading if section else "Other business"
+
+
+_TITLE_STOPWORDS = {"the", "of", "and", "a", "an", "for", "to", "on", "in", "report", "reports", "item",
+                    "approval", "new", "business", "other", "update", "review", "s"}
+
+
+def _title_words(text: str) -> set[str]:
+    words = re.findall(r"[a-z]+", text.lower())
+    return {w[:-1] if w.endswith("s") and len(w) > 4 else w for w in words if w not in _TITLE_STOPWORDS}
+
+
+def _best_sub_item(parent: Section, sections: list[Section], data: dict) -> Section:
+    """The model chose '5' but the agenda has '5.1 Office Lease Renewal': pick the sub-item the content matches."""
+    children = [s for s in sections if s.number.startswith(parent.number + ".")] if parent.number else []
+    if not children:
+        return parent
+    parts = [str(p) for p in data.get("key_points") or []] + [str(d) for d in data.get("decisions") or []]
+    parts += [str(m.get("motion", "")) for m in data.get("motions") or [] if isinstance(m, dict)]
+    parts += [str(a.get("task", "")) for a in data.get("action_items") or [] if isinstance(a, dict)]
+    content = _title_words(" ".join(parts))
+    scores = [(len(_title_words(c.title) & content), c) for c in children]
+    best = max(score for score, _ in scores)
+    winners = [c for score, c in scores if score == best]
+    return winners[0] if best > 0 and len(winners) == 1 else parent
+
+
+def _file_under_agenda(raw_sections, agenda: list[Section]) -> list[Section]:
+    sections = [Section(number=s.number, title=s.title) for s in agenda]
+    other: Section | None = None
+    for ref, data in raw_sections:
+        target = _match_agenda(ref, sections)
+        if target is not None:
+            target = _best_sub_item(target, sections, data)
+        if target is None:
+            target = next((s for s in sections if re.search(r"other business", s.title, re.I)), None)
+        if target is None:
+            if other is None:
+                other = Section(number="", title="Other Business")
+            target = other
+        _add_content(target, data)
+    if other is not None:
+        # Put "Other Business" before the adjournment item if there is one.
+        position = next((i for i, s in enumerate(sections) if is_adjournment(s.title)), len(sections))
+        sections.insert(position, other)
+    _refile_motions(sections)
+    for section in sections:
+        _dedupe(section)
+    return sections
+
+
+_REFILE_STOP = {"that", "be", "by", "we", "this", "is", "with", "as", "at", "from", "it", "motion", "move",
+                "moved", "meeting", "approve", "approved", "accept", "accepted", "adopt", "adopted", "all"}
+
+
+_PROCEDURAL_TASK = re.compile(
+    r"^\s*(?:(?:make|move|moving|second|seconding|table|withdraw|amend|put)\b.*\bmotion\b|motions?\s+to\b|"
+    r"(?:move|second)\b.*\b(?:that|to)\b|adjourn|call\b.*\bto order|vote\b|"
+    r"confirm(?:ing)?\s+(?:that\s+)?(?:the\s+|a\s+)?quorum|"
+    r"(?:approve|adopt|accept|amend)\s+(?:the\s+)?(?:agenda|minutes)|"
+    r"(?:pause|stop|start|end|resume)\s+(?:the\s+)?recording|(?:move|go|went)\s+(?:in|into)\s+camera)",
+    re.I)
+
+
+def _is_meeting_business(action: dict, chunk_sections: list[dict]) -> bool:
+    """True for "tasks" that are really the meeting's own business: moving, seconding or voting on a
+    motion, adjourning, confirming quorum, pausing the recording, or a restatement of a motion."""
+    task = str(action.get("task", ""))
+    if _PROCEDURAL_TASK.search(task):
+        return True
+    words = _content_words(task)
+    # Taking a decision to another body ("Recommend to the board that...") is real follow-up work.
+    if len(words) < 3 or re.match(r"\s*(?:recommend|present|bring|report|take|send|forward)\b", task, re.I):
+        return False
+    for sec in chunk_sections:
+        for motion in sec.get("motions") or []:
+            if isinstance(motion, dict) and len(words & _content_words(str(motion.get("motion", "")))) \
+                    >= 0.6 * len(words):
+                return True
+    return False
+
+
+def _add_separate_actions(client, context: str, excerpt: str, names_note: str, chunk_sections: list[dict]) -> None:
+    """Ask for this excerpt's action items on their own and add any the main pass missed.
+
+    Each must quote the transcript. It goes under the section of this excerpt whose content it matches
+    best (the last section if none matches)."""
+    if not chunk_sections:
+        return
+    try:
+        reply = client.chat_json(prompts.SYSTEM, prompts.actions_prompt(context, excerpt, names_note),
+                                 prompts.ACTIONS_SCHEMA)
+    except ValueError:
+        return
+    def section_words(sec: dict) -> set[str]:
+        parts = [str(sec.get("agenda_item", ""))] + [str(p) for p in sec.get("key_points") or []]
+        parts += [str(d) for d in sec.get("decisions") or []]
+        parts += [str(m.get("motion", "")) for m in sec.get("motions") or [] if isinstance(m, dict)]
+        return _content_words(" ".join(parts))
+    for action in reply.get("action_items") or []:
+        if not isinstance(action, dict) or not str(action.get("task", "")).strip():
+            continue
+        quote = str(action.get("quote", ""))
+        if not checks.quote_supported(quote, excerpt) or _is_meeting_business(action, chunk_sections):
+            continue
+        words = _content_words(str(action.get("task", "")) + " " + quote)
+        def action_words(a: dict) -> set[str]:
+            return _content_words(str(a.get("task", "")) + " " + str(a.get("quote", "")))
+        existing = [action_words(a) for sec in chunk_sections for a in sec.get("action_items") or []
+                    if isinstance(a, dict)]
+        already = any(e and len(words & e) >= 0.5 * min(len(words), len(e)) for e in existing)
+        if already:
+            continue
+        scores = [len(words & section_words(sec)) for sec in chunk_sections]
+        best = max(scores)
+        target = chunk_sections[scores.index(best)] if best > 0 else chunk_sections[-1]
+        target.setdefault("action_items", []).append(action)
+
+
+def _stems(text: str) -> set[str]:
+    # "appointed"/"appointment" and "by-laws"/"by-law" count as the same word; very common motion words don't count.
+    words = (w[:-1] if w.endswith("s") and len(w) > 3 else w for w in _title_words(text))
+    return {w[:5] for w in words if w not in _REFILE_STOP and len(w) > 2}
+
+
+def _refile_motions(sections: list[Section]) -> None:
+    """Move a motion whose wording plainly names a different agenda item than the one it was filed under.
+
+    Small models sometimes label a motion with the item the meeting was on just before it, so every
+    motion ends up one item early. A motion is moved only when another item's title clearly matches its
+    wording better: the current title shares no words with it, or another shares at least two more."""
+    titles = [(s, _stems(s.title)) for s in sections if s.number]
+    # A word in several titles ("audited statements" / "auditor") says nothing about which one is meant.
+    counts: dict[str, int] = {}
+    for _, t in titles:
+        for w in t:
+            counts[w] = counts.get(w, 0) + 1
+    titles = [(s, {w for w in t if counts[w] == 1}) for s, t in titles]
+    closing = next((s for s in sections if is_adjournment(s.title)), None)
+    for section in sections:
+        keep = []
+        for motion in section.motions:
+            if closing is not None and section is not closing and re.match(
+                    r"\s*(?:that\s+)?(?:the\s+)?(?:meeting\s+)?(?:be\s+|is\s+|now\s+)*adjourn", motion.text, re.I):
+                closing.motions.append(motion)
+                continue
+            words = _stems(motion.text)
+            current = len(words & next((t for s, t in titles if s is section), set()))
+            scores = [(len(words & t), s) for s, t in titles if s is not section]
+            best = max((score for score, _ in scores), default=0)
+            winners = [s for score, s in scores if score == best]
+            if best >= 1 and len(winners) == 1 and (current == 0 or best >= current + 2) \
+                    and not is_adjournment(section.title) and not re.search(r"\badjourn", motion.text, re.I):
+                winners[0].motions.append(motion)
+            else:
+                keep.append(motion)
+        section.motions = keep
+
+
+# ------------------------------------------------------------- no-agenda mode
+_VAGUE = re.compile(r"^(?:other|new|general|any other|miscellaneous)\s+(?:business|discussion|items?|matters)$|"
+                    r"^(?:updates?|discussion|general|miscellaneous)$", re.I)
+_HOUSEKEEPING = re.compile(r"\b(?:technical|audio|sound|connection|internet|zoom|teams|screen ?shar\w*|"
+                          r"housekeeping|logistics|small talk|introductions?|greetings?|welcome|check-?in)\b", re.I)
+
+
+def _consolidate_topics(client, raw_sections, word_count: int = 0) -> list[Section]:
+    topics: list[str] = []
+    for ref, _ in raw_sections:
+        name = ref or "General Discussion"
+        if not topics or topics[-1].lower() != name.lower():
+            topics.append(name)
+    unique_topics: list[str] = []
+    for name in topics:
+        if name.lower() not in (t.lower() for t in unique_topics):
+            unique_topics.append(name)
+
+    groups: list[tuple[str, list[int]]] = []
+    if len(unique_topics) > 1:
+        numbered = "\n".join(f"{i}. {t}" for i, t in enumerate(unique_topics, start=1))
+        try:
+            suggested = max(3, round(word_count / 2000)) if word_count > 6000 else 0
+            reply = client.chat_json(prompts.SYSTEM, prompts.consolidate_prompt(numbered, suggested),
+                                     prompts.CONSOLIDATE_SCHEMA)
+            seen: set[int] = set()
+            for heading in reply.get("headings") or []:
+                members = []
+                for n in heading.get("topic_numbers") or []:
+                    try:
+                        n = int(n)
+                    except (TypeError, ValueError):
+                        continue
+                    if 1 <= n <= len(unique_topics) and n not in seen:
+                        members.append(n)
+                        seen.add(n)
+                title = str(heading.get("title", "")).strip()
+                if members:
+                    groups.append((title or unique_topics[members[0] - 1], members))
+            for n in range(1, len(unique_topics) + 1):  # anything the model forgot
+                if n not in seen:
+                    groups.append((unique_topics[n - 1], [n]))
+        except ValueError:
+            groups = []
+    if not groups:
+        groups = [(t, [i]) for i, t in enumerate(unique_topics, start=1)]
+    groups.sort(key=lambda g: min(g[1]))
+
+    topic_to_group = {}
+    for g_index, (_, members) in enumerate(groups):
+        for n in members:
+            topic_to_group[unique_topics[n - 1].lower()] = g_index
+    sections = [Section(number="", title=title) for title, _ in groups]
+    for ref, data in raw_sections:
+        g_index = topic_to_group.get((ref or "General Discussion").lower(), 0)
+        if sections:
+            _add_content(sections[g_index], data)
+    for section in sections:
+        _dedupe(section)
+    sections = [s for s in sections if s.has_content() and not (
+        _HOUSEKEEPING.search(s.title) and not (s.motions or s.decisions or s.action_items))]
+    sections = _split_elections(sections)
+    # Vague headings ("Other Business") go last, as in an agenda; the adjournment after them.
+    sections.sort(key=lambda s: 2 if is_adjournment(s.title) else (1 if _VAGUE.match(s.title.strip()) else 0))
+    return sections
+
+
+_ELECTION_TITLE = re.compile(r"\b(?:elect\w*|acclam\w*|acclaim\w*|appoint\w*|nominat\w*|vacanc\w*)\b", re.I)
+_ELECTED = re.compile(r"\b(?:acclaimed|elected|appointed)\b", re.I)
+_POSITION = re.compile(r"\b(?:acclaimed|elected|appointed)\s+(?:by acclamation\s+)?(?:as|to the (?:position|role|office) of|to be)"
+                       r"\s+(?:the\s+|our\s+|new\s+)*([A-Za-z][A-Za-z\- ]{2,30}?)(?=\s+(?:for|until|effective|of|by|on)\b|[.,;]|$)",
+                       re.I)
+
+
+def _split_elections(sections: list[Section]) -> list[Section]:
+    """Give an election or appointment its own heading when it was filed under a broader topic.
+
+    "That Marta Silva be acclaimed as secretary" under "Membership and Governance" moves to a new
+    heading "Election of Secretary" right after it."""
+    out: list[Section] = []
+    for section in sections:
+        out.append(section)
+        if _ELECTION_TITLE.search(section.title):
+            continue
+        moved: dict[str, Section] = {}
+        keep = []
+        for motion in section.motions:
+            position = _POSITION.search(motion.text)
+            if position and (_ELECTED.search(motion.result or "") or _ELECTED.search(motion.text)):
+                title = "Election of " + position.group(1).strip().title()
+                moved.setdefault(title.lower(), Section(number="", title=title)).motions.append(motion)
+            else:
+                keep.append(motion)
+        if moved and (keep or section.key_points or section.decisions or section.action_items):
+            section.motions = keep
+            out.extend(moved.values())
+    return out
+
+
+# ----------------------------------------------------------------- utilities
+def is_call_to_order(title: str) -> bool:
+    return bool(re.search(r"call(ed)? to order|opening|welcome", title, re.I))
+
+
+def is_adjournment(title: str) -> bool:
+    return bool(re.search(r"adjourn", title, re.I))
+
+
+def split_into_chunks(text: str, chunk_words: int, overlap_words: int) -> list[tuple[str, str]]:
+    """Split the transcript into (previous context, excerpt) pairs on line boundaries."""
+    lines: list[str] = []
+    for line in text.split("\n"):
+        words = line.split()
+        if len(words) <= chunk_words:
+            lines.append(line)
+        else:
+            for start in range(0, len(words), chunk_words):
+                lines.append(" ".join(words[start : start + chunk_words]))
+
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    count = 0
+    for line in lines:
+        n = len(line.split())
+        if current and count + n > chunk_words:
+            chunks.append(current)
+            current, count = [], 0
+        current.append(line)
+        count += n
+    if any(l.strip() for l in current):
+        chunks.append(current)
+
+    result: list[tuple[str, str]] = []
+    for i, chunk in enumerate(chunks):
+        context = ""
+        if i > 0 and overlap_words > 0:
+            tail: list[str] = []
+            total = 0
+            for line in reversed(chunks[i - 1]):
+                total += len(line.split())
+                tail.insert(0, line)
+                if total >= overlap_words:
+                    break
+            context = "\n".join(tail).strip()
+        result.append((context, "\n".join(chunk).strip()))
+    return result
+
+
+def merge_info(info: MeetingInfo, data: dict) -> None:
+    for name in ("date", "location", "chair", "recorder", "called_to_order_time", "quorum"):
+        value = _clean(data.get(name))
+        if value and not getattr(info, name):
+            setattr(info, name, value)
+    adjourned = _clean(data.get("adjourned_time"))
+    if adjourned:
+        info.adjourned_time = adjourned  # the latest mention wins
+    for name in ("present", "regrets", "guests"):
+        values = [_clean(v) for v in (data.get(name) or []) if _clean(v)]
+        setattr(info, name, merge_names(getattr(info, name), values))
+
+
+_NOT_NAMES = {
+    "motion", "action", "note", "notes", "chair", "speaker", "unknown", "agenda", "item",
+    "decision", "resolved", "moved", "seconded", "vote", "result", "time", "date", "location",
+    "present", "regrets", "absent", "guests", "minutes", "attendees", "re", "subject", "q", "a",
+}
+
+
+def detect_speakers(transcript: str) -> list[str]:
+    """Find names used as speaker labels, e.g. 'Maria Lopez: Thanks everyone'."""
+    pattern = re.compile(
+        r"^\s*(?:\[?\(?\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp]\.?[Mm]\.?)?\)?\]?\s*[-–]?\s*)?"
+        r"([A-Z][A-Za-z'’\-]+(?:\s+[A-Z][A-Za-z'’.\-]*){0,3})\s*(?:\(.*?\))?\s*:"
+    )
+    counts: dict[str, int] = {}
+    for line in transcript.splitlines():
+        match = pattern.match(line)
+        if not match:
+            continue
+        name = match.group(1).strip()
+        first = name.split()[0].lower()
+        if first in _NOT_NAMES or re.match(r"speaker\s*\d", name, re.I):
+            continue
+        counts[name] = counts.get(name, 0) + 1
+    return [name for name, n in counts.items() if n >= 2]
+
+
+_GENERIC_SPEAKER = re.compile(r"^(unknown\s+)?speaker(\s*\d+)?$|^unknown$", re.I)
+
+
+def merge_names(existing: list[str], new: list[str]) -> list[str]:
+    result = list(existing)
+    for name in new:
+        name = name.strip()
+        if not name or name.lower() in _NOT_NAMES or _GENERIC_SPEAKER.match(name):
+            continue
+        lower = name.lower()
+        replaced = False
+        for i, current in enumerate(result):
+            cur = current.lower()
+            if cur == lower or cur.startswith(lower + " ") or lower in cur.split():
+                replaced = True  # already have this (or a fuller) name
+                break
+            if lower.startswith(cur + " ") or cur in lower.split():
+                result[i] = name  # replace "Maria" with "Maria Lopez"
+                replaced = True
+                break
+        if not replaced:
+            result.append(name)
+    return result
+
+
+def _name_in(name: str, names: list[str]) -> bool:
+    lower = name.lower()
+    # Compare names without notes such as "(Executive Director)".
+    names = [re.sub(r"\s*\(.*?\)", "", n) for n in names]
+    return any(lower == n.lower() or lower in n.lower().split() or n.lower() in lower.split()
+               for n in names)
+
+
+def _clean(value) -> str:
+    if value is None:
+        return ""
+    value = str(value).strip()
+    if value.lower().strip("[]() .") in {
+            "", "none", "n/a", "na", "unknown", "not stated", "not mentioned", "null", "-", "not specified",
+            "unspecified", "not provided", "not given", "tbd", "tbc", "to be confirmed", "to be determined",
+            "unclear", "not recorded", "none recorded", "not applicable"}:
+        return ""
+    return value
+
+
+def _sentence(text: str) -> str:
+    text = text.strip()
+    return text if text.endswith((".", "!", "?")) else text + "."
+
+
+def _add_content(section: Section, data: dict) -> None:
+    section.key_points += [_clean(p) for p in data.get("key_points") or [] if _clean(p)]
+    section.decisions += [_clean(d) for d in data.get("decisions") or [] if _clean(d)]
+    for m in data.get("motions") or []:
+        if isinstance(m, dict) and _clean(m.get("motion")):
+            section.motions.append(Motion(
+                text=_clean(m.get("motion")),
+                moved_by=_clean(m.get("moved_by")),
+                seconded_by=_clean(m.get("seconded_by")),
+                result=_clean(m.get("result")) or "Unclear",
+                vote_details=_clean(m.get("vote_details")),
+            ))
+    for a in data.get("action_items") or []:
+        if isinstance(a, dict) and _clean(a.get("task")):
+            section.action_items.append(ActionItem(
+                task=_clean(a.get("task")), owner=_clean(a.get("owner")), due=_clean(a.get("due")),
+                quote=_clean(a.get("quote"))))
+
+
+def _similar(a: str, b: str, threshold: float) -> bool:
+    return SequenceMatcher(None, a.lower(), b.lower()).ratio() >= threshold
+
+
+def _dedupe(section: Section) -> None:
+    """Excerpts overlap slightly, so the same item can be reported twice."""
+    def dedupe_text(items: list[str], threshold=0.85) -> list[str]:
+        out: list[str] = []
+        for item in items:
+            if not any(_similar(item, o, threshold) for o in out):
+                out.append(item)
+        return out
+
+    section.key_points = dedupe_text(section.key_points)
+    section.decisions = dedupe_text(section.decisions)
+
+    motions: list[Motion] = []
+    for m in section.motions:
+        match = next((o for o in motions if _similar(m.text, o.text, 0.75)), None)
+        if match is None:
+            motions.append(m)
+            continue
+        # Keep the most complete version of a duplicated motion.
+        for attr in ("moved_by", "seconded_by", "vote_details"):
+            if not getattr(match, attr) and getattr(m, attr):
+                setattr(match, attr, getattr(m, attr))
+        if match.result == "Unclear" and m.result != "Unclear":
+            match.result = m.result
+    section.motions = motions
+
+    actions: list[ActionItem] = []
+    for a in section.action_items:
+        match = next((o for o in actions if _similar(a.task, o.task, 0.75)), None)
+        if match is None:
+            actions.append(a)
+        else:
+            match.owner = match.owner or a.owner
+            match.due = match.due or a.due
+    section.action_items = actions
+
+
+# ------------------------------------------------- across-section clean-up
+_MOTION_STOP = {"that", "the", "be", "and", "of", "to", "for", "a", "an", "in", "on", "by", "we", "this", "is",
+                "with", "as", "at", "from", "it", "motion", "move", "moved"}
+
+
+def _content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]+", text.lower()) if w not in _MOTION_STOP and len(w) > 2}
+
+
+def _amounts(text: str) -> list[float]:
+    values = []
+    for token in re.findall(r"\d[\d,]*(?:\.\d+)?", text):
+        try:
+            value = float(token.replace(",", ""))
+        except ValueError:
+            continue
+        if value >= 100 and not (1900 <= value <= 2100 and "." not in token):
+            values.append(value)
+    return values
+
+
+def _same_motion(a: Motion, b: Motion) -> bool:
+    if _similar(a.text, b.text, 0.75):
+        return True
+    if a.moved_by and b.moved_by and a.moved_by.lower() != b.moved_by.lower():
+        return False
+    wa, wb = _content_words(a.text), _content_words(b.text)
+    overlap = len(wa & wb) / max(1, len(wa | wb))
+    if overlap >= 0.5:
+        return True
+    # The same payment said two ways: "$18,000 and change" / "$18,240.55".
+    close = any(abs(x - y) <= 0.02 * max(x, y) for x in _amounts(a.text) for y in _amounts(b.text))
+    return close and overlap >= 0.15
+
+
+def _precision(text: str) -> int:
+    return sum(len(re.sub(r"\D", "", t)) for t in re.findall(r"\d[\d,]*(?:\.\d+)?", text))
+
+
+def _merge_motion(keep: Motion, other: Motion) -> None:
+    for attr in ("moved_by", "seconded_by", "vote_details"):
+        if not getattr(keep, attr) and getattr(other, attr):
+            setattr(keep, attr, getattr(other, attr))
+    if keep.result == "Unclear" and other.result != "Unclear":
+        keep.result = other.result
+    if _precision(other.text) > _precision(keep.text):
+        keep.text = other.text  # keep the most exact figure
+
+
+def _dedupe_across_sections(sections: list[Section]) -> None:
+    """The same motion or action item can be reported under two headings (or twice under one)."""
+    kept: list[tuple[Section, Motion]] = []
+    for section in sections:
+        for motion in list(section.motions):
+            match = next(((s, m) for s, m in kept if _same_motion(m, motion)), None)
+            if match is None:
+                kept.append((section, motion))
+                continue
+            home, earlier = match
+            # Keep it under the heading where the vote happened (the one with a result).
+            if earlier.result == "Unclear" and motion.result != "Unclear":
+                _merge_motion(motion, earlier)
+                home.motions.remove(earlier)
+                kept[kept.index(match)] = (section, motion)
+            else:
+                _merge_motion(earlier, motion)
+                section.motions.remove(motion)
+    seen: list[ActionItem] = []
+    for section in sections:
+        for item in list(section.action_items):
+            match = next((o for o in seen if _similar(item.task, o.task, 0.7) or (
+                (not item.owner or not o.owner or item.owner.lower() == o.owner.lower())
+                and len(_content_words(item.task) & _content_words(o.task))
+                / max(1, len(_content_words(item.task) | _content_words(o.task))) >= 0.5)), None)
+            if match is None:
+                seen.append(item)
+            else:
+                match.owner = match.owner or item.owner
+                match.due = match.due or item.due
+                section.action_items.remove(item)
+
+
+def _use_known_names(sections: list[Section], info: MeetingInfo, speakers: list[str]) -> None:
+    """Write every name the model gave the way the speaker list spells it ("Julie Dewsett" -> "Julie Doucet")."""
+    def fix(value: str) -> str:
+        return names.canonical(value, speakers) if value and not checks.is_generic(value) else value
+    for section in sections:
+        for motion in section.motions:
+            motion.moved_by, motion.seconded_by = fix(motion.moved_by), fix(motion.seconded_by)
+        for item in section.action_items:
+            if names.clean_name(item.owner) and len(item.owner.split()) <= 4:
+                item.owner = fix(item.owner)
+    info.chair, info.recorder = fix(info.chair), fix(info.recorder)

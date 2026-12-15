@@ -1,0 +1,310 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Prompts and JSON schemas sent to the model.
+
+The model is small (8B), so each request does one narrow job, and every
+reply is forced into a JSON structure by the engine's JSON-schema option.
+"""
+
+SYSTEM = (
+    "You are an experienced recording secretary for a Canadian non-profit organization. "
+    "You prepare accurate, neutral, formal meeting minutes. "
+    "Minutes record what was decided and the key points of discussion, not a word-for-word account. "
+    "Write in the past tense and the third person. Never invent names, numbers, dates, motions or votes: "
+    "use only what the source text supports. If you are not sure of something, leave it empty: "
+    "empty fields are marked [to be confirmed] for the secretary to fill in, and a wrong name or "
+    "figure in official minutes is far worse than a blank."
+)
+
+# --------------------------------------------------------------------- agenda
+AGENDA_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "number": {"type": "string"},
+                    "title": {"type": "string"},
+                },
+                "required": ["number", "title"],
+            },
+        },
+        "meeting_date": {"type": "string"},
+    },
+    "required": ["items", "meeting_date"],
+}
+
+
+def agenda_prompt(agenda_text: str) -> str:
+    return (
+        "Below is a meeting agenda. List every agenda item in order, including sub-items.\n"
+        "- number: the item's number exactly as written (for example '1', '4', '4.2', 'a'). "
+        "If the agenda has no numbers, use an empty string.\n"
+        "- title: the item's short title only, without times, presenter names or descriptions.\n"
+        "Do not list the agenda's header (organization name, date, location, Zoom links) as items.\n"
+        "- meeting_date: the date of the meeting as written in the agenda's header "
+        "(for example 'Tuesday, October 14, 2026'), or an empty string if none is shown.\n\n"
+        f"AGENDA:\n{agenda_text}"
+    )
+
+
+# ------------------------------------------------------------ chunk extraction
+_STR = {"type": "string"}
+_STR_LIST = {"type": "array", "items": {"type": "string"}}
+
+CHUNK_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "meeting_info": {
+            "type": "object",
+            "properties": {
+                "date": _STR,
+                "location": _STR,
+                "chair": _STR,
+                "recorder": _STR,
+                "called_to_order_time": _STR,
+                "adjourned_time": _STR,
+                "quorum": _STR,
+                "present": _STR_LIST,
+                "regrets": _STR_LIST,
+                "guests": _STR_LIST,
+            },
+            "required": [
+                "date", "location", "chair", "recorder", "called_to_order_time",
+                "adjourned_time", "quorum", "present", "regrets", "guests",
+            ],
+        },
+        "sections": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "agenda_item": _STR,
+                    "key_points": _STR_LIST,
+                    "motions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "motion": _STR,
+                                "moved_by": _STR,
+                                "seconded_by": _STR,
+                                "result": {
+                                    "type": "string",
+                                    "enum": ["Carried", "Carried unanimously", "Defeated", "Tabled",
+                                             "Withdrawn", "Deferred", "Elected", "Acclaimed", "Unclear"],
+                                },
+                                "vote_details": _STR,
+                            },
+                            "required": ["motion", "moved_by", "seconded_by", "result", "vote_details"],
+                        },
+                    },
+                    "decisions": _STR_LIST,
+                    "action_items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {"quote": _STR, "task": _STR, "owner": _STR, "due": _STR},
+                            "required": ["quote", "task", "owner", "due"],
+                        },
+                    },
+                },
+                "required": ["agenda_item", "key_points", "motions", "decisions", "action_items"],
+            },
+        },
+    },
+    "required": ["meeting_info", "sections"],
+}
+
+_EXTRACTION_RULES = """\
+Extract the following from the TRANSCRIPT EXCERPT only.
+
+meeting_info (leave a field empty, or the list empty, if this excerpt does not state it):
+- date, location, chair (who chaired), recorder (who took minutes)
+- called_to_order_time and adjourned_time, only if said (for example "7:02 p.m.")
+- quorum: what was said about quorum, if anything
+- present: people who spoke or were stated to be present. regrets: people stated as absent/sending regrets.
+  guests: non-members or presenters identified as guests or staff.
+  Some transcripts label unidentified people as "Speaker 1", "Speaker 2" or "Unknown Speaker".
+  Never list such labels as people. If the conversation makes clear who a labelled speaker is
+  (for example "Thanks, Priya" right after they spoke), use that name; otherwise leave them out.
+
+sections: one entry per {unit} discussed in this excerpt, in the order discussed.
+- key_points: short, factual bullet points of the discussion (reports given, figures quoted,
+  concerns raised, options considered). Attribute points to people only when it matters.
+  Leave out small talk, greetings, technical or audio problems, screen sharing, links and
+  other meeting logistics, and repetition. Do not make a section for those at all.
+- motions: every formal motion, including procedural ones (to amend, to table or postpone,
+  to move in camera, to adjourn). Record an amendment as its own motion, separate from the main motion.
+  Write the motion text in the form "That ..." when possible.
+  moved_by and seconded_by: the person's name, ONLY if the transcript makes clear who moved or seconded
+  (for example "I move that...", "So moved", "I'll second", "Seconded, Diane Roy", "moved by Grace").
+  If you are not sure who it was, leave it empty. Never write "Speaker 3", "Unknown Speaker",
+  "a member" or a guess.
+  result: "Carried" if the chair declared it carried, passed or adopted, or a vote (by show of hands,
+  voice, poll or reactions) had a clear majority in favour. "Carried unanimously" only if said to be
+  unanimous or no one voted against. "Defeated" if most voted against. "Elected" or "Acclaimed" for
+  elections and acclamations of people to positions. "Tabled", "Deferred" or "Withdrawn" as stated.
+  "Unclear" only if the excerpt does not show the outcome.
+  vote_details: counts, "majority in favour", or abstentions, only if stated.
+- decisions: agreements reached without a formal motion (for example consensus or direction to staff).
+- action_items: list EVERY task a specific person or committee agreed, offered or was asked to do after
+  the meeting, including small follow-ups (sending a form or document, filing a return, contacting or
+  notifying someone, booking a room, circulating a draft). Look for words such as "I'll", "I will",
+  "can you", "will you", "we'll ask". Leave out general advice to all members and things already done.
+  quote = the sentence where the task was taken on or assigned, copied from the transcript.
+  owner = the person or committee responsible (empty if not clear). due = deadline if stated.
+- Use only names, numbers and dates that appear in the transcript.
+"""
+
+
+def chunk_schema_for_agenda(numbers: list[str]) -> dict:
+    """The extraction schema, with agenda_item limited to the agenda's own numbers (or OTHER)."""
+    import copy
+    schema = copy.deepcopy(CHUNK_SCHEMA)
+    item = schema["properties"]["sections"]["items"]["properties"]
+    item["agenda_item"] = {"type": "string", "enum": list(dict.fromkeys(numbers)) + ["OTHER"]}
+    return schema
+
+
+ACTIONS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "action_items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"quote": _STR, "task": _STR, "owner": _STR, "due": _STR},
+                "required": ["quote", "task", "owner", "due"],
+            },
+        },
+    },
+    "required": ["action_items"],
+}
+
+
+def actions_prompt(context: str, excerpt: str, names_note: str = "") -> str:
+    """A short, separate pass for action items: small models often miss them in the main extraction."""
+    return names_note + (
+        "List the action items from the TRANSCRIPT EXCERPT: every task that a specific person or committee "
+        "agreed, offered or was asked to do after the meeting. Commitments often start with \"I'll\", "
+        "\"I will\" or \"I can\", or are requests such as \"can you\" or \"will you\" that the person accepts. "
+        "Include small follow-ups such as sending a form or document, filing a return, booking a room or "
+        "contacting someone.\n"
+        "Leave out: general advice to everyone, things already done, ongoing duties, the meeting's own votes, "
+        "and accepting a nomination, election or position.\n"
+        "For each: quote = the sentence where the task was taken on or assigned, copied from the transcript; "
+        "task = what will be done, starting with a verb; owner = who will do it (empty if not clear); "
+        "due = the deadline if one was said, otherwise empty.\n"
+        "If there are none, return an empty list.\n\n"
+        + (f"PREVIOUS CONTEXT (already processed; do not list tasks from it):\n{context}\n\n" if context else "")
+        + f"TRANSCRIPT EXCERPT:\n{excerpt}"
+    )
+
+
+def known_names_note(people: list[str], terms: str = "", acronyms: str = "") -> str:
+    """Spellings the model should use. Speech recognition often mishears names, terms and acronyms."""
+    note = ""
+    if people:
+        note += ("People who spoke in this meeting (use these spellings for them): "
+                 + ", ".join(people) + ".\n")
+    if terms and terms.strip():
+        note += ("Names used by this organization. The transcript was made by speech recognition, "
+                 "so it may misspell them; use these spellings: " + terms.strip() + "\n")
+    if acronyms and acronyms.strip():
+        note += ("Acronyms used by this organization (where a meaning is given, it follows the = sign): "
+                 + acronyms.strip() + ". Speech recognition may write an acronym wrongly, as separate letters, "
+                 "as a similar-sounding word or spelled out in full; write the acronym as listed.\n")
+    return note + ("\n" if note else "")
+
+
+def chunk_prompt_with_agenda(agenda_list: str, previous_item: str, context: str, excerpt: str,
+                             example_number: str = "2", names_note: str = "") -> str:
+    rules = _EXTRACTION_RULES.format(unit="agenda item")
+    return names_note + (
+        f"The meeting followed this agenda:\n{agenda_list}\n\n"
+        "For each section, set agenda_item to the number of the matching agenda item, exactly as it appears "
+        f"in the list above (for example \"{example_number}\"). Use only numbers from the list. "
+        "If the discussion does not fit any listed item (including items added to the agenda during the "
+        "meeting), use \"OTHER\".\n"
+        f"When the previous excerpt ended, the meeting was on agenda item: {previous_item or 'not started yet'}.\n\n"
+        f"{rules}\n"
+        + (f"PREVIOUS CONTEXT (already processed; use it only to understand the excerpt, do not extract from it):\n{context}\n\n" if context else "")
+        + f"TRANSCRIPT EXCERPT:\n{excerpt}"
+    )
+
+
+def chunk_prompt_no_agenda(previous_topic: str, context: str, excerpt: str, names_note: str = "") -> str:
+    rules = _EXTRACTION_RULES.format(unit="topic")
+    return names_note + (
+        "There is no written agenda. For each section, set agenda_item to a short, formal heading naming the "
+        "actual subject (2 to 6 words), for example \"Approval of the Agenda\", \"Approval of Previous Minutes\", "
+        "\"Treasurer's Report\", \"Election of Treasurer\", \"Office Lease Renewal\", \"Bylaw Review\", "
+        "\"Hiring an Administrative Assistant\", \"Next Meeting\". Each distinct subject gets its own heading: "
+        "do not join two different subjects into one heading with \"and\", and give each election or "
+        "appointment to a position its own heading, such as \"Election of Treasurer\". "
+        "Do not use vague headings such as \"Other Business\", \"New Business\", \"General Discussion\" or "
+        "\"Updates\".\n"
+        f"When the previous excerpt ended, the meeting was discussing: {previous_topic or 'not started yet'}. "
+        "If the excerpt continues that topic, use the same heading.\n\n"
+        f"{rules}\n"
+        + (f"PREVIOUS CONTEXT (already processed; use it only to understand the excerpt, do not extract from it):\n{context}\n\n" if context else "")
+        + f"TRANSCRIPT EXCERPT:\n{excerpt}"
+    )
+
+
+# ---------------------------------------------------- topic consolidation
+CONSOLIDATE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "headings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": _STR,
+                    "topic_numbers": {"type": "array", "items": {"type": "integer"}},
+                },
+                "required": ["title", "topic_numbers"],
+            },
+        }
+    },
+    "required": ["headings"],
+}
+
+
+def consolidate_prompt(numbered_topics: str, suggested_count: int = 0) -> str:
+    size = (f"A meeting of this length usually has about {suggested_count} or more headings. "
+            if suggested_count else "")
+    return (
+        "These topic headings were noted, in order, while reading a long meeting transcript in parts. "
+        "Several may be the same topic under slightly different names.\n"
+        "Group them into a final list of headings for formal non-profit board minutes, in the order the topics "
+        "were first discussed. Give each group a short formal title naming its subject and list the topic numbers "
+        "it contains. Every topic number must appear in exactly one group. Only merge topics that are clearly "
+        "the same subject; keep different subjects as separate headings. Do not use vague titles such as "
+        f"\"Other Business\" or \"General Discussion\" for a group of different subjects. {size}\n\n"
+        f"TOPICS:\n{numbered_topics}"
+    )
+
+
+# ------------------------------------------------------------ section summary
+SUMMARY_SCHEMA = {
+    "type": "object",
+    "properties": {"paragraphs": _STR_LIST},
+    "required": ["paragraphs"],
+}
+
+
+def summary_prompt(heading: str, notes: str, point_count: int = 0) -> str:
+    length = ("2 to 5 short paragraphs, covering every main point" if point_count > 12
+              else "1 to 3 short paragraphs")
+    return (
+        f"Write the discussion summary for the agenda item \"{heading}\" in formal non-profit board minutes.\n"
+        f"- Use {length}, past tense, third person, neutral tone.\n"
+        "- Summarize the key points; do not write a word-for-word account.\n"
+        "- Do NOT restate the motions or the action items; they are listed separately.\n"
+        "- Use only the facts in the notes. Do not add anything.\n\n"
+        f"NOTES:\n{notes}"
+    )
