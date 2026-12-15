@@ -194,19 +194,27 @@ class SetupWizard:
             speed = self._speed()
             if speed:
                 self._text(3, self._hour_text(speed))
-            self.test_btn = ttk.Button(self.body, text="Test again", command=lambda: self._test(retest=True))
-            self.test_btn.grid(
-                row=4, column=0, sticky="w")
+            self._test_controls(4, "Test again", retest=True)
             self._text(5, "You can test again later from Setup, for example after updating the graphics driver.",
                        foreground=GREY)
         else:
             self._text(1, "The app checks whether this computer's graphics card or its processor runs the AI "
                           "faster, and remembers the answer. This takes a minute or two.")
-            self.test_btn = ttk.Button(self.body, text="Start the test", command=lambda: self._test(retest=False))
-            self.test_btn.grid(
-                row=2, column=0, sticky="w")
+            self._test_controls(2, "Start the test", retest=False)
             self.next_btn.configure(state="disabled")
-        self.job_status = self._text(6, "")
+        # While the test runs: a moving bar and the time so far, so it's clear the app is working.
+        self.bar = ttk.Progressbar(self.body, mode="indeterminate")
+        self.bar.grid(row=6, column=0, sticky="ew", pady=(10, 0))
+        self.bar.grid_remove()
+        self.job_status = self._text(7, "")
+
+    def _test_controls(self, row: int, label: str, retest: bool):
+        line = ttk.Frame(self.body)
+        line.grid(row=row, column=0, sticky="w")
+        self.test_btn = ttk.Button(line, text=label, command=lambda: self._test(retest=retest))
+        self.test_btn.pack(side="left", padx=(0, 8))
+        self.job_cancel_btn = ttk.Button(line, text="Cancel", command=self.cancel.set, state="disabled")
+        self.job_cancel_btn.pack(side="left")
 
     def _page_4(self):
         self._title("Your organization")
@@ -300,16 +308,27 @@ class SetupWizard:
 
     def _test(self, retest: bool):
         if retest:
-            self.app._stop_engine()
             self.app.vars["engine_backend"].set("")
         self.cancel = threading.Event()
+        self._set("job_cancel_btn", command=self.cancel.set)
         self.test_lines = []
         self.tested_where = ""
         self._busy(True)
-        self._set("job_status", text="Testing... this takes a minute or two.", foreground=GREY)
+        self.test_step = "Getting ready..."
+        self.test_started = time.monotonic()
+        self._set("job_status", text="Testing... this takes a few minutes. You can leave it running.",
+                  foreground=GREY)
+        try:
+            self.bar.grid()
+            self.bar.start(15)
+        except tk.TclError:
+            pass
+        self.win.after(1000, self._test_tick)
 
         def work():
             try:
+                if retest:
+                    self.app._stop_engine()  # here, not in the window, so the window keeps responding
                 engine = self.app._get_engine(self.cancel, "", self._post)
                 card = engine.graphics_name()
                 where = BACKEND_LABELS[engine.backend].lower() + (f" ({card})" if card else "")
@@ -345,7 +364,11 @@ class SetupWizard:
             self.app._handle_side_message([kind, *rest])
         elif kind in ("log", "step"):
             self.app._log(rest[0])
-            self._set("job_status", text=rest[0], foreground=GREY)
+            if getattr(self, "test_started", None) is not None:
+                if not rest[0].startswith("First run"):
+                    self.test_step = rest[0].strip()
+            else:
+                self._set("job_status", text=rest[0], foreground=GREY)
             if rest[0].startswith("  "):  # one line of the test results
                 self.test_lines.append(rest[0].strip())
 
@@ -366,7 +389,24 @@ class SetupWizard:
             self._set("job_status", text=error, foreground=RED)
             self.next_btn.configure(state="disabled")
 
+    def _test_tick(self):
+        """Every second while testing: the current step and the time so far."""
+        if not self.busy or getattr(self, "test_started", None) is None:
+            return
+        elapsed = int(time.monotonic() - self.test_started)
+        self._set("job_status", text=f"{self.test_step}   ({elapsed // 60}:{elapsed % 60:02d} so far; usually 1 to 5 "
+                                     "minutes. You can leave it running.)", foreground=GREY)
+        try:
+            self.win.after(1000, self._test_tick)
+        except tk.TclError:
+            pass
+
     def _on_test_done(self, error, where):
+        self.test_started = None
+        try:
+            self.bar.stop()
+        except tk.TclError:
+            pass
         self._busy(False)
         if error is None:
             self.tested_where = where

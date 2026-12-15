@@ -269,9 +269,17 @@ def test_backend(model_path: Path, backend: str, cancel: threading.Event | None 
                  on_wait: Callable[[float], None] | None = None) -> BackendTest:
     """Start the engine with one build, time a short reply, then stop it."""
     engine = LlamaServerEngine(model_path, backend)
+    watcher_done = threading.Event()
     try:
         engine.start(cancel, on_wait)
         client = engine.client()
+        if cancel is not None:  # Cancel stops a reply in progress, not just between steps
+            def watch():
+                while not watcher_done.is_set():
+                    if cancel.wait(0.5):
+                        client.abort()
+                        return
+            threading.Thread(target=watch, daemon=True).start()
         client.chat("You are a helpful assistant.", "Say hello.", max_tokens=4)  # warm-up
         began = time.monotonic()
         client.chat("You are a helpful assistant.", f"{TEST_PASSAGE}\n\n{TEST_REQUEST}", max_tokens=32)
@@ -279,8 +287,11 @@ def test_backend(model_path: Path, backend: str, cancel: threading.Event | None 
     except RequestAborted:
         raise
     except EngineError as exc:
+        if cancel is not None and cancel.is_set():
+            raise RequestAborted("cancelled") from exc
         return BackendTest(backend, False, error=str(exc))
     finally:
+        watcher_done.set()
         engine.stop()
 
 
