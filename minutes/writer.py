@@ -91,7 +91,11 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
     r.font.size = Pt(14)
 
     info = minutes.info
-    for line in (info.date or "Date: " + TBC, info.location):
+    location = info.location
+    # The model sometimes gives the organization's name as the location; don't repeat the title.
+    if location and minutes.org_name and location.strip(" .").lower() == minutes.org_name.strip(" .").lower():
+        location = ""
+    for line in (info.date or "Date: " + TBC, location):
         if line:
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
