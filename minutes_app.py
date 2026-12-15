@@ -175,7 +175,8 @@ class App:
 
         corner = ttk.Frame(main)
         corner.grid(row=3, column=2, sticky="e", pady=(10, 0))
-        ttk.Button(corner, text="Setup", command=self._setup).pack(side="left", padx=(0, 6))
+        self.setup_btn = ttk.Button(corner, text="Setup", command=self._setup)
+        self.setup_btn.pack(side="left", padx=(0, 6))
         ttk.Button(corner, text="About", command=self._about).pack(side="left")
 
         buttons = ttk.Frame(main)
@@ -342,6 +343,7 @@ class App:
         self.busy_with_model = True
         self.model_cancel = threading.Event()
         self.generate_btn.configure(state="disabled")
+        self.setup_btn.configure(state="disabled")  # no setup while minutes or the model download run
         self.cancel_btn.configure(state="normal")
         self.progress["value"] = 0
         started = time.monotonic()
@@ -400,6 +402,7 @@ class App:
         self.cancel_event = run.cancel
         self.active_client = run
         self.generate_btn.configure(state="disabled")
+        self.setup_btn.configure(state="disabled")  # no setup while minutes or the model download run
         self.cancel_btn.configure(state="normal")
         self.progress["value"] = 0
         self.run_started = time.monotonic()
@@ -551,6 +554,7 @@ class App:
                 messagebox.showerror("AI model", message[1])
     def _finish(self, status: str = "Ready.", color: str = "#000000"):
         self.generate_btn.configure(state="normal")
+        self.setup_btn.configure(state="normal")
         self.cancel_btn.configure(state="disabled")
         self.run_started = None
         self.status.configure(text=status, fg=color)
