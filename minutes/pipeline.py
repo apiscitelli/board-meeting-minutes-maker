@@ -767,11 +767,12 @@ def is_routine(title: str) -> bool:
 _ABSENCE = re.compile(
     r"\b(?:board|members|directors|committee|meeting|session|group|it|they)\s+(?:did not|didn't|had no)\s+"
     r"(?:address|identify|discuss|engage|raise|add|consider|note|take|propose|make|require|need|have|"
-    r"bring|ask|express|report|further)\b|"
+    r"bring|ask|express|report|further|elaborate|provide|give|offer|share|mention|go\s+into|specify|disclose)\b|"
     r"\bno\s+(?:further|additional|other|specific|major|significant|new|more)\s+(?:\w+\s+){0,2}?"
-    r"(?:action|discussion|debate|points?|matters?|questions?|concerns?|issues?|items?|comments?|business|"
-    r"obstacles?|clarification|dissent|input|changes?)\b|"
-    r"\bwithout (?:any )?(?:further|additional|significant) (?:debate|discussion|clarification|comment)|"
+    r"(?:actions?|discussions?|debate|points?|matters?|questions?|concerns?|issues?|items?|comments?|business|"
+    r"obstacles?|clarification|dissent|input|changes?|motions?|details?|resolutions?|decisions?)\b|"
+    r"\bwithout (?:any )?(?:further|additional|significant)(?: \w+)? (?:debate|discussions?|clarification|comments?|"
+    r"motions?|actions?|decisions?)|"
     r"\bnothing (?:further|else|more) was\b|\bproceeded to the next (?:agenda )?item\b", re.I)
 _VOTING = re.compile(
     r"\b(?:moved by|seconded|was moved|were moved|carried|was passed|was approved unanimously|"
@@ -805,6 +806,10 @@ def tidy_summary(paragraphs: list[str], section: Section) -> list[str]:
             if (section.motions or is_adjournment(section.title)) and _VOTING.search(text):
                 continue
             if re.search(r"\bmotion to adjourn\b", text, re.I):
+                continue
+            # Going in and out of camera is stated in the in-camera section itself.
+            if not incamera.is_in_camera_title(section.title) and re.search(
+                    r"\b(?:in|out\s+of)[- ]camera\b|\bprivate session\b|\bclosed session\b", text, re.I):
                 continue
             if is_call_to_order(section.title) and re.search(r"\bcalled to order\b", text, re.I):
                 continue

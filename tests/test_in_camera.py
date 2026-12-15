@@ -147,3 +147,16 @@ def test_levels_and_separate_document(tmp_path, level, separate):
         assert "asked for a raise" not in ic  # no discussion summary
     if level == "normal":
         assert "asked for a raise" in ic and "Draft the offer letter" in ic
+
+
+def test_open_sections_drop_in_camera_padding():
+    """Seen in a real run: the open part of the meeting padded with talk about the closed session."""
+    from minutes.pipeline import Motion, Section, tidy_summary
+    paragraphs = [
+        "Eli Moss then moved to go out of camera. The board continued to address the staffing matters without "
+        "further formal motions being tabled.",
+        "No further actions were taken during the in-camera discussion. The board did not elaborate on specific "
+        "staffing issues during this segment of the meeting.",
+        "The board did not provide additional details or resolutions on staffing matters."]
+    section = Section(number="4", title="Staffing Matters", motions=[Motion(text="That we go in camera")])
+    assert tidy_summary(paragraphs, section) == []

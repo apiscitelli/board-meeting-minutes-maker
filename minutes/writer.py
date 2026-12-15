@@ -124,7 +124,8 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
         if is_adjournment(section.title) and not adjourn_done:
             _add_text(doc.add_paragraph(), adjourn_sentence)
             adjourn_done = True
-        elif not section.has_content() and not is_call_to_order(section.title) and not has_sub_items:
+        elif (not section.has_content() and not section.paragraphs and not is_call_to_order(section.title)
+              and not has_sub_items):
             p = doc.add_paragraph()
             r = p.add_run("No discussion of this item was recorded in the transcript.")
             r.italic = True
