@@ -66,8 +66,6 @@ class SetupWizard:
         self.back_btn.pack(side="left")
         self.next_btn = ttk.Button(nav, text="Next >", command=self._next)
         self.next_btn.pack(side="right")
-        self.later_btn = ttk.Button(nav, text="Finish later", command=self._close)
-        self.later_btn.pack(side="right", padx=8)
         self._go(0)
         self.win.after(100, self._poll)
         self.win.lift()
@@ -84,7 +82,6 @@ class SetupWizard:
             f"[{name}]" if i == self.page else name for i, name in enumerate(PAGES)))
         self.back_btn.configure(state="normal" if self.page else "disabled")
         self.next_btn.configure(text="Finish" if self.page == len(PAGES) - 1 else "Next >", state="normal")
-        self.later_btn.configure(state="normal")
         getattr(self, f"_page_{self.page}")()
 
     def _next(self):
@@ -248,7 +245,7 @@ class SetupWizard:
     def _busy(self, on: bool):
         self.busy = on
         state = "disabled" if on else "normal"
-        for button in (self.back_btn, self.next_btn, self.later_btn):
+        for button in (self.back_btn, self.next_btn):
             button.configure(state=state)
         for name in ("download_btn", "file_btn", "test_btn"):
             self._set(name, state=state)
@@ -386,8 +383,10 @@ class SetupWizard:
                 return
             self.cancel.set()
         if self.first_run and not self.app.setup_done:
-            messagebox.showinfo("Setup", "You can finish setup later: it will open again next time you start "
-                                "the app, or click Setup in the main window.", parent=self.win)
+            messagebox.showinfo("Setup isn't finished",
+                                "The app needs the AI model and the computer test before it can make minutes. "
+                                "Setup will open again next time you start the app, or click Setup in the "
+                                "main window.", parent=self.win)
         self.app._save_settings()
         self._done()
 
