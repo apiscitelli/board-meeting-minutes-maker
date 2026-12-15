@@ -117,21 +117,21 @@ Keep the existing window and behaviour (Cancel, status line, optional "Show mode
 
 ## 8. New feature: in-camera handling
 
-Boards often go "in camera" (closed session). The open minutes record that it happened and what was decided, in brief, without the confidential discussion. *(Changed 15 Dec 2026 at Anthony's request: include the general topic, motions and action items.)*
+Boards often go "in camera" (closed session). The app always looks for in-camera sessions, and the user chooses how they are written up. *(Decided with Anthony, 15 Dec 2026; both settings are part of the MVP.)*
 
-- **Detection**:
+- **Detection** (always on):
   - Agenda items whose title contains "in camera", "in-camera", "closed session", or "confidential session".
-  - In the transcript, phrases such as "move in camera", "go in camera", "move out of camera", "return to open session".
-  - A checkbox per detected agenda item in the window ("Treat as in camera"), so the user can confirm or add one.
-- **Output** for an in-camera section:
-  - the time the board moved in camera and returned to open session (and mover/seconder if stated),
-  - the **general topic** in a few words, without confidential detail (e.g. "a personnel matter", "a property negotiation", "a legal matter"),
-  - every **motion** made in camera (wording, mover, seconder, result),
-  - every **action item** from the session (task, person responsible, due date).
-  No discussion summary, no opinions or who said what, and no names of people discussed or figures beyond what the motions and action items themselves state.
-- **Enforcement**: the in-camera part of the transcript goes to the model (on this computer) with separate, stricter instructions: extract only the topic, motions and action items. The output is checked so an in-camera section never gets a discussion summary. If the boundaries are unclear, insert a yellow note: "[to be confirmed: an in-camera session may have occurred here — check that no confidential discussion is included]".
-- **Review prompt**: because motions and action items can themselves be sensitive, the in-camera section is highlighted for the secretary to check before the minutes are circulated.
-- Separate confidential in-camera minutes are **out of scope** for the MVP.
+  - In the transcript, phrases such as "move in camera", "go in camera", "move out of camera", "rise from in camera", "return to open session".
+  - Detected sessions are listed in the log ("In-camera session found: 8:05–8:40 p.m."). If the boundaries are unclear, a yellow note is inserted: "[to be confirmed: an in-camera session may have occurred here; check what is included]".
+- **Setting 1: "In-camera sessions" drop-down** in the main window, remembered between meetings. **Default: Brief.**
+  - **Normal**: written like any other agenda item (discussion summary, motions, action items), with no warning.
+  - **Brief**: the times the board moved in camera and returned (mover/seconder if stated), the **general topic** in a few words without confidential detail (e.g. "a personnel matter", "a property negotiation"), every **motion** (wording, mover, seconder, result) and every **action item** (task, person, due date). No discussion summary, no opinions or who said what, no names of people discussed or figures beyond what the motions and action items state.
+  - **Motions only**: the times and the motions. Nothing else, not even action items.
+- **Setting 2: "Put in-camera minutes in a separate document"** checkbox, remembered. **Default: off.**
+  - Off: the in-camera section is in the regular minutes, written per Setting 1.
+  - On: a second Word file, *In-camera minutes - (transcript name).docx*, marked **CONFIDENTIAL – IN CAMERA**. It has the same top part as the regular minutes (organization, meeting title, date, location, attendance, chair, recording secretary) and the in-camera section(s) written per Setting 1, plus the signature lines. The regular minutes then say only that the board moved in camera and returned to open session, with the times, plus any motion the chair reports out in open session.
+- **Enforcement**: the in-camera part of the transcript is sent to the model (on this computer) with instructions matching the chosen level, and the result is checked in code so that Brief never has a discussion summary and Motions only has nothing but motions. When a separate document is made, no in-camera content goes in the regular minutes.
+- Tests use made-up meetings with in-camera sessions (agenda item, transcript phrases, unclear boundaries) for each of the 3 × 2 combinations.
 
 ## 9. Errors, logs, support
 
