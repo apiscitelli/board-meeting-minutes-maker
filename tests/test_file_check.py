@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from minutes.engine import LlamaServerEngine
 from minutes.file_check import check_files
 from minutes.readers import read_document
 from minutes.transcripts import normalize_transcript
@@ -108,13 +107,11 @@ def test_long_document_in_agenda_box():
     assert len(concerns) == 1 and "long" in concerns[0].message
 
 
-def test_graphics_card_name_from_engine_log(tmp_path):
-    log = tmp_path / "engine.log"
-    log.write_text("old run\nggml_vulkan: 0 = Old Card (Old) | uma: 0\n", encoding="utf-8")
-    e = LlamaServerEngine(tmp_path / "model.gguf", "vulkan", log_file=log)
-    e._log_start = log.stat().st_size
-    with open(log, "a", encoding="utf-8") as f:
-        f.write("ggml_vulkan: Found 1 Vulkan devices:\n"
-                "ggml_vulkan: 0 = Intel(R) UHD Graphics (Intel Corporation) | uma: 1 | fp16: 1\n")
-    assert e.graphics_name() == "Intel(R) UHD Graphics"
-    assert LlamaServerEngine(tmp_path / "model.gguf", "cpu", log_file=log).graphics_name() is None
+def test_reading_the_engine_device_list():
+    from minutes.engine import parse_device_list
+    out = ("ggml_vulkan: some note\nAvailable devices:\n"
+           "  Vulkan0: Intel(R) Iris(R) Xe Graphics (16200 MiB, 15800 MiB free)\n"
+           "  Vulkan1: NVIDIA GeForce RTX 3050 Laptop GPU (4096 MiB, 3900 MiB free)\n")
+    assert parse_device_list(out) == ["Intel(R) Iris(R) Xe Graphics", "NVIDIA GeForce RTX 3050 Laptop GPU"]
+    assert parse_device_list("Available devices:\n  (none)\n") == []
+    assert parse_device_list("error: unknown argument") is None

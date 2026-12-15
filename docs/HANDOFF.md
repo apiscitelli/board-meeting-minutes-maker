@@ -31,7 +31,7 @@ a conversation, like minutes or is very long; the same file twice; and swapped f
 never blocks ("Continue anyway?"). The strongest signal is the share of everyday spoken words (transcripts
 0.08–0.19; minutes, documents and agendas 0.00–0.03). Tuned on the made-up meetings, and checked locally
 (never committed) against Anthony's real transcripts (all pass) and real minutes (all flagged).
-The log now names the graphics card the engine found (from llama.cpp's "ggml_vulkan: 0 = ..." line).
+The log now names the graphics card: `llama-server --list-devices` (the bundled version does not name it in its normal log). If that list says "(none)", the graphics-card speed test is skipped. Measured on an HP laptop with Intel graphics (Anthony, 15 Dec): graphics card 13.6 s vs processor 24.5 s on the engine test, so Vulkan was chosen; generation about 7 tokens/s, reading about 100 tokens/s.
 
 ## Privacy rule (Anthony's requirement)
 **Real meetings, their minutes, names, figures or any other details from them must never be put in this

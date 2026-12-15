@@ -39,8 +39,6 @@ from . import paths
 from .llm_client import EngineError, LlamaServerClient, RequestAborted
 
 BACKENDS = ("vulkan", "cpu")
-# llama.cpp's Vulkan build logs each card as: "ggml_vulkan: 0 = Intel(R) UHD Graphics (Intel Corporation) | ..."
-_VULKAN_DEVICE = re.compile(r"ggml_vulkan: \d+ = ([^|\n]+?)(?: \([^()|]*\))?\s*(?:\||\n)")
 BACKEND_LABELS = {"auto": "Automatic (recommended)", "vulkan": "Graphics card", "cpu": "Processor only"}
 CONTEXT_SIZE = 16384  # tokens; enough for one transcript chunk plus the instructions and reply
 START_TIMEOUT = 300   # seconds to load the model (slow disks and 8 GB laptops take a while)
@@ -64,6 +62,43 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
+_cards_cache: list[str] | None = None
+_DEVICE_LINE = re.compile(r"^\s*Vulkan\d+:\s*(.+?)\s*\(\d+ MiB, \d+ MiB free\)\s*$")
+
+
+def parse_device_list(output: str) -> list[str] | None:
+    """Read "llama-server --list-devices": a list of card names, [] for "(none)", None if unclear.
+    It prints:  Available devices:\n  Vulkan0: Intel(R) UHD Graphics (8000 MiB, 7000 MiB free)"""
+    if "Available devices:" not in output:
+        return None
+    cards = [m.group(1) for line in output.splitlines() if (m := _DEVICE_LINE.match(line))]
+    if cards or "(none)" in output:
+        return cards
+    return None
+
+
+def list_graphics_cards(refresh: bool = False) -> list[str] | None:
+    """The graphics cards the graphics-card engine can use: [] if none, None if it couldn't tell.
+    Runs the engine for a moment with --list-devices (no model, nothing sent anywhere)."""
+    global _cards_cache
+    if _cards_cache is not None and not refresh:
+        return _cards_cache
+    exe = server_path("vulkan")
+    if not exe.exists():
+        return None
+    kwargs = {"capture_output": True, "text": True, "timeout": 60, "cwd": str(exe.parent)}
+    if sys.platform.startswith("win"):
+        kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+    try:
+        done = subprocess.run([str(exe), "--list-devices"], **kwargs)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    cards = parse_device_list((done.stdout or "") + (done.stderr or ""))
+    if cards is not None:
+        _cards_cache = cards
+    return cards
+
+
 class LlamaServerEngine:
     """Starts, watches and stops one llama-server process."""
 
@@ -84,17 +119,11 @@ class LlamaServerEngine:
         self._lock = threading.Lock()
 
     def graphics_name(self) -> str | None:
-        """The graphics card the engine found, e.g. "Intel(R) UHD Graphics", from its log."""
+        """The graphics card this engine uses, e.g. "Intel(R) UHD Graphics" (None on the processor)."""
         if self.backend != "vulkan":
             return None
-        try:
-            with open(self.log_file, "rb") as f:
-                f.seek(getattr(self, "_log_start", 0))
-                text = f.read(200_000).decode("utf-8", "replace")
-        except OSError:
-            return None
-        match = _VULKAN_DEVICE.search(text)
-        return match.group(1).strip() if match else None
+        cards = list_graphics_cards()
+        return ", ".join(cards) if cards else None
 
     # ----------------------------------------------------------------- control
     @property
@@ -257,6 +286,14 @@ def choose_backend(model_path: Path, cancel: threading.Event | None = None,
     report = report or (lambda _message: None)
     results = []
     for backend in available_backends():
+        if backend == "vulkan":
+            cards = list_graphics_cards()
+            if cards == []:  # the engine says there is no usable graphics card: don't spend time testing it
+                report("No graphics card the AI can use was found, so the processor will be used.")
+                results.append(BackendTest(backend, False, 0.0, "no usable graphics card found"))
+                continue
+            if cards:
+                report(f"Graphics card found: {', '.join(cards)}.")
         report(f"Testing the {BACKEND_LABELS[backend].lower()}...")
         results.append(test_backend(model_path, backend, cancel))
     working = [r for r in results if r.ok]
