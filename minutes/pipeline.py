@@ -98,7 +98,7 @@ class Minutes:
 @dataclass
 class Settings:
     org_name: str = ""
-    meeting_type: str = "Board of Directors"
+    meeting_type: str = "Board of Directors Meeting"
     meeting_date: str = ""
     location: str = ""
     terms: str = ""  # names the organization uses (people, organizations, places), for correct spelling
@@ -237,7 +237,7 @@ def generate_minutes(
     progress(1.0, "Minutes are ready.")
     return Minutes(
         org_name=settings.org_name.strip(),
-        meeting_type=settings.meeting_type.strip() or "Board of Directors",
+        meeting_type=settings.meeting_type.strip() or "Board of Directors Meeting",
         info=info,
         sections=sections,
         used_agenda=use_agenda,

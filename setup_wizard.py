@@ -242,7 +242,7 @@ class SetupWizard:
                 "This is a first guess; the estimate gets more accurate after each meeting.")
         if hour > SLOW_HOUR:
             text += (" That is slow, but it works: start it, plug in the laptop and leave the window open "
-                     "(for example over lunch). Computers with a graphics card are much faster.")
+                     "(for example over lunch). Computers with a separate graphics card (for example NVIDIA or AMD) are much faster.")
         return text
 
     def _busy(self, on: bool):

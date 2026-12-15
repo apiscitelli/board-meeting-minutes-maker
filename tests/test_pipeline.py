@@ -319,3 +319,11 @@ def test_llama_server_stream_parsing():
     assert client._parse_stream_line(b'data: {"choices":[{"delta":{"content":"Hi"}}]}') == ("Hi", False)
     assert client._parse_stream_line(b"data: [DONE]") == ("", True)
     assert client._parse_stream_line(b": keep-alive") == ("", False)
+
+
+def test_meeting_title_adds_meeting_only_when_missing():
+    from minutes.writer import meeting_title
+    assert meeting_title("Board of Directors Meeting") == "Board of Directors Meeting"
+    assert meeting_title("Annual General Meeting") == "Annual General Meeting"
+    assert meeting_title("Finance Committee") == "Finance Committee Meeting"
+    assert meeting_title("") == "Board of Directors Meeting"

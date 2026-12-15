@@ -24,7 +24,7 @@ def main(argv=None) -> int:
     parser.add_argument("--agenda", help="Optional agenda file (.txt, .docx or .pdf)")
     parser.add_argument("-o", "--output", help="Output .docx file")
     parser.add_argument("--org", default="", help="Organization name")
-    parser.add_argument("--meeting-type", default="Board of Directors")
+    parser.add_argument("--meeting-type", default="Board of Directors Meeting")
     parser.add_argument("--date", default="", help="Meeting date (overrides the transcript)")
     parser.add_argument("--location", default="")
     parser.add_argument("--engine", choices=("auto", "vulkan", "cpu"), default="auto",

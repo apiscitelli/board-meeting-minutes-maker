@@ -32,8 +32,15 @@ from minutes.writer import write_docx
 SETTINGS_FILE = paths.settings_file()
 FILE_TYPES = [("Documents", "*.txt *.docx *.pdf *.md *.vtt *.srt"), ("Word", "*.docx"), ("PDF", "*.pdf"),
               ("Text", "*.txt"), ("Zoom/Teams captions", "*.vtt *.srt"), ("All files", "*.*")]
-MEETING_TYPES = ["Board of Directors", "Annual General Meeting", "Special General Meeting",
-                 "Executive Committee", "Finance Committee", "Governance Committee", "Committee"]
+MEETING_TYPES = ["Board of Directors Meeting", "Annual General Meeting", "Special General Meeting",
+                 "Executive Committee Meeting", "Finance Committee Meeting", "Governance Committee Meeting",
+                 "Committee Meeting"]
+# Names used before 15 Dec 2026, renamed in saved settings so the list reads the same everywhere.
+OLD_MEETING_TYPES = {"Board of Directors": "Board of Directors Meeting",
+                     "Executive Committee": "Executive Committee Meeting",
+                     "Finance Committee": "Finance Committee Meeting",
+                     "Governance Committee": "Governance Committee Meeting",
+                     "Committee": "Committee Meeting"}
 # How long the AI engine may stay silent before we warn that it might be stuck.
 STALL_BEFORE_FIRST_WORD = 300  # seconds (loading a model on a slow computer takes a while)
 STALL_WHILE_WRITING = 120  # seconds
@@ -80,7 +87,7 @@ class App:
             "agenda": tk.StringVar(),
             "output": tk.StringVar(),
             "org_name": tk.StringVar(),
-            "meeting_type": tk.StringVar(value="Board of Directors"),
+            "meeting_type": tk.StringVar(value="Board of Directors Meeting"),
             "date": tk.StringVar(),
             "location": tk.StringVar(),
             "terms": tk.StringVar(),
@@ -833,10 +840,12 @@ class App:
                                     if isinstance(v, (int, float)) and v > 0}
         types = data.get("meeting_types")
         if isinstance(types, list) and all(isinstance(t, str) for t in types):
-            self.meeting_types = [t for t in types if t.strip()]
+            self.meeting_types = [OLD_MEETING_TYPES.get(t, t) for t in types if t.strip()]
         for key in SAVED_FIELDS:
             if key in data:
                 value = data[key]
+                if key == "meeting_type":
+                    value = OLD_MEETING_TYPES.get(str(value), value)
                 self.vars[key].set(value if isinstance(value, bool) else str(value))
 
     def _save_settings(self):

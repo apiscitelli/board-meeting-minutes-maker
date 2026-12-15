@@ -17,6 +17,12 @@ TBC = "[to be confirmed]"
 GREY = RGBColor(0x59, 0x59, 0x59)
 
 
+def meeting_title(meeting_type: str) -> str:
+    """'Board of Directors Meeting' stays as it is; 'Finance Committee' becomes 'Finance Committee Meeting'."""
+    name = meeting_type.strip() or "Board of Directors Meeting"
+    return name if name.lower().endswith("meeting") else f"{name} Meeting"
+
+
 def write_docx(minutes: Minutes, path: str | Path) -> Path:
     path = Path(path)
     doc = Document()
@@ -39,7 +45,7 @@ def write_docx(minutes: Minutes, path: str | Path) -> Path:
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run(f"Minutes of the {minutes.meeting_type} Meeting")
+    r = p.add_run(f"Minutes of the {meeting_title(minutes.meeting_type)}")
     r.bold = True
     r.font.size = Pt(14)
 
