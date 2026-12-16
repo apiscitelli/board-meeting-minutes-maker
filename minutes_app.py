@@ -51,6 +51,23 @@ SAVED_FIELDS = ("org_name", "meeting_type", "terms", "acronyms", "engine_backend
                 "in_camera", "in_camera_separate")
 
 
+
+def wrap_to_own_width(label: tk.Label, margin: int = 4) -> None:
+    """Wrap a label's text to the width the layout gives it.
+
+    The label asks for almost no width of its own (width=1), so its text can never make
+    its box, and so the window, wider. Its wrap width then follows its own size. (Wrapping
+    to the width of the box around it made the two chase each other on some screen
+    scalings, and the window flickered between two sizes.) Small changes are ignored."""
+    label.configure(width=1)
+
+    def follow(event):
+        wanted = max(event.width - margin, 60)
+        if abs(int(label.cget("wraplength") or 0) - wanted) > 3:
+            label.configure(wraplength=wanted)
+
+    label.bind("<Configure>", follow, add="+")
+
 class _Run:
     """One run's cancel flag and its engine client (the client is made once the engine is ready)."""
 
@@ -177,7 +194,7 @@ class App:
         self.estimate = tk.StringVar()
         self.estimate_label = tk.Label(files, textvariable=self.estimate, anchor="w", justify="left", fg="#1D4ED8")
         self.estimate_label.grid(row=4, column=0, columnspan=3, sticky="ew", padx=8)
-        files.bind("<Configure>", lambda e: self.estimate_label.configure(wraplength=max(e.width - 24, 200)))
+        wrap_to_own_width(self.estimate_label)
 
         # Meeting details: always folded when the app starts (they are remembered), with a one-line summary.
         self.details_link = tk.Label(main, cursor="hand2", fg="#1D4ED8", font=("TkDefaultFont", 10, "bold"))
@@ -186,7 +203,7 @@ class App:
         box.pack(fill="x", pady=(10, 0))
         self.details_summary = tk.Label(box, anchor="w", justify="left", fg="#555555", cursor="hand2",
                                         wraplength=int(600 * ui_scale(self.root)))
-        box.bind("<Configure>", lambda e: self.details_summary.configure(wraplength=max(e.width - 30, 200)))
+        wrap_to_own_width(self.details_summary)
         self.details_summary.pack(fill="x", padx=4)
         self.details_summary.bind("<Button-1>", lambda _e: self._toggle_details())
         details = ttk.Frame(box)
@@ -221,7 +238,7 @@ class App:
         self.save_text = tk.StringVar()
         self.save_label = tk.Label(save_row, textvariable=self.save_text, anchor="w", justify="left")
         self.save_label.grid(row=0, column=0, sticky="ew")
-        save_row.bind("<Configure>", lambda e: self.save_label.configure(wraplength=max(e.width - 110, 150)))
+        wrap_to_own_width(self.save_label)
         self.change_btn = ttk.Button(save_row, text="Change...", command=self._pick_output)
         self.change_btn.grid(row=0, column=1, sticky="ne", padx=(6, 0))
         self.vars["output"].trace_add("write", lambda *_: self._show_save_state())
@@ -274,8 +291,8 @@ class App:
                                height=2)  # fixed height so the log box below does not jump
         self.detail.grid(row=1, column=0, sticky="ew")
         self.detail.grid_remove()
-        status_frame.bind("<Configure>", lambda e: (self.status.configure(wraplength=e.width),
-                                                     self.detail.configure(wraplength=e.width)))
+        wrap_to_own_width(self.status)
+        wrap_to_own_width(self.detail)
 
         log_frame = ttk.Frame(work)
         # Packed last, so on a short screen the activity log gives up its height first.
