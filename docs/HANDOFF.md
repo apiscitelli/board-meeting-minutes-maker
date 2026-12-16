@@ -1,4 +1,10 @@
-# Handoff: where the project stands (2026-12-15)
+# Handoff: where the project stands (2026-12-16)
+
+## Latest status (16 Dec 2026)
+- **Version 1.0.53.0 submitted to the Microsoft Store** (package from Actions run 49679288294, commit d3c1618), waiting for certification. The three-laptop hardware test runs in parallel; fixes ship as an update.
+- The repo is **public**; website and privacy policy are live on GitHub Pages (`site/`, `pages.yml`).
+- **Next: version 1.1, minutes from an audio recording.** Spec approved: `docs/SPEC-audio-input.md`. Plan and tasks: `tasks/plan.md`, `tasks/todo.md`. Nothing built yet; start with Phase 1 (T1 to T3) and stop at Checkpoint 1.
+- The private real-names list used to scan commits is not in the repo. A new session must ask Anthony to help rebuild it before committing.
 
 **Board Meeting Minutes Maker**: meeting minutes, made privately on your own computer. Nothing goes to
 the cloud. Windows x64 only. Privacy is the headline of every document and promotional text (spec section 1).
@@ -9,7 +15,7 @@ Store (MSIX; Partner Center account **anthonyp@outlook.com**, Store ID 9P09JFJ35
 **Stop and check in with Anthony at the end of each build step.**
 
 ## Repository
-- **apiscitelli/board-meeting-minutes-maker** (private for now; Anthony makes it public when ready).
+- **apiscitelli/board-meeting-minutes-maker** (public since 16 Dec 2026).
   Work is on `main`. It started from one clean commit on 15 Dec 2026, with no earlier history.
   The old `apiscitelli/meeting-minutes` repo is archived (private); Anthony may delete it later. The old
   code folder was removed from the public `apiscitelli/apiscitelli` session branch and its PR closed.
