@@ -1,16 +1,16 @@
 # Handoff: where the project stands (2026-12-16)
 
 ## Latest status (16 Dec 2026)
-- **Version 1.0.58.0 submitted to the Microsoft Store** (package from Actions run 49813392469, commit 669b4f0), waiting for certification. It replaced the cancelled 1.0.53.0 submission, which had a bug: opening Meeting details made the window flicker and freeze at 125-175% Windows scaling (fixed with `wrap_to_own_width` in `minutes_app.py`; `tests/test_window_layout.py` guards it). The three-laptop hardware test runs in parallel; fixes ship as an update.
+- **Version 1.0.58.0 submitted to the Microsoft Store** (package from Actions run 49813392469, commit 669b4f0), waiting for certification. It replaced the cancelled 1.0.53.0 submission, which had a bug: opening Meeting details made the window flicker and freeze at 125-175% Windows scaling (fixed with `wrap_to_own_width` in `minutes_app.py`; `tests/test_window_layout.py` guards it).
 - The repo is **public**; website and privacy policy are live on GitHub Pages (`site/`, `pages.yml`).
 - **Next: version 1.1, minutes from an audio recording.** Spec approved: `docs/SPEC-audio-input.md`. Plan and tasks: `tasks/plan.md`, `tasks/todo.md`. Nothing built yet; start with Phase 1 (T1 to T3) and stop at Checkpoint 1.
 - **Tests use made-up meetings only** (Anthony, 16 Dec 2026): real meetings are no longer used for testing, so no real-names list is needed. The rule still stands: nothing from real meetings ever goes in the repo.
 - **Decisions (16 Dec 2026):** No quick-start PDF (the checking note below replaces it). **No borrowed-laptop test** for 1.0: Anthony's PC and the Iris Xe laptop are enough, and user reports come through the support email and GitHub.
-- **Next update, decided by Anthony on 16 Dec 2026 (not built yet):**
-  - **Home page:** on the last page of first-time Setup, two checkboxes ticked by default: "Add a shortcut to my desktop" (a .lnk to `shell:AppsFolder\<PFN>!App`) and "Pin to Start" (Windows' own confirmation; hidden on Windows versions that don't support it). No taskbar pinning (Windows doesn't allow it). Running Setup again offers them again.
-  - **Acronyms:** keep full names when the speaker said them in full (already on main).
-  - **Checking note:** a short line in the "minutes are ready" message (check attendance, motions, votes and names; every [to be confirmed] is a question for the chair; minutes are a draft until approved), and the same note on the website.
-- **Waiting for the next update** (pushed to main, not in 1.0.58.0): acronyms entered twice with different meanings are combined and never expanded, and full names are no longer shortened to acronyms.
+- **Next update: built and on main, not yet in the Store** (1.0.58.0 is the submitted version; Windows build 64, run 49865489877, passed with the shortcut made inside the installed package and Pin to Start available there):
+  - Setup's last page offers "Add a shortcut to my desktop" and "Pin to the Start menu", ticked by default (`minutes/shortcuts.py`; Pin to Start via PyWinRT, MIT). No taskbar pinning: Windows doesn't allow it. A desktop shortcut stays behind after uninstall (Windows doesn't remove files an app made on the desktop).
+  - The "Minutes ready" message and the website have the checking note (check attendance, motions, votes and names; [to be confirmed] = a question for the chair; draft until approved).
+  - Acronyms entered twice with different meanings are combined and never expanded; full names said in full are kept.
+  - To release: take the Store-package from the latest green Windows build on main and upload it in Partner Center as an update.
 
 **Board Meeting Minutes Maker**: meeting minutes, made privately on your own computer. Nothing goes to
 the cloud. Windows x64 only. Privacy is the headline of every document and promotional text (spec section 1).
