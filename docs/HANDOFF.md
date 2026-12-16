@@ -5,8 +5,11 @@
 - The repo is **public**; website and privacy policy are live on GitHub Pages (`site/`, `pages.yml`).
 - **Next: version 1.1, minutes from an audio recording.** Spec approved: `docs/SPEC-audio-input.md`. Plan and tasks: `tasks/plan.md`, `tasks/todo.md`. Nothing built yet; start with Phase 1 (T1 to T3) and stop at Checkpoint 1.
 - **Tests use made-up meetings only** (Anthony, 16 Dec 2026): real meetings are no longer used for testing, so no real-names list is needed. The rule still stands: nothing from real meetings ever goes in the repo.
-- **Decisions (16 Dec 2026):** No quick-start PDF; instead add a short **"What the AI can get wrong"** checking note (check attendance, motions, votes and names; every [to be confirmed] is a question for the chair; minutes are a draft until approved) to the website and the app's done message. This is not built yet; do it with the next update. **No borrowed-laptop test** for 1.0: Anthony's PC and the Iris Xe laptop are enough, and user reports come through the support email and GitHub.
-- **Idea for the next update (to confirm with Anthony): "add the app to my home page".** Assumed meaning: at the end of first-time Setup, ticked-by-default checkboxes "Add a shortcut to my desktop" (a .lnk to `shell:AppsFolder\<PFN>!App`) and, on Windows versions that allow it, "Pin to Start" (Windows shows its own confirmation). Apps cannot pin themselves to the taskbar; show a tip instead. Store apps are already in the Start menu's app list.
+- **Decisions (16 Dec 2026):** No quick-start PDF (the checking note below replaces it). **No borrowed-laptop test** for 1.0: Anthony's PC and the Iris Xe laptop are enough, and user reports come through the support email and GitHub.
+- **Next update, decided by Anthony on 16 Dec 2026 (not built yet):**
+  - **Home page:** on the last page of first-time Setup, two checkboxes ticked by default: "Add a shortcut to my desktop" (a .lnk to `shell:AppsFolder\<PFN>!App`) and "Pin to Start" (Windows' own confirmation; hidden on Windows versions that don't support it). No taskbar pinning (Windows doesn't allow it). Running Setup again offers them again.
+  - **Acronyms:** keep full names when the speaker said them in full (already on main).
+  - **Checking note:** a short line in the "minutes are ready" message (check attendance, motions, votes and names; every [to be confirmed] is a question for the chair; minutes are a draft until approved), and the same note on the website.
 - **Waiting for the next update** (pushed to main, not in 1.0.58.0): acronyms entered twice with different meanings are combined and never expanded, and full names are no longer shortened to acronyms.
 
 **Board Meeting Minutes Maker**: meeting minutes, made privately on your own computer. Nothing goes to
