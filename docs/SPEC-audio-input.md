@@ -21,9 +21,10 @@ User story: *As a volunteer secretary with a recording from my phone, I drag the
 | Delivery | **Same app, optional add-on.** The speech model is downloaded the first time someone picks an audio file, never for transcript-only users. One Store listing. |
 | Names | **No voice detection (speaker separation).** One recorder can't tell who is speaking. The AI uses a name only when it is said out loud ("moved by Maria", "thank you, John") and checks it against the attendance list. Otherwise it writes `[name?]`, which is added to the review list like `[to be confirmed]`. |
 | Speed vs accuracy | **Accuracy first.** Use the larger, more accurate speech model. Walk-away runs are fine; show the time estimate up front, as today. |
+| Attendance | **New optional "Who attended" field for both recordings and typed transcripts.** |
 | Transcript | **Saved as a .txt next to the minutes** (`Transcript - <recording name>.txt`), on the computer only. It can be loaded again later as a normal transcript without redoing the audio. |
-| Formats | **Phone voice memos** (.m4a, .mp3, .3gp, .amr) and **handheld recorders** (.wav, .mp3). **Several files from one meeting** are joined in order. Video files are not in 1.1. |
-| In-camera | **Same detection and settings as transcripts** (separate document, Normal/Brief/Motions only), **plus** a warning when the saved transcript would contain an in-camera part. The warning lets the user save the full transcript, save it without the in-camera part, or not save it. |
+| Formats | **Phone voice memos** and **handheld recorders**: whatever Windows' built-in decoder (Media Foundation) can read, at least .m4a, .mp3 and .wav. **No bundled ffmpeg.** A file Windows can't decode (some Android .amr/.3gp) gets a plain message suggesting the recorder's or phone's "share as .mp3" option. **Several files from one meeting** are joined in order. Video files are not in 1.1. |
+| In-camera | **Same detection and settings as transcripts** (separate document, Normal/Brief/Motions only), **plus** a warning when the saved transcript would contain an in-camera part. The warning lets the user save the full transcript (**default**), save it without the in-camera part, or not save it. |
 
 ## Current behaviour
 
@@ -34,7 +35,8 @@ User story: *As a volunteer secretary with a recording from my phone, I drag the
 ## New behaviour
 
 ### 1. Picking a recording
-- The Transcript box (and drag and drop) also accept .m4a, .mp3, .wav, .3gp and .amr. The box label becomes **"Transcript or recording"**.
+- The Transcript box (and drag and drop) also accept audio files Windows can decode: .m4a, .mp3, .wav, and also .wma, .aac, .3gp and .amr where Windows reads them. The box label becomes **"Transcript or recording"**.
+- A file Windows can't decode gets: *"Windows can't read this recording format. Most recorders and phones can share or export it as .mp3: try that."*
 - **Several files**: picking or dropping several audio files at once treats them as one meeting. They are sorted by file name, which is how recorders number them (e.g. ZOOM0001, ZOOM0002), and shown as "3 recordings, 2 h 05 min". A small **"Order..."** button lets the user check the order and change it.
 - The length estimate uses the recording's real duration (read from the file), so it is shown as soon as the file is picked.
 - Mixing audio and transcript files, or several transcript files, gives a plain message explaining what is allowed.
@@ -47,13 +49,13 @@ User story: *As a volunteer secretary with a recording from my phone, I drag the
 
 ### 3. Turning speech into text
 - Bundled **whisper.cpp** (`whisper-cli.exe` or `whisper-server.exe`, MIT) is pinned and checked by SHA-256 in `tools/fetch_engine.py`, like llama-server. It uses the same graphics-card-then-processor choice: Vulkan first, then the processor.
-- The audio is decoded to 16 kHz mono on the computer. Which decoder to use (Windows' built-in Media Foundation, or a bundled LGPL ffmpeg) is decided in the plan.
+- The audio is decoded to 16 kHz mono on the computer with **Windows' built-in Media Foundation** (no bundled ffmpeg).
 - Progress shows two stages: **"Turning the recording into text (step 1 of 2)"**, then the existing minutes steps. Each stage has a time estimate, one overall estimate is shown, and Cancel works in both stages.
 - Output is plain paragraphs with timestamps every few minutes (`[0:15:00]`). The timestamps help the secretary check the transcript, and they help in-camera detection.
 - The existing transcript clean-up and agenda matching then run on this text unchanged.
 
 ### 4. Names without speaker labels
-- **New optional field** in Meeting details: **"Who attended (optional)"**, a comma- or semicolon-separated list, the same as names/acronyms. It is not remembered between meetings, because attendance changes.
+- **New optional field** in Meeting details: **"Who attended (optional)"**, a comma- or semicolon-separated list, the same as names/acronyms. It is not remembered between meetings, because attendance changes. **It is used for typed transcripts too**: it fills in the attendance list and helps correct misspelled names.
 - The prompt rule for unlabelled transcripts is: use a person's name for a mover, seconder, action-item owner or attendee **only** when the name is said in the recording; otherwise write `[name?]`.
 - The code checks this. Any mover, seconder or owner that doesn't appear in the transcript text (allowing for spelling variants) is replaced with `[name?]`.
 - Attendance in the minutes = the typed list. If none was typed, attendance is `[to be confirmed]`, plus any names clearly said as present.
@@ -61,7 +63,7 @@ User story: *As a volunteer secretary with a recording from my phone, I drag the
 
 ### 5. Saving the transcript
 - After the minutes are saved, the transcript is saved beside them as `Transcript - <recording name>.txt` and listed in the "done" message, with an Open button.
-- If an in-camera session was found, a dialog appears first: **"The transcript includes an in-camera (confidential) part."** It offers **Save without the in-camera part** (selected by default), **Save full transcript**, and **Don't save the transcript**.
+- If an in-camera session was found, a dialog appears first: **"The transcript includes an in-camera (confidential) part."** It offers **Save full transcript** (selected by default), **Save without the in-camera part**, and **Don't save the transcript**.
 - If the user cancels or something fails after the speech step, the transcript made so far is kept in a temporary file in the app's data folder. **Generate minutes** can then reuse it without redoing the audio. That file is deleted after a successful run or when a different recording is picked.
 
 ### 6. Privacy wording
@@ -69,7 +71,7 @@ User story: *As a volunteer secretary with a recording from my phone, I drag the
 
 ## Success criteria
 
-1. A made-up 20-minute test recording (.m4a, .mp3 and .wav versions) produces minutes with the expected motions and action items. It's scored with the existing baseline tool against an answer key, with no worse than 10 points below the same meeting given as a typed transcript.
+1. A made-up 20-minute test recording (.m4a, .mp3 and .wav versions, all decoded by Windows) produces minutes with the expected motions and action items. It's scored with the existing baseline tool against an answer key, with no worse than 10 points below the same meeting given as a typed transcript.
 2. Two .mp3 files from one meeting give the same result as the joined file.
 3. A mover or seconder whose name is never said comes out as `[name?]`, never as an invented name (checked in code by a unit test and in the test recording).
 4. In-camera: the test recording with a closed session works in all six setting combinations, the same as transcripts today. The saved-transcript dialog's three choices each produce the right file, or no file. "Without the in-camera part" contains no words from that part.
@@ -83,7 +85,7 @@ User story: *As a volunteer secretary with a recording from my phone, I drag the
 ## Boundaries (deltas only)
 
 - **Always:** test-recording audio is made up (text-to-speech of the made-up Riverside meetings). Never commit or upload real recordings. The audio file is only read; the app never changes or moves it.
-- **Ask first:** bundling ffmpeg (adds licence obligations and size); changing the speech model; adding video files; anything that sends audio anywhere.
+- **Ask first:** bundling ffmpeg or another decoder (decided 16 Dec 2026: Windows only); changing the speech model; adding video files; anything that sends audio anywhere.
 - **Never:** cloud speech-to-text; keeping a copy of the audio; putting audio-derived text in logs.
 
 ## Out of scope (deferred to a later version)
@@ -97,6 +99,4 @@ User story: *As a volunteer secretary with a recording from my phone, I drag the
 
 ## Open questions
 
-1. Is "Save without the in-camera part" the right default in the saved-transcript dialog?
-2. Should **"Who attended"** also be added for typed transcripts (not just recordings)? It would help there too, and costs nothing extra.
-3. Decoder choice (Media Foundation vs bundled ffmpeg) is a technical decision for the plan. If ffmpeg is needed, Anthony is asked first (see Boundaries).
+None. Answered by Anthony on 16 Dec 2026: the in-camera dialog defaults to **Save full transcript**; **Who attended** is for recordings and typed transcripts; decoding is **Windows only**, with no ffmpeg.
