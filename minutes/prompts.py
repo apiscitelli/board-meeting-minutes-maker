@@ -5,6 +5,8 @@ The model is small (8B), so each request does one narrow job, and every
 reply is forced into a JSON structure by the engine's JSON-schema option.
 """
 
+import re
+
 SYSTEM = (
     "You are an experienced recording secretary for a Canadian non-profit organization. "
     "You prepare accurate, neutral, formal meeting minutes. "
@@ -256,11 +258,38 @@ def known_names_note(people: list[str], terms: str = "", acronyms: str = "") -> 
     if terms and terms.strip():
         note += ("Names used by this organization. The transcript was made by speech recognition, "
                  "so it may misspell them; use these spellings: " + terms.strip() + "\n")
-    if acronyms and acronyms.strip():
+    listed, ambiguous = group_acronyms(acronyms)
+    if listed:
         note += ("Acronyms used by this organization (where a meaning is given, it follows the = sign): "
-                 + acronyms.strip() + ". Speech recognition may write an acronym wrongly, as separate letters, "
-                 "as a similar-sounding word or spelled out in full; write the acronym as listed.\n")
+                 + ", ".join(listed) + ". Speech recognition may write an acronym wrongly, as separate letters "
+                 "or as a similar-sounding word; correct it to the acronym as listed. If a speaker said a name "
+                 "in full, keep it in full: do not shorten it to an acronym.\n")
+    if ambiguous:
+        note += ("These acronyms have more than one meaning in this organization: " + ", ".join(ambiguous)
+                 + ". Never spell them out or guess which meaning was intended: write them exactly as the "
+                 "speaker said them.\n")
     return note + ("\n" if note else "")
+
+
+def group_acronyms(acronyms: str) -> tuple[list[str], list[str]]:
+    """The acronym list for the model, with an acronym entered more than once (with different
+    meanings) combined into one entry, e.g. "CC = Community Council or Credit Committee".
+    Returns (all entries, the acronyms that have more than one meaning)."""
+    meanings: dict[str, list[str]] = {}
+    shown: dict[str, str] = {}
+    for entry in re.split(r"[,;\n]", acronyms or ""):
+        short, _, meaning = entry.partition("=")
+        short, meaning = short.strip(), meaning.strip()
+        if not short:
+            continue
+        key = short.upper()
+        shown.setdefault(key, short)
+        found = meanings.setdefault(key, [])
+        if meaning and meaning.lower() not in (m.lower() for m in found):
+            found.append(meaning)
+    listed = [shown[k] + (" = " + " or ".join(m) if m else "") for k, m in meanings.items()]
+    ambiguous = [shown[k] for k, m in meanings.items() if len(m) > 1]
+    return listed, ambiguous
 
 
 def chunk_prompt_with_agenda(agenda_list: str, previous_item: str, context: str, excerpt: str,

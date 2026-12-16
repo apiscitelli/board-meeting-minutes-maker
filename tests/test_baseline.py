@@ -65,3 +65,23 @@ def test_acronyms_reach_the_model():
     note = prompts.known_names_note(["Ana Ruiz"], "Oakline Fencing", "GFC = Garden Fence Committee")
     assert "Oakline Fencing" in note and "GFC = Garden Fence Committee" in note
     assert "Acronyms" not in prompts.known_names_note([], "Oakline Fencing", "")
+
+
+def test_same_acronym_with_two_meanings_is_combined_and_flagged():
+    from minutes import prompts
+    listed, ambiguous = prompts.group_acronyms(
+        "CC = Community Council; GFC = Garden Fence Committee, cc = Credit Committee, CC = community council, AGM")
+    assert listed == ["CC = Community Council or Credit Committee", "GFC = Garden Fence Committee", "AGM"]
+    assert ambiguous == ["CC"]
+    note = prompts.known_names_note([], "", "CC = Community Council, CC = Credit Committee, GFC = Garden Fence Committee")
+    assert "CC = Community Council or Credit Committee" in note
+    assert "more than one meaning in this organization: CC." in note
+    assert "Never spell them out" in note
+
+
+def test_unique_acronyms_are_not_flagged():
+    from minutes import prompts
+    note = prompts.known_names_note([], "", "GFC = Garden Fence Committee, AGM")
+    assert "GFC = Garden Fence Committee, AGM" in note
+    assert "more than one meaning" not in note
+    assert "keep it in full" in note
