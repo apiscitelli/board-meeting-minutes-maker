@@ -878,7 +878,8 @@ class App:
                         extra = (f"\n\nThe in-camera minutes are in a separate, confidential document:\n"
                                  f"{message[2]}")
                     if messagebox.askyesno("Minutes ready",
-                                           f"The draft minutes were saved to:\n{message[1]}{extra}\n\nOpen them now?"):
+                                           f"The draft minutes were saved to:\n{message[1]}{extra}\n\n"
+                                           f"{CHECKING_NOTE}\n\nOpen them now?"):
                         _open_file(message[1])
                         if extra:
                             _open_file(message[2])
@@ -1434,6 +1435,10 @@ def _open_file(path: str):
 
 
 ASSETS_DIR = str(paths.program_dir() / "assets")
+# Shown when minutes are ready (the same advice is on the website).
+CHECKING_NOTE = ("Please check attendance, motions, votes and names before circulating. "
+                 "Every [to be confirmed] is a question for the chair. "
+                 "The minutes are a draft until the board approves them.")
 
 
 def _split_entries(text: str) -> list[str]:

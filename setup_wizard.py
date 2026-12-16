@@ -15,7 +15,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from minutes import APP_NAME, applog, eta, messages, model_files, paths, system_check
+from minutes import APP_NAME, applog, eta, messages, model_files, paths, shortcuts, system_check
 from minutes.engine import BACKEND_LABELS
 from minutes.llm_client import EngineError, RequestAborted
 from minutes.pipeline import Cancelled
@@ -236,7 +236,43 @@ class SetupWizard:
                    foreground=GREY)
         self._text(4, "To try the app first, the program's examples folder has a made-up meeting "
                       "(sample_transcript.txt and sample_agenda.txt).", foreground=GREY)
+        self._shortcut_choices(5)
         entry.focus_set()
+
+    def _shortcut_choices(self, row: int):
+        """Desktop shortcut and Pin to Start: ticked by default, done when Finish is clicked."""
+        self.want_shortcut = tk.BooleanVar(value=True)
+        self.want_pin = tk.BooleanVar(value=True)
+        self.offer_shortcut = shortcuts.can_make_shortcut() and not shortcuts.has_shortcut()
+        self.offer_pin = shortcuts.can_pin_to_start() and not shortcuts.is_pinned()
+        if not (self.offer_shortcut or self.offer_pin):
+            return
+        box = ttk.Frame(self.body)
+        box.grid(row=row, column=0, sticky="w", pady=(14, 0))
+        ttk.Label(box, text="Make it easy to find:").grid(row=0, column=0, sticky="w")
+        if self.offer_shortcut:
+            ttk.Checkbutton(box, text="Add a shortcut to my desktop", variable=self.want_shortcut).grid(
+                row=1, column=0, sticky="w", padx=(12, 0), pady=2)
+        if self.offer_pin:
+            ttk.Checkbutton(box, text="Pin to the Start menu (Windows will ask you to confirm)",
+                            variable=self.want_pin).grid(row=2, column=0, sticky="w", padx=(12, 0), pady=2)
+
+    def _apply_shortcuts(self):
+        """Do what was ticked. A failure is explained, never fatal."""
+        if getattr(self, "offer_shortcut", False) and self.want_shortcut.get():
+            try:
+                shortcuts.make_shortcut()
+                self.app._log("Added a shortcut to the desktop.")
+            except OSError:
+                self.app._log("Could not add the desktop shortcut. You can drag the app from the Start menu "
+                              "to the desktop instead.")
+        if getattr(self, "offer_pin", False) and self.want_pin.get():
+            try:
+                if shortcuts.pin_to_start():
+                    self.app._log("Pinned to the Start menu.")
+            except OSError:
+                self.app._log("Could not pin the app to Start. To do it yourself: open the Start menu, "
+                              "right-click Board Meeting Minutes Maker and choose 'Pin to Start'.")
 
     # ------------------------------------------------------------- helpers
     def _speed(self) -> float | None:
@@ -418,6 +454,7 @@ class SetupWizard:
 
     # ---------------------------------------------------------- finishing
     def _finish(self):
+        self._apply_shortcuts()
         self.app.setup_done = True
         self.app._save_settings()
         self._done()

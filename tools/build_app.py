@@ -38,6 +38,8 @@ def main() -> int:
         "--distpath", str(DIST), "--workpath", str(BUILD), "--specpath", str(BUILD),
         # python-docx reads its Word templates from files at run time.
         "--collect-data", "docx",
+        # Pin to Start: the Windows Runtime modules load each other from compiled code.
+        "--collect-submodules", "winrt", "--collect-binaries", "winrt",
         # Not used by the app; leaving them out keeps the download smaller.
         "--exclude-module", "unittest", "--exclude-module", "pydoc", "--exclude-module", "pytest",
         # Optional extras of pypdf (images, encrypted PDFs) the app doesn't use.
@@ -69,7 +71,7 @@ def main() -> int:
 
 
 # Bundled Python packages whose licence texts go in the package's licenses folder.
-PACKAGES = ["python-docx", "lxml", "pypdf", "typing_extensions", "tkinterdnd2", "pyinstaller"]
+PACKAGES = ["python-docx", "lxml", "pypdf", "typing_extensions", "tkinterdnd2", "pyinstaller", "winrt-runtime"]
 
 
 def _copy_licences(target: Path) -> None:

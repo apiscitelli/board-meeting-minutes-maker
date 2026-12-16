@@ -95,6 +95,36 @@ def _window_extras(say) -> bool:
         notifier.hide()
     finally:
         root.destroy()
+    return _shortcut_checks(say)
+
+
+def _shortcut_checks(say) -> bool:
+    """The desktop shortcut can be made (into a temporary folder, not the real desktop), and the
+    Windows Runtime parts for Pin to Start are in the package."""
+    import tempfile
+    from . import shortcuts
+
+    if not shortcuts.can_make_shortcut():
+        say("Desktop shortcut: not offered here")
+    else:
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                made = shortcuts.make_shortcut(Path(folder))
+                say(f"Desktop shortcut: OK ({made.stat().st_size} bytes, starts {shortcuts.shortcut_target()[1] or 'the program'})")
+            except OSError as exc:
+                say(f"FAILED: desktop shortcut: {exc}")
+                return False
+    if getattr(sys, "frozen", False) and sys.platform.startswith("win"):
+        try:
+            import importlib
+            for module in ("winrt.windows.applicationmodel", "winrt.windows.applicationmodel.core",
+                           "winrt.windows.ui.startscreen"):
+                importlib.import_module(module)
+        except ImportError as exc:
+            say(f"FAILED: Pin to Start parts missing from the package: {exc}")
+            return False
+        # Informational: a build machine (Windows Server) may not support pinning.
+        say(f"Pin to Start: {'available' if shortcuts.can_pin_to_start() else 'not available here'}")
     return True
 
 

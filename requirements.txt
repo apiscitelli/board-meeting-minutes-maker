@@ -1,3 +1,11 @@
 python-docx>=1.1
 pypdf>=4.0
 tkinterdnd2==0.7.0
+# Pin to Start (Windows only; MIT): Windows Runtime access for Python
+winrt-runtime==4.2.1; sys_platform == "win32"
+winrt-Windows.ApplicationModel==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.ApplicationModel.Core==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Foundation==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.System==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.UI.StartScreen==4!10.0.28000.3231; sys_platform == "win32"
