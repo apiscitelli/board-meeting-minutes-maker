@@ -5,6 +5,8 @@
 - The repo is **public**; website and privacy policy are live on GitHub Pages (`site/`, `pages.yml`).
 - **Next: version 1.1, minutes from an audio recording.** Spec approved: `docs/SPEC-audio-input.md`. Plan and tasks: `tasks/plan.md`, `tasks/todo.md`. Nothing built yet; start with Phase 1 (T1 to T3) and stop at Checkpoint 1.
 - The private real-names list used to scan commits is not in the repo. A new session must ask Anthony to help rebuild it before committing.
+- **Decisions (16 Dec 2026):** the real-names list is rebuilt next time from files Anthony re-uploads (it is not kept anywhere). No quick-start PDF; instead add a short **"What the AI can get wrong"** checking note (check attendance, motions, votes and names; every [to be confirmed] is a question for the chair; minutes are a draft until approved) to the website and the app's done message. This is not built yet; do it with the next update. **No borrowed-laptop test** for 1.0: Anthony's PC and the Iris Xe laptop are enough, and user reports come through the support email and GitHub.
+- **Waiting for the next update** (pushed to main, not in 1.0.58.0): acronyms entered twice with different meanings are combined and never expanded, and full names are no longer shortened to acronyms.
 
 **Board Meeting Minutes Maker**: meeting minutes, made privately on your own computer. Nothing goes to
 the cloud. Windows x64 only. Privacy is the headline of every document and promotional text (spec section 1).

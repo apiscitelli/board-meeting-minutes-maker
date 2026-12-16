@@ -162,7 +162,7 @@ Boards often go "in camera" (closed session). The app always looks for in-camera
 ## 12. Documentation shipped with the MVP
 
 - `README.md` (for developers and curious users): leads with the privacy promise, then what it is and how to build.
-- **One-page printable quick-start guide** (PDF) with screenshots, opening with the privacy promise and how it works offline.
+- ~~One-page printable quick-start guide (PDF)~~: dropped (Anthony, 16 Dec 2026). The website and README cover it.
 - **"What the AI can get wrong"** note: always check attendance, motions, votes and names; treat every [to be confirmed] as a question for the chair; minutes are a draft until approved.
 - Offline model instructions (which file to download and how to load it).
 
@@ -189,7 +189,7 @@ Stop and check in with Anthony at the end of each step.
 7. Errors, logs, support report (9). No Advanced settings (10). *(DONE 15 Dec 2026: plain-language messages with a next step for every error the user can see (making minutes, model download, computer test); `logs/app.log` rotated at 1 MB x 3, events only, errors logged by type and code location without their message; engine log rotated at 2 MB; "Create support report..." in the About box, plus GitHub Issues and the support email; tests check that neither the log nor the report contains meeting content.)*
 8. PyInstaller + MSIX packaging, local install test, WACK (11.1–11.3). *(DONE 15 Dec 2026: `tools/make_msix.py` and `packaging/AppxManifest.xml`; every push builds the Store package, installs a test-signed copy on GitHub's Windows machine, runs the self-test through it, checks its data folder and uninstall. Downloads: Store-package (for Partner Center) and Test-install. **Decision (Anthony, 15 Dec 2026): Microsoft Store only, no paid code-signing certificate**; the Store signs the package. See `docs/release.md`.)*
 9. Docs and Store listing materials (11.4–12). *(DONE 15 Dec 2026: `docs/store-listing.md`; website and privacy policy in `site/`, published by the Website workflow once Pages is on; screenshots made on Windows by `tools/store_screenshots.py` in every build.)*
-10. Hardware testing on three laptops (13), then Anthony submits to the Store. *(Decision 15 Dec 2026: submit first; test the three laptops while Microsoft reviews it, and fix anything found in an update.)*
+10. Hardware testing on three laptops (13), then Anthony submits to the Store. *(Decision 16 Dec 2026: no borrowed laptops; Anthony's PC and the Iris Xe laptop are enough for 1.0.)* *(Decision 15 Dec 2026: submit first; test the three laptops while Microsoft reviews it, and fix anything found in an update.)*
 
 ## 16. Things Claude Code needs from Anthony
 
