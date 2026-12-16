@@ -109,9 +109,24 @@ jobs:
           Remove-Item "$env:RUNNER_TEMP\test.pfx"
           Copy-Item packaging\test-install\* $out
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoardMeetingMinutesMaker-Store-package
+          path: dist-msix
+          retention-days: 14
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoardMeetingMinutesMaker-Test-install
+          path: dist-test
+          retention-days: 14
+          compression-level: 0
+
       # Install the package on this machine and run the same self-test through it, as a Store user would.
+      # Windows PowerShell 5.1: the Appx commands (Add-AppxPackage) don't work in PowerShell 7.
       - name: Install the test package and self-test it
-        shell: pwsh
+        shell: powershell
         run: |
           Import-Certificate -FilePath "dist-test\BoardMeetingMinutesMaker-test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
           Add-AppxPackage -Path (Get-ChildItem "dist-test\*.msix" | Select-Object -First 1).FullName
@@ -130,19 +145,6 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Packages\$($pkg.PackageFamilyName)") { throw "uninstall left files behind" }
           "Uninstall removed everything."
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BoardMeetingMinutesMaker-Store-package
-          path: dist-msix
-          retention-days: 14
-          compression-level: 0
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BoardMeetingMinutesMaker-Test-install
-          path: dist-test
-          retention-days: 14
-          compression-level: 0
 
       # Private repos get 500 MB of free storage and each build's downloads are about 180 MB: keep only the
       # newest two builds' downloads.
