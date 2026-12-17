@@ -1,6 +1,6 @@
 # Plan: Minutes quality improvements (next phase, before audio)
 
-Status: **planned, nothing built.** Each item needs Anthony's go-ahead before it starts.
+Status: **planned, nothing built.** Decisions made by Anthony on 17 Dec 2026 (below). Start each item only when Anthony says go.
 This phase comes **before** version 1.1 audio (`tasks/plan.md`, `tasks/todo.md`), and ships as a 1.0.x
 Store update together with the changes already on main (desktop shortcut, Pin to Start, checking note,
 acronyms).
@@ -32,11 +32,11 @@ The final slice of every item is a **baseline run** with the real model:
 check must pass. Safe default: when the code is unsure, it adds a review note instead of changing the
 minutes.
 
-Order: smallest and safest first.
+Order: Q2, Q3, Q4, Q5 (Q1 skipped).
 
 ---
 
-## Q1: "Received" vs "approved" (S)
+## Q1: "Received" vs "approved" (S) - SKIPPED (Anthony, 17 Dec 2026)
 
 Reports are "received for information"; budgets, plans and policies are "approved" only when a motion
 approved them.
@@ -52,8 +52,7 @@ approved them.
 
 - **Slice 1:** the writer adds a short review note after each decision that had no motion, e.g.
   "[check: agreed without a formal motion]". It counts in the "Minutes ready" review total like
-  `[to be confirmed]`. *(Ask Anthony for the wording, and whether the note goes in the minutes or only in
-  the review count.)*
+  `[to be confirmed]`. **Decided:** the note goes in the minutes, worded as above, and counts in the review total.
 - **Slice 2:** tests (a decision gets the note; a motion doesn't); in-camera documents follow the same
   rule.
 - **Slice 3:** a baseline run.
@@ -68,9 +67,7 @@ approved them.
 - **Slice 2:** the code check. The declarant must be named in the transcript and the quote must match
   (`quote_supported`). Unsupported entries are dropped or flagged, so nothing is made up.
 - **Slice 3:** the writer adds a "Declarations of Conflict of Interest" section after the call to order.
-  *(Ask Anthony: when nobody declared, write "None were declared" only if the chair asked for
-  declarations, and leave the section out otherwise? Writing "none" when nobody asked would be
-  inventing.)* The in-camera document includes conflicts for in-camera items.
+  **Decided:** "None were declared." only if the chair asked for declarations; otherwise the section is left out. The in-camera document includes conflicts for in-camera items.
 - **Slice 4:** add a conflict (with the director leaving the room) to one made-up test meeting and its
   answer key, add scoring to `tools/baseline.py`, then a baseline run.
 
@@ -86,7 +83,7 @@ said, not a paraphrase.
   "be it resolved"), with unit tests including garbled transcripts.
 - **Slice 2:** match each minuted motion to the closest spoken one (the existing word-overlap helpers).
   On a clear match, use the spoken wording, tidied: filler words removed, capital letter, ending period.
-  On an unclear match, keep the AI's wording. *(Ask Anthony: also flag unclear matches, or stay quiet?)*
+  On an unclear match, keep the AI's wording. **Decided:** unclear matches keep the AI's wording with no note.
 - **Slice 3:** amendments. When an amendment carried, keep the final wording that was voted on, and add
   "(as amended)".
 - **Slice 4:** a baseline run. The motion score must not drop. Compare readability on two test meetings
@@ -101,7 +98,7 @@ said, not a paraphrase.
   tests for false alarms ("legal name", "staff appreciation").
 - **Slice 2:** for an open-session section that hits, add a review note "[check: sensitive matter,
   should this have been in camera?]", counted in the review total. Never move or delete text.
-  *(Ask Anthony for the word list and wording.)*
+  **Decided:** watch for staff matters (a named person's pay, discipline, performance, hiring, firing), legal (lawsuits, legal advice, lawyers, settlements) and personal information (health, address, harassment complaints).
 - **Slice 3:** a sensitive item in a made-up test meeting, then a baseline run that confirms no false
   flags in the other meetings.
 

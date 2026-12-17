@@ -6,10 +6,10 @@ Standing checks for every task: `python3 -m pytest -q` passes, `python3 -m pyfla
 
 ## Phase Q (next, before audio): Minutes quality
 
-Plan: [plan-minutes-quality.md](plan-minutes-quality.md). **Ask Anthony before starting each item.**
+Plan: [plan-minutes-quality.md](plan-minutes-quality.md). Decisions made 17 Dec 2026 (see plan). **Start each item only when Anthony says go.**
 Ships as a 1.0.x Store update together with the changes already on main.
 
-- [ ] **Q1: "Received" vs "approved"** (S)
+- [x] ~~Q1: "Received" vs "approved"~~ skipped (Anthony, 17 Dec 2026)
 - [ ] **Q2: Flag agreements made without a formal motion** (S)
 - [ ] **Q3: Conflict of interest declarations** (M)
 - [ ] **Q4: Keep the motion wording exact** (M)
