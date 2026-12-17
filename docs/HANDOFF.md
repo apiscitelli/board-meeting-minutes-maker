@@ -1,17 +1,39 @@
-# Handoff: where the project stands (2026-12-16)
+# Handoff: where the project stands (17 Dec 2026)
 
-## Latest status (16 Dec 2026)
-- **Published in the Microsoft Store on 17 Dec 2026** (https://apps.microsoft.com/detail/9P09JFJ35TF7). Version 1.0.58.0 (package from Actions run 49813392469, commit 669b4f0), certified by Microsoft. It replaced the cancelled 1.0.53.0 submission, which had a bug: opening Meeting details made the window flicker and freeze at 125-175% Windows scaling (fixed with `wrap_to_own_width` in `minutes_app.py`; `tests/test_window_layout.py` guards it).
-- The repo is **public**; website and privacy policy are live on GitHub Pages (`site/`, `pages.yml`).
-- **Minutes quality (Q2 to Q5) built 17 Dec 2026, on main, not yet in the Store** (plan: `tasks/plan-minutes-quality.md`; Q1 skipped): agreements without a motion and sensitive open-session matters get yellow `[check: ...]` notes; conflict of interest declarations recorded ("None were declared" only if asked); motions read out word for word keep the spoken wording. Goes out in one Store update with the shortcut/Pin/checking-note/acronym changes, after Anthony tests a build.
-- **After that: version 1.1, minutes from an audio recording.** Spec approved: `docs/SPEC-audio-input.md`. Plan and tasks: `tasks/plan.md`, `tasks/todo.md`. Nothing built yet; start with Phase 1 (T1 to T3) and stop at Checkpoint 1.
-- **Tests use made-up meetings only** (Anthony, 16 Dec 2026): real meetings are no longer used for testing, so no real-names list is needed. The rule still stands: nothing from real meetings ever goes in the repo.
-- **Decisions (16 Dec 2026):** No quick-start PDF (the checking note below replaces it). **No borrowed-laptop test** for 1.0: Anthony's PC and the Iris Xe laptop are enough, and user reports come through the support email and GitHub.
-- **Next update: built and on main, not yet in the Store** (1.0.58.0 is the submitted version; Windows build 64, run 49865489877, passed with the shortcut made inside the installed package and Pin to Start available there):
-  - Setup's last page offers "Add a shortcut to my desktop" and "Pin to the Start menu", ticked by default (`minutes/shortcuts.py`; Pin to Start via PyWinRT, MIT). No taskbar pinning: Windows doesn't allow it. A desktop shortcut stays behind after uninstall (Windows doesn't remove files an app made on the desktop).
-  - The "Minutes ready" message and the website have the checking note (check attendance, motions, votes and names; [to be confirmed] = a question for the chair; draft until approved).
-  - Acronyms entered twice with different meanings are combined and never expanded; full names said in full are kept.
-  - To release: take the Store-package from the latest green Windows build on main and upload it in Partner Center as an update.
+Every statement here was true on 17 Dec 2026. Check GitHub Actions, Partner Center (ask Anthony) and the repo before acting on it.
+
+## Latest status (17 Dec 2026)
+- **Live in the Microsoft Store:** 1.0.58.0, published 17 Dec 2026 (https://apps.microsoft.com/detail/9P09JFJ35TF7).
+- **Update 1.0.75.0 submitted 17 Dec 2026, waiting for certification.** It is the Store package from Windows build 75 (run 49984973194, commit e9458a9). It contains:
+  - the desktop shortcut and Pin to Start options in Setup;
+  - the checking note in the "Minutes ready" message;
+  - the acronym changes;
+  - the minutes-quality items Q2 to Q5 (plan: `tasks/plan-minutes-quality.md`): no-motion note, conflicts of interest, exact motion wording, sensitive-matter note;
+  - in-camera times said in words.
+
+  The real-AI scores are in `docs/baseline-results/q2-q5/report.md`. What's new text and the runFullTrust text that fits Partner Center's box are in `docs/store-listing.md`.
+- **Next: version 1.1, minutes from an audio recording.** Spec: `docs/SPEC-audio-input.md`. Plan: `tasks/plan.md`. Tasks: `tasks/todo.md`. All three were revised on 17 Dec 2026 after a verified review. Nothing is built yet.
+  - Start with Phase 0 (T0, the audio feature switch), then Phase 1, and stop at Checkpoint 1.
+  - Start only after 1.0.75.0 is certified. If certification fails, fix that first.
+- **Anthony's decisions from the 17 Dec review:**
+  - Measure speech-to-text speed early: a speed kit he runs on his PC and the Iris Xe laptop at Checkpoint 1.
+  - Build the graphics-card (Vulkan) version of whisper.cpp on GitHub now, because whisper.cpp publishes none for Windows.
+- **Earlier decisions:**
+  - Tests use made-up meetings only, so there is no real-names list.
+  - No quick-start PDF.
+  - No borrowed-laptop test.
+  - Qwen3 4B only.
+  - Nothing from real meetings ever goes in the repo.
+- **Working with Anthony:**
+  - He isn't a programmer: use plain language.
+  - Ask questions one at a time.
+  - Check in at every checkpoint, with something he can see or try.
+  - Push straight to main.
+  - Build in thin, tested slices.
+  - Keep every audio change behind the switch (off) until the release commit, because Store updates are built from main.
+- **Running the minutes AI on Linux for tests:** start `llama-server` with `-np 1` (and `-c 16384`), as the app does. Without `-np 1` the server shares its memory between several slots, and longer meetings fail with "Context size has been exceeded".
+
+## History (15 and 16 Dec 2026; kept for reference, partly out of date)
 
 **Board Meeting Minutes Maker**: meeting minutes, made privately on your own computer. Nothing goes to
 the cloud. Windows x64 only. Privacy is the headline of every document and promotional text (spec section 1).

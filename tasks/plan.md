@@ -2,82 +2,166 @@
 
 Source spec: [docs/SPEC-audio-input.md](../docs/SPEC-audio-input.md)
 Task list: [tasks/todo.md](todo.md)
+Last reviewed: 17 Dec 2026. Four independent reviews (consistency, technical facts, slicing, user) checked the plan, and a second reviewer verified each finding. This version includes the verified fixes and Anthony's two answers from that review.
 
 ## Overview
 
-Add audio recordings as a second kind of input. The new flow is: recording(s) → decode with Windows' own Media Foundation → speech-to-text with bundled whisper.cpp (speech model downloaded on first use) → a plain transcript with timestamps every few minutes → the **existing** minutes pipeline. A typed transcript skips the first two steps. Three new pieces sit around the existing code: a decoder helper, a speech engine wrapper and a second downloadable model. The minutes pipeline only gains the "no speaker labels" name rules and the new "Who attended" field.
+This version adds audio recordings as a second kind of input. The flow is:
+
+1. One or more recordings are decoded (Windows Media Foundation, or whisper.cpp itself for .wav/.mp3).
+2. Bundled whisper.cpp turns the speech into text. Its speech model is downloaded the first time someone uses a recording.
+3. The result is a plain transcript, written one sentence per line.
+4. The **existing** minutes pipeline runs on that transcript.
+
+A typed transcript skips steps 1 and 2.
+
+**Release safety.** The app is live in the Store, and every push to main builds an uploadable package. So all audio work stays behind a switch that is **off** until the release commit (T0). With the switch off, the app looks and behaves exactly as 1.0.x, and a test checks this.
+
+## Decisions added on 17 Dec 2026
+
+| Topic | Decision | By |
+|---|---|---|
+| Speed risk | **Measure early.** At Checkpoint 1, Anthony runs a small timing kit on his PC and on the Iris Xe laptop, before the rest is built. | Anthony |
+| Graphics card | **Build the Vulkan (graphics-card) version of whisper.cpp ourselves on GitHub now.** whisper.cpp publishes no Windows Vulkan build: its b-numbered releases have only processor (`whisper-bin-x64`, `whisper-blas-bin-x64`) and CUDA zips. The processor build stays as the fallback, with the same "test once, remember" rule as the minutes engine. | Anthony |
+| Fallback model | medium.en is **not** a lighter fallback: 539 MB vs 574 MB for turbo, and it is probably no faster. If the laptop is too slow, the fallback is chosen from the speed-kit measurements (turbo, medium.en, small.en at 190 MB). Anthony is asked then, with the numbers, because small.en trades against his "accuracy first" decision. | asked at Checkpoint 1 |
+| Room-noise audio | Test recordings also get a "room" copy (echo, background noise, lower level). Its score is **reported** next to the clean score; only the clean score is the pass/fail gate from the spec. | developer |
+| Who attended | The typed list sets who is Present. Regrets and guests still come from the transcript. A listed person heard sending regrets moves to Regrets. For typed transcripts, speakers who aren't on the list stay and are marked `[to be confirmed]`. Not remembered between meetings (Anthony, 16 Dec). | developer, within the spec |
+| Transcript default | Unchanged: "Save full transcript" stays the default (Anthony, 16 Dec). The dialog wording makes clear the full transcript holds the closed discussion word for word and shouldn't be sent out with the open minutes. | Anthony (unchanged) |
 
 ## Architecture decisions
 
-- **Decoder: a tiny C++ helper, `mfdecode.exe`, built on CI with MSVC.** It uses Media Foundation's Source Reader. `mfdecode --info <files>` prints each file's duration (instant, used for the estimate). `mfdecode <files> -o out.wav` writes one 16 kHz mono 16-bit WAV, joining the files in order. It's about 200 lines, MIT/AGPL, and adds no dependencies or ffmpeg. Calling MF's COM interfaces from Python with ctypes would avoid the C++ but is fragile; that is the fallback if the helper causes trouble.
-- **Speech engine: `whisper-cli.exe` from whisper.cpp, pinned and checked by SHA-256** in `tools/fetch_engine.py`, like llama-server. It runs as a child process using the existing job-object and kill-with-parent code in `engine.py`. Progress comes from `--print-progress`. Cancel kills the process. Output is JSON (`-oj`), which we turn into paragraphs.
-- **Graphics card**: use whisper.cpp's Vulkan build if one is published for Windows. Otherwise build it on CI, the same way the llama.cpp builds were chosen. Use the processor if the Vulkan build fails, with the same "test once, remember" rule as the minutes engine.
-- **Silence and hallucinations**: whisper invents text during long silences. Turn on whisper.cpp's built-in VAD (voice activity detection) with the Silero model, about 1 MB and MIT licensed. It's shipped inside the package so it needs no extra download.
-- **Spelling hints**: saved names/acronyms and the "Who attended" list are passed as whisper's `--prompt`, capped to the prompt's size limit.
-- **Transcript format**: paragraphs split at pauses, with a `[0:15:00]` marker every ~3 minutes. It is plain text, so the existing clean-up, agenda matching and in-camera detection work unchanged. It's saved exactly as given to the minutes step.
-- **Name rule** (spec §4): a prompt rule for unlabelled transcripts, plus a code check after the model runs. Any mover, seconder or owner whose name doesn't appear in the transcript (fuzzy match) becomes `[name?]`, which counts in the review list. This lives in `pipeline._use_known_names` and its neighbours.
-- **Speech model**: a second `ModelInfo` in `model_files.py` (Whisper large-v3-turbo q5_0, about 574 MB, fixed SHA-256). Download, resume and load-from-file are reused as-is.
-- **Test audio is made up**: Piper text-to-speech voices reading the made-up Riverside meetings, using several voices for different speakers. ffmpeg is used **only on the developer machine** to make .m4a/.mp3 copies; it is never bundled. Short clips (~30 s per format) are committed for CI. The 20-minute meeting is built by a script, not committed.
-- **Development here and on CI**: whisper.cpp builds on Linux too, so speech, pipeline and app tests run in this container as llama-server did. Windows-only parts (mfdecode, packaging) are checked on the GitHub Windows runner.
+- **Feature switch (T0).** `minutes/features.py` holds `AUDIO = False`. Developers and CI turn it on with `MEETING_MINUTES_AUDIO=1`, named like `MEETING_MINUTES_DATA`. With it off:
+  - every audio element is hidden: the "Transcript or recording" label, audio file types, drag and drop of audio, Order..., "Who attended", the speech model in Setup and About;
+  - the new `[name?]` rule is off;
+  - the packaged self-test prints `audio: off`.
+
+  T12 turns it on in the release commit. Any 1.0.x hotfix before then is built from main with the switch off; this is safe and is tested.
+- **Speech engine: `whisper-cli.exe`** from a pinned whisper.cpp **b-numbered release** (e.g. b5907; the vX.Y.Z tags have no binaries), checked by SHA-256 in `tools/fetch_engine.py`.
+  - **Vulkan build:** made on CI with the Vulkan SDK, MSVC and CMake, from the same pinned tag.
+  - **Folders:** `engine/whisper/cpu` and `engine/whisper/vulkan`, kept apart from llama.cpp, because both ship `ggml*.dll` files with the same names. Each folder gets its own `keep()` rule.
+  - **Command:** `-t <physical cores>` (whisper defaults to 4 threads), `-l en`, `-oj -of <data folder>/speech/<run>`, `--print-progress`.
+  - **Process:** it runs as a child process with the existing job-object/kill-with-parent code, moved into a small shared helper.
+- **Log privacy.** whisper-cli prints the transcript on stdout, so stdout is sent to DEVNULL. Only `progress = N%` and error lines from stderr are kept. The text is read only from the JSON file, which is then deleted. A test with a fake whisper that prints a sentinel phrase checks it never reaches any log or the support report.
+- **Decoding.** `mfdecode.exe`, a small C++ helper (AGPL-3.0-or-later like the app, SPDX header), built on CI with MSVC on Media Foundation's Source Reader.
+  - `mfdecode --info <files>` prints each file's duration and date.
+  - `mfdecode <files> -o out.wav` writes 16 kHz mono 16-bit WAV, joined in order.
+  - whisper-cli reads .wav and .mp3 itself, so the first end-to-end slice doesn't need mfdecode. mfdecode is still needed for .m4a, durations and joining several files.
+  - **CI:** GitHub's Windows Server runner has no Media Foundation. The first T2 slice installs it (`Install-WindowsFeature Server-Media-Foundation`) and checks whether it needs a restart. If it can't be used (plan B), CI tests only what loads, the packaged self-test uses a .wav, and .m4a/.mp3 decoding is checked on Anthony's PC at Checkpoint 3. Anthony is asked before success criterion 8 is reworded.
+- **Silence and invented text.** whisper.cpp's built-in VAD with `ggml-silero-v6.2.0.bin` (885 kB, MIT) from `huggingface.co/ggml-org/whisper-vad` at a pinned commit, SHA-256 checked and shipped in the package (`--vad -vm <path>`). Use v5.1.2 if v6.2.0 doesn't work with the pinned build. A code check also removes runs of repeated lines.
+- **Spelling hints.** Saved names and acronyms plus "Who attended" go in `--prompt` with `--carry-initial-prompt`; without that flag the hint only reaches the first 30 seconds. The hint is capped at about 150 tokens (the limit is 224), attendee names first. T3 checks the flag exists in the pinned build.
+- **Transcript format.**
+  - **To the minutes step:** one whisper segment (about a sentence) per line, so in-camera boundaries fall between lines and `incamera.split` can cut cleanly.
+  - **Time markers:** `[0:15:00]` markers go **only in the saved .txt**, for the secretary. They are kept out of the minutes step, because `incamera._TIME` would otherwise read `[0:45:00]` as "in camera from 0:45". A test guards this.
+  - Meeting times come only from times spoken aloud (now also in words, since 17 Dec).
+- **Name rule** (spec §4).
+  - A prompt rule for unlabelled transcripts.
+  - `checks.verify` already removes names not found in the transcript (`keep_motion_name` / `keep_name` return a blank, and `lines.find_mover` / `find_seconder` then try to recover a name actually heard). With the rule on, any mover, seconder or owner **still** blank after those steps becomes `[name?]` (today `writer.py` turns it into `[to be confirmed]`). The Who attended list only corrects spellings of names that were said.
+  - `writer._add_text` already highlights any `[..]` in yellow. The checking note (`CHECKING_NOTE`, `minutes_app.py`) explains `[name?]`.
+  - There is no separate "review list" in the app.
+- **Who attended.**
+  - `Settings.attendees`, typed by the user. It is **not** in `MeetingInfo`, which holds what the model extracts, and **not** in `SAVED_FIELDS`.
+  - It reuses `names.canonical` / `match_known` for spelling. The typed list skips the `checks.check_attendance` filter (which drops anyone who never spoke); that filter stays for model-extracted names when no list was typed.
+  - The command line gets `--attendees`, and the baseline tool reads `<name>.attendees.txt`.
+  - In the app it is a plain comma/semicolon box in Meeting details, with helper text: "Who attended: today's attendance. Names (More options): spellings to use every time."
+- **Memory.** Never run whisper and llama-server at the same time. The app keeps llama-server running between runs (`_get_engine`), so it is stopped before step 1 and started again for step 2. whisper loads the whole recording into memory (about 230 MB per hour), so this matters on 8 GB and shared-graphics laptops.
+- **Temporary files.**
+  - The decoded WAV and whisper's JSON go in the app's data folder, never `%TEMP%` or the user's folder.
+  - They are deleted in a `finally` (success, Cancel or error), and leftovers are removed at startup.
+  - Free space is checked before decoding (duration × 32 KB/s plus a margin) and before the 0.6 GB model download.
+  - The partial transcript (spec §5) expires after 7 days and is never in the support report.
+- **Speech model.** A second `ModelInfo` (`WHISPER_TURBO`: large-v3-turbo q5_0, 574,041,195 bytes, fixed SHA-256) in `minutes/model_files.py`. The existing download, resume and load-from-file functions are reused as-is. Licence row: MIT, downloaded, not shipped.
+- **Time estimate.**
+  - **Saved speed:** a speech speed (seconds per audio minute) is kept for each speech model and engine. It starts from the speed-kit results and is refined after each run.
+  - **Words before the transcript exists:** stage 2 is estimated from the duration × about 130 words per minute, calibrated on the made-up meeting. Once the transcript exists, the real word count is used.
+  - **Progress bar:** stage 1 is mapped to 0..s and stage 2 to s..1.
+  - **Minutes speed:** stage-1 time is taken out before `updated_speed()`, so the minutes speed isn't spoiled. The estimate includes reloading the minutes model.
+  - Pure functions in `eta.py`, with tests.
+- **Test audio is made up.**
+  - **Voices:** Piper text-to-speech, one voice per speaker, reading made-up meetings.
+  - **Copies:** ffmpeg makes .m4a/.mp3 copies and the "room" copy, **only on the developer machine**; it is never bundled.
+  - **Committed:** short clips (~30 s each).
+  - **Built by script, not committed:** the 10-minute speed clip, the 20-minute meeting (with its typed transcript and answer key under the same name, for a like-for-like score) and a 60-minute meeting for Anthony's timing.
+- **Development here and on CI.**
+  - `tools/build_whisper_linux.sh` builds the same pinned tag on Linux.
+  - `tools/fetch_engine.py` gets the tiny test model (fixed SHA-256).
+  - `tests/fake_engine/fake_whisper.py` gives progress, JSON and a "hang" mode for cancel tests.
+  - Windows-only parts (mfdecode, Vulkan build, packaging) are checked on the GitHub Windows runner.
+- **When running the minutes AI on Linux for tests,** start llama-server with `-np 1`, as the app does. Otherwise long meetings fail with "Context size has been exceeded".
+
+## How each task is built
+
+The rules follow the incremental-implementation skill.
+- **Thin slices.** Every task is built as thin slices: implement, test, check, commit, then the next.
+- **After every slice:**
+  - `python3 -m pytest -q` passes, `pyflakes` is clean on the files touched, and the Windows build on main stays green.
+  - The audio switch is still off in the Store package.
+- **One logical change per commit.**
+- **Real AI runs.** Anything that changes what the AI writes ends with a real-AI baseline run, and the scores must not drop.
+- **Checkpoints with Anthony:** something he can see or try, a plain pass/fail line, and questions one at a time.
 
 ## Dependency graph
 
+Drawn from the "Depends on" lines in todo.md.
+
 ```
-test audio (T1) ──┬── mfdecode helper (T2) ──┐
-                  └── speech engine (T3) ────┼── audio→minutes from command line (T5) ── app: pick recordings (T7)
-speech model download (T4) ──────────────────┘          │                                  │
-"Who attended" field (T6) ──────────────────────────────┘                     app: first-use download (T8)
-                                                                               app: run, cancel, transcript dialog (T9)
-                                                                                           │
-                                                                 packaging + self-test (T10) ── docs (T11) ── hardware check (T12)
+T0 switch
+ ├─ T1 test audio ─┬─ T2 mfdecode + Media Foundation on CI ─────────────┐
+ │                 └─ T3 speech engine (cpu) ─ T3b Vulkan build ─┬─ T3c speed kit ─┐
+ │                                                               └─ T3d packaging core (needs T2) ─┤
+ │                                                                                    Checkpoint 1 ┘
+ │                                                                                         │
+ │                                                                                    T4 speech model
+ ├─ T6 Who attended ─ T5a [name?] rule ─┐                                                  │
+ │                                       └──────────────── T5b recording→minutes (CLI) ◄──┘ (T2 for .m4a / several files)
+ │                                                          ├─ T5c save transcript
+ │                                                          ├─ T5d partial transcript
+ │                                                          └─ T5e baseline scores audio ─ Checkpoint 2
+ │
+ └─ (from T5b) T7a pick one recording ─┬─ T7b messages
+                                       ├─ T7c Who attended field (needs T6)
+                                       ├─ T7d several files (needs T2)
+                                       ├─ T8 first-use download, Setup, About (needs T4) ─┐
+                                       └─ T8b speech estimate (needs T3) ─────────────────┴─ T9a two-stage run
+                                                                                              └─ T9b dialog, done message (needs T5c)
+                                                                                                    └─ Checkpoint 3 ─ T10 ─ T11 ─ T12
 ```
 
 ## Task list
 
 See [todo.md](todo.md) for acceptance criteria and checks.
 
-### Phase 1: Risky foundations (find problems first)
-- [ ] T1: Made-up test recordings
-- [ ] T2: Windows decoder helper (mfdecode)
-- [ ] T3: Speech engine wrapper (whisper.cpp)
-
-**Checkpoint 1** (with Anthony): decoding and speech-to-text both work on GitHub's Windows machine. Speed of the turbo model on its processor is measured.
-
-### Phase 2: End-to-end from the command line
-- [ ] T4: Speech model download
-- [ ] T5: Recording → minutes from the command line, with the name rules and saved transcript
-- [ ] T6: "Who attended" field in the pipeline (recordings and transcripts)
-
-**Checkpoint 2** (with Anthony): the 20-minute made-up recording gives minutes scoring within 10 points of the typed version. No invented names.
-
-### Phase 3: The app
-- [ ] T7: Main window accepts recordings (several files, order, estimate, messages)
-- [ ] T8: First-use speech model download, Setup and About
-- [ ] T9: Two-stage run, cancel, in-camera transcript dialog, done message
-
-**Checkpoint 3** (with Anthony): screenshots plus a test build to try on his PC.
-
-### Phase 4: Ship
-- [ ] T10: Packaging and the packaged self-test
-- [ ] T11: Privacy wording in every document
-- [ ] T12: Hardware check, model choice, version 1.1 to the Store
-
-**Checkpoint 4**: all spec success criteria met; Anthony submits the update.
+- **Phase 0:** T0 audio switch.
+- **Phase 1, risky foundations:** T1 test recordings, T2 mfdecode, T3 speech engine (processor), T3b Vulkan build, T3c speed kit for Anthony, T3d packaging core.
+  - **Checkpoint 1:** speed-kit results from Anthony's two computers, model choice settled, Media Foundation on CI known.
+- **Phase 2, end to end from the command line:** T4 speech model download, T6 Who attended, T5a–T5e.
+  - **Checkpoint 2:** minutes and transcript from the 20-minute made-up recording (clean and room), next to the typed version, with a short score table.
+- **Phase 3, the app (behind the switch):** T7a–T7d, T8, T8b, T9a, T9b.
+  - **Checkpoint 3:** an "audio preview" test install (switch on, a separate CI download) plus screenshots, for Anthony's PC.
+- **Phase 4, ship:** T10 final packaging, T11 privacy wording and Store texts, T12 confirm the timing, switch on, version 1.1.
+  - **Checkpoint 4:** all spec success criteria met; Anthony submits.
 
 ## Risks and mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Windows "N" editions (Europe/Korea) have no Media Foundation unless the free Media Feature Pack is installed | Med | mfdecode reports this clearly, and the app says how to install the pack. Typed transcripts still work. |
-| GitHub's Windows Server runner may lack Media Foundation | Med | T2 checks first. If it's missing, install the Server Media Foundation feature in the workflow. |
-| No prebuilt whisper.cpp Vulkan build for Windows | Med | Build it on CI (Vulkan SDK), or ship the processor build only for 1.1 and add the graphics card in an update. |
-| Turbo model too slow on the Iris Xe laptop | Med | Measured in T12. If it takes more than ~1.5 h per hour of audio, switch to medium.en q5_0 (a release change, not a setting). |
-| Whisper invents text during silence or repeats itself | High | Built-in VAD, plus a code check that removes runs of repeated lines. The test recording has long pauses on purpose. |
-| Names misheard ("Marie" vs "Maria") | Med | Spelling hints via the prompt. The attendance list corrects close misspellings. Anything else becomes `[name?]`. |
-| Long meetings (3 h) and memory use | Low | The 16 kHz mono WAV of 3 h is about 350 MB on disk, and whisper streams it. Test a 3 h file once on CI. |
-| Store package size | Low | whisper-cli + DLLs + VAD model are about 20–30 MB. Checked in T10 against the spec's 30 MB limit. |
-| MSIX restrictions on running child programs | Low | It already works for llama-server, and the same pattern is used. |
+| Turbo too slow on the Iris Xe laptop | High | Measured first (T3c, Checkpoint 1), with the Vulkan build. Fallback model chosen from the measurements and put to Anthony. |
+| Building whisper.cpp with Vulkan on CI fails or is slow to set up | Med | Processor build works first (T3), so Phase 2 isn't blocked. The Vulkan build is its own slice (T3b). |
+| GitHub's Windows Server runner has no Media Foundation; installing it may need a restart | Med | First slice of T2 checks it. Plan B as in the architecture section. |
+| Windows "N" editions (Europe/Korea) have no Media Foundation unless the free Media Feature Pack is installed | Med | mfdecode reports it clearly, and the app says how to install the pack. .wav/.mp3 still work through whisper, and typed transcripts are unaffected. |
+| whisper invents text during silence or repeats itself | High | VAD, a repeated-line check, and a low-speech check after step 1 (fewer than ~20 words per audio minute stops with a plain message). Test clips with long pauses and with silence. |
+| Clean computer voices make accuracy look better than real room recordings | Med | A "room" copy of the test meeting is scored and reported. |
+| Elapsed-time markers read as meeting times | High | Markers never go to the minutes step (test). |
+| Meeting text leaking into logs through whisper's stdout | High | stdout to DEVNULL, filtered stderr, sentinel test. |
+| Memory on 8 GB / shared-graphics laptops | Med | whisper and llama-server never run at once. T12 records peak memory for a 1-hour recording, twice in one session, on the Iris Xe. |
+| Names misheard ("Marie" vs "Maria") | Med | Spelling hints with `--carry-initial-prompt`. The attendance list corrects close misspellings. Anything else becomes `[name?]`. |
+| A recording mostly in another language | Low | whisper's language detection on a few samples; a warning the user can continue past ("Version 1.1 is made for English recordings"). |
+| Recordings in the wrong order, or one from another meeting | Low | Number-aware sort (2 before 10). Each file's date and length shown in the Order dialog. |
+| Long meetings (3 h) | Low | About 690 MB of RAM for whisper, about 350 MB WAV on disk, free-space check. Tested once with a 3 h file on CI. |
+| Store package size | Low | whisper (cpu + vulkan) + VAD model + mfdecode, all packaged in T3d and checked against the spec's ~30 MB limit. If the Vulkan build pushes it over, Anthony chooses: accept it (criterion 10 reworded) or slim or drop the Vulkan build. |
+| A 1.0.x hotfix needed while audio is half built | Med | The audio switch is off in every build until T12. |
 
 ## Open questions
 
-None for Anthony right now. Technical choices still to be settled in T2/T3 are recorded in the risks above. If any of them needs a change to the spec (for example, no graphics-card speech engine in 1.1), I'll ask first.
+- **Fallback model:** asked at Checkpoint 1, with the speed-kit numbers, only if the Iris Xe is too slow with turbo.
+- **Success criterion 8:** reworded only if Media Foundation can't be used on CI (plan B); Anthony is asked first.
+- **Package size:** if the Vulkan build takes the package over ~30 MB at T3d, Anthony chooses: accept it (criterion 10 reworded), or slim or drop the Vulkan build.
