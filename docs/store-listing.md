@@ -83,12 +83,23 @@ PRIVATE BY DESIGN
 - The app collects nothing. The only internet use is downloading the AI model once.
 - Free and open source.
 
+HOW IT WAS MADE
+Designed and tested by Anthony Piscitelli, with much of the code written by Claude, Anthropic's AI
+coding assistant. Claude is not part of the app and never sees your meetings: the AI that writes your
+minutes runs on your computer.
+
 Always review AI-drafted minutes before approval. The app saves you the first draft; your board
 secretary stays in charge of the record.
 
 ### What's new in this version
 
-First release.
+First release: 1.0.58.0. For the next update (paste this into Partner Center):
+
+- Setup can add a desktop shortcut and pin the app to the Start menu.
+- A reminder to check attendance, motions, votes and names when the minutes are ready.
+- Acronyms with more than one meaning are never spelled out or guessed.
+- Names said in full are kept in full.
+- Your meetings still never leave your computer.
 
 ### Product features (one per line, up to 20)
 

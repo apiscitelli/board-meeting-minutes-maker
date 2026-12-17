@@ -162,6 +162,13 @@ python -m pytest tests
 
 The tests use stand-ins for the model and the engine, so they run without either. The Windows build on GitHub Actions also runs the real engine with a small model.
 
+## How it was made
+
+Anthony Piscitelli designed, directed and tested this project. Most of the code was written with
+**Claude** (Anthropic's AI coding assistant, through Claude Code), working under his direction; the
+commit history credits it on each change. Claude is a development tool only: it is not part of the
+app and never sees your meetings. The AI that writes your minutes is Qwen3, running on your computer.
+
 ## Licence
 
 Board Meeting Minutes Maker is free software: you can redistribute it and/or modify it under the terms of the
