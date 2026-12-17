@@ -25,8 +25,13 @@ An action item where it isn't clear that anyone firmly took the task on (for exa
 
 This version runs on **Windows** (10 or 11, 64-bit).
 
-*The Microsoft Store version will install with one click. Until then, the test version is a zip file;
-nothing else needs installing (no Python).*
+**Get it from the Microsoft Store: [Board Meeting Minutes Maker](https://apps.microsoft.com/detail/9P09JFJ35TF7).** It's free, installs with
+one click, updates itself, and needs no administrator rights. You need about **5 GB of free disk space**
+and at least **8 GB of memory**.
+
+### Test version (for developers)
+
+The latest build from GitHub is a zip file; nothing else needs installing (no Python).
 
 1. **Download the test version**: on GitHub, open **Actions → Windows build**, click the latest run with a
    green tick, and download **BoardMeetingMinutesMaker-Windows** at the bottom.
@@ -36,8 +41,9 @@ nothing else needs installing (no Python).*
 
 ## Running it
 
-Open the folder **Board Meeting Minutes Maker** and double-click **Board Meeting Minutes Maker.exe**.
-To make it easier to find, right-click it → *Show more options* → *Send to* → *Desktop (create shortcut)*.
+Store version: open **Board Meeting Minutes Maker** from the Start menu (setup can also add a desktop
+shortcut and pin it to Start). Test version: open the folder **Board Meeting Minutes Maker** and
+double-click **Board Meeting Minutes Maker.exe**.
 
 The test version is not yet signed, so the first time Windows may say **"Windows protected your PC"**.
 Click **More info**, then **Run anyway**. (The Microsoft Store version won't show this.)

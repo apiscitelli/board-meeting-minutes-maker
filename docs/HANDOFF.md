@@ -1,7 +1,7 @@
 # Handoff: where the project stands (2026-12-16)
 
 ## Latest status (16 Dec 2026)
-- **Version 1.0.58.0 submitted to the Microsoft Store** (package from Actions run 49813392469, commit 669b4f0), waiting for certification. It replaced the cancelled 1.0.53.0 submission, which had a bug: opening Meeting details made the window flicker and freeze at 125-175% Windows scaling (fixed with `wrap_to_own_width` in `minutes_app.py`; `tests/test_window_layout.py` guards it).
+- **Published in the Microsoft Store on 17 Dec 2026** (https://apps.microsoft.com/detail/9P09JFJ35TF7). Version 1.0.58.0 (package from Actions run 49813392469, commit 669b4f0), certified by Microsoft. It replaced the cancelled 1.0.53.0 submission, which had a bug: opening Meeting details made the window flicker and freeze at 125-175% Windows scaling (fixed with `wrap_to_own_width` in `minutes_app.py`; `tests/test_window_layout.py` guards it).
 - The repo is **public**; website and privacy policy are live on GitHub Pages (`site/`, `pages.yml`).
 - **Next: version 1.1, minutes from an audio recording.** Spec approved: `docs/SPEC-audio-input.md`. Plan and tasks: `tasks/plan.md`, `tasks/todo.md`. Nothing built yet; start with Phase 1 (T1 to T3) and stop at Checkpoint 1.
 - **Tests use made-up meetings only** (Anthony, 16 Dec 2026): real meetings are no longer used for testing, so no real-names list is needed. The rule still stands: nothing from real meetings ever goes in the repo.
