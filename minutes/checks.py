@@ -292,6 +292,43 @@ def _same_person(a: str, b: str) -> bool:
     return bool(wa & wb)
 
 
+# ------------------------------------------------------- conflicts of interest
+_CONFLICT_CALL = re.compile(
+    r"\b(?:conflicts?\s+of\s+interest|declar\w*\s+(?:of\s+)?(?:a\s+|any\s+)?(?:conflicts?|interests?)|"
+    r"(?:any|any\s+other)\s+conflicts?)\b", re.I)
+_CONFLICT_WORDS = re.compile(r"\b(?:conflict|interest|recuse|declar|step(?:ping)?\s+(?:out|away|back)|"
+                             r"leave the (?:room|meeting|call)|abstain|sit (?:this|that) one out)", re.I)
+
+
+def conflicts_asked(transcript: str) -> bool:
+    """True if the transcript mentions conflicts of interest at all (the chair asking, or someone declaring)."""
+    return bool(_CONFLICT_CALL.search(transcript or ""))
+
+
+_DECLARED = re.compile(
+    r"\bI\s+(?:need|have|want|must|should|would like|'?d like|wish)\s+to\s+declare\b|"
+    r"\bI\s+(?:have|'ve got)\s+(?:a|an)\s+(?:potential\s+|possible\s+|real\s+|perceived\s+)?conflict\b|"
+    r"\b(?:my|a)\s+conflict\s+(?:of interest\s+)?(?:on|with|regarding|about)\b|"
+    r"\bI'?(?:ll| will| should| need to| have to)\s+recuse\b", re.I)
+
+
+def check_conflicts(info, transcript: str) -> int:
+    """Keep only declarations backed by the transcript: the person is named there and their words are found.
+
+    Returns how many were removed."""
+    kept = []
+    for conflict in info.conflicts:
+        if (not is_generic(conflict.name) and name_in_text(conflict.name, transcript)
+                and conflict.quote and _CONFLICT_WORDS.search(conflict.quote)
+                and quote_supported(conflict.quote, transcript)):
+            kept.append(conflict)
+    removed = len(info.conflicts) - len(kept)
+    info.conflicts = kept
+    # Someone seems to have declared one, but none could be confirmed: don't write "None were declared".
+    info.conflicts_unclear = not kept and (removed > 0 or bool(_DECLARED.search(transcript or "")))
+    return removed
+
+
 # ------------------------------------------- agreements without a formal motion
 _MOTION_WORDS = re.compile(r"\b(?:motion|moved|seconded|resolved|resolution)\b", re.I)
 

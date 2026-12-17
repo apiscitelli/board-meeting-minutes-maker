@@ -41,6 +41,26 @@ def due_phrase(due: str) -> str:
     return f"by {due}"
 
 
+def conflict_sentences(info) -> list[str]:
+    """What the minutes say about conflicts of interest; empty when the subject never came up."""
+    sentences = []
+    for c in info.conflicts:
+        text = f"{c.name} declared a conflict of interest" + (f" regarding {c.item.strip(' .')}" if c.item else "")
+        if c.action == "left the meeting":
+            text += " and left the meeting for that item"
+        elif c.action == "did not vote":
+            text += " and did not vote on it"
+        sentences.append(text + ".")
+    if sentences:
+        return sentences
+    if info.conflicts_unclear:
+        return [f"Declarations of conflict of interest: {TBC}."]
+    return ["None were declared."] if info.conflicts_asked else []
+
+
+_CONFLICT_TITLE = re.compile(r"\bconflicts?\b|\bdeclarations?\s+of\s+(?:pecuniary\s+)?interest", re.I)
+
+
 def write_in_camera_docx(minutes: Minutes, path: str | Path) -> Path | None:
     """The separate, confidential document with the in-camera minutes (None if there are none)."""
     if not minutes.in_camera_sections:
@@ -114,6 +134,16 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
 
     # -------------------------------------------------------------- sections
     sections = list(minutes.sections)
+
+    # Conflicts of interest: in the agenda's own item if it has one, otherwise under the attendance.
+    conflicts = [] if confidential else conflict_sentences(info)
+    if conflicts:
+        spot = next((i for i, s in enumerate(sections) if _CONFLICT_TITLE.search(s.title)), None)
+        if spot is None:
+            _labelled(doc, "Conflicts of interest", " ".join(conflicts))
+        else:
+            sections[spot] = replace(sections[spot], paragraphs=conflicts, key_points=[], decisions=[],
+                                     check_no_motion=False)
     numbered_by_us = not minutes.used_agenda
 
     call_sentence = _call_to_order_sentence(minutes)

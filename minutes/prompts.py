@@ -71,10 +71,24 @@ CHUNK_SCHEMA = {
                 "present": _STR_LIST,
                 "regrets": _STR_LIST,
                 "guests": _STR_LIST,
+                "conflicts": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": _STR,
+                            "item": _STR,
+                            "action": {"type": "string",
+                                       "enum": ["left the meeting", "did not vote", "not stated"]},
+                            "quote": _STR,
+                        },
+                        "required": ["name", "item", "action", "quote"],
+                    },
+                },
             },
             "required": [
                 "date", "location", "chair", "recorder", "called_to_order_time",
-                "adjourned_time", "quorum", "present", "regrets", "guests",
+                "adjourned_time", "quorum", "present", "regrets", "guests", "conflicts",
             ],
         },
         "sections": {
@@ -132,6 +146,11 @@ meeting_info (leave a field empty, or the list empty, if this excerpt does not s
   Some transcripts label unidentified people as "Speaker 1", "Speaker 2" or "Unknown Speaker".
   Never list such labels as people. If the conversation makes clear who a labelled speaker is
   (for example "Thanks, Priya" right after they spoke), use that name; otherwise leave them out.
+- conflicts: only people who DECLARED a conflict of interest in this excerpt (for example "I need to declare
+  a conflict on the lease, my brother owns the building"). name: who declared it. item: the topic or agenda
+  item it was about. action: "left the meeting" if they left or stepped out for that item, "did not vote"
+  if they abstained or did not take part in the vote, otherwise "not stated". quote: their exact words.
+  The chair asking "Are there any conflicts?" is NOT a declaration. Leave the list empty if nobody declared.
 
 sections: one entry per {unit} discussed in this excerpt, in the order discussed.
 - key_points: short, factual bullet points of the discussion (reports given, figures quoted,

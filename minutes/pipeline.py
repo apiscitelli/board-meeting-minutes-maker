@@ -75,6 +75,14 @@ class Section:
 
 
 @dataclass
+class Conflict:
+    name: str
+    item: str = ""
+    action: str = ""  # "left the meeting", "did not vote" or ""
+    quote: str = ""
+
+
+@dataclass
 class MeetingInfo:
     date: str = ""
     location: str = ""
@@ -86,6 +94,10 @@ class MeetingInfo:
     present: list[str] = field(default_factory=list)
     regrets: list[str] = field(default_factory=list)
     guests: list[str] = field(default_factory=list)
+    # Declared conflicts of interest, and whether the chair asked for declarations at all.
+    conflicts: list[Conflict] = field(default_factory=list)
+    conflicts_asked: bool = False
+    conflicts_unclear: bool = False
 
 
 @dataclass
@@ -293,6 +305,11 @@ def generate_minutes(
     progress(0.99, "Checking names, figures and dates against the transcript...")
     _use_known_names(sections + in_camera_sections, info, speakers)
     counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "")
+    # Conflicts come from the open session only (in-camera parts are never sent to the model as open text).
+    info.conflicts_asked = checks.conflicts_asked(open_transcript)
+    dropped = checks.check_conflicts(info, open_transcript)
+    if dropped:
+        progress(0.99, f"  Left out {dropped} conflict of interest declaration(s) not found in the transcript.")
     no_motion = 0
     for section in sections + in_camera_sections:
         section.check_no_motion = (not (is_call_to_order(section.title) or is_adjournment(section.title))
@@ -1045,6 +1062,16 @@ def merge_info(info: MeetingInfo, data: dict) -> None:
     for name in ("present", "regrets", "guests"):
         values = [_clean(v) for v in (data.get(name) or []) if _clean(v)]
         setattr(info, name, merge_names(getattr(info, name), values))
+    for entry in data.get("conflicts") or []:
+        if not isinstance(entry, dict) or not _clean(entry.get("name")):
+            continue
+        action = _clean(entry.get("action"))
+        conflict = Conflict(_clean(entry.get("name")), _clean(entry.get("item")),
+                            action if action in ("left the meeting", "did not vote") else "",
+                            _clean(entry.get("quote")))
+        if not any(c.name.lower() == conflict.name.lower() and c.item.lower() == conflict.item.lower()
+                   for c in info.conflicts):
+            info.conflicts.append(conflict)
 
 
 _NOT_NAMES = {
