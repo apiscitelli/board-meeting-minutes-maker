@@ -10,10 +10,10 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md). Decisions made 17 Dec 
 Ships as a 1.0.x Store update together with the changes already on main.
 
 - [x] ~~Q1: "Received" vs "approved"~~ skipped (Anthony, 17 Dec 2026)
-- [ ] **Q2: Flag agreements made without a formal motion** (S)
-- [ ] **Q3: Conflict of interest declarations** (M)
-- [ ] **Q4: Keep the motion wording exact** (M)
-- [ ] **Q5: Flag sensitive matters discussed in open session** (M)
+- [x] **Q2: Flag agreements made without a formal motion** (S)
+- [x] **Q3: Conflict of interest declarations** (M)
+- [x] **Q4: Keep the motion wording exact** (M)
+- [x] **Q5: Flag sensitive matters discussed in open session** (M)
 - [ ] Checkpoint: baseline holds, green Windows build, Anthony tests, Store update
 
 ## Phase 1: Risky foundations

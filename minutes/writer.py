@@ -295,11 +295,11 @@ def _write_section_body(doc: Document, section: Section) -> None:
         else:
             texts = [notes]
     for text in texts:
-        doc.add_paragraph(text)
+        _add_text(doc.add_paragraph(), text)
     for motion in section.motions:
         _write_motion(doc, motion)
     for decision in bullets:
-        doc.add_paragraph(decision, style="List Bullet")
+        _add_text(doc.add_paragraph(style="List Bullet"), decision)
     for item in section.action_items:
         p = doc.add_paragraph()
         p.paragraph_format.left_indent = Inches(0.4)

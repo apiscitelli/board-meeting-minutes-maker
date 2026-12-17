@@ -53,3 +53,12 @@ def test_both_notes_together(tmp_path):
     minutes = Minutes("", "Board of Directors Meeting", MeetingInfo(), [section], False)
     texts = _texts(write_docx(minutes, tmp_path / "m.docx"))
     assert f"Agreed to seek legal advice. {NO_MOTION_NOTE} {SENSITIVE_NOTE}" in texts
+
+
+def test_notes_are_highlighted(tmp_path):
+    from docx.enum.text import WD_COLOR_INDEX
+    section = Section("6", "Staffing", paragraphs=["A grievance."], check_sensitive=True)
+    minutes = Minutes("", "Board of Directors Meeting", MeetingInfo(), [section], False)
+    doc = Document(str(write_docx(minutes, tmp_path / "m.docx")))
+    runs = [r for p in doc.paragraphs for r in p.runs if r.text == SENSITIVE_NOTE]
+    assert runs and runs[0].font.highlight_color == WD_COLOR_INDEX.YELLOW

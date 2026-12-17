@@ -1,6 +1,6 @@
 # Plan: Minutes quality improvements (next phase, before audio)
 
-Status: **planned, nothing built.** Decisions made by Anthony on 17 Dec 2026 (below). Start each item only when Anthony says go.
+Status: **Q2 to Q5 built and committed on 17 Dec 2026** (Anthony: build all four, then one test build and one Store update together with the changes already on main). Q1 skipped. Final real-model baseline run pending.
 This phase comes **before** version 1.1 audio (`tasks/plan.md`, `tasks/todo.md`), and ships as a 1.0.x
 Store update together with the changes already on main (desktop shortcut, Pin to Start, checking note,
 acronyms).
@@ -84,8 +84,8 @@ said, not a paraphrase.
 - **Slice 2:** match each minuted motion to the closest spoken one (the existing word-overlap helpers).
   On a clear match, use the spoken wording, tidied: filler words removed, capital letter, ending period.
   On an unclear match, keep the AI's wording. **Decided:** unclear matches keep the AI's wording with no note.
-- **Slice 3:** amendments. When an amendment carried, keep the final wording that was voted on, and add
-  "(as amended)".
+- **Slice 3 (as built):** amendments. In a section where an amendment was moved, the read-out wording isn't used at all
+  (it may be from before the amendment). Adding "(as amended)" automatically was left out as too risky.
 - **Slice 4:** a baseline run. The motion score must not drop. Compare readability on two test meetings
   and show Anthony before and after.
 

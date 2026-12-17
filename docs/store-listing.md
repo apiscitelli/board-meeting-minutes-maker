@@ -99,6 +99,9 @@ First release: 1.0.58.0. For the next update (paste this into Partner Center):
 - A reminder to check attendance, motions, votes and names when the minutes are ready.
 - Acronyms with more than one meaning are never spelled out or guessed.
 - Names said in full are kept in full.
+- Conflict of interest declarations are recorded.
+- Agreements made without a formal motion, and sensitive staff, legal or personal matters discussed in open session, are marked for you to check.
+- Motions read out word for word keep the exact words that were said.
 - Your meetings still never leave your computer.
 
 ### Product features (one per line, up to 20)

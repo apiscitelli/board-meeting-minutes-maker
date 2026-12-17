@@ -21,6 +21,12 @@ Anything the transcript doesn't make clear (e.g. who seconded a motion) is writt
 
 An action item where it isn't clear that anyone firmly took the task on (for example "maybe I'll look into it") is kept, not dropped, and marked **[confirm action item]** in yellow. Check it with the chair, then delete the mark or the item. Ideas that nobody took on ("we should…", "it would be good to…") are left out.
 
+The minutes also help with good governance:
+- **Conflicts of interest:** declarations are recorded (who, on what, and whether they left or didn't vote). "None were declared" is written only if the chair asked for declarations; if the subject never came up, nothing is written.
+- **Agreements without a motion** are marked **[check: agreed without a formal motion]**, so the chair can decide whether a formal motion is needed.
+- **Sensitive matters** (staff, legal or personal) discussed in open session are marked **[check: sensitive matter, should this have been in camera?]**. Nothing is moved or deleted.
+- **Motions read out word for word** ("I move that the board…") keep the exact words that were said.
+
 ## One-time setup
 
 This version runs on **Windows** (10 or 11, 64-bit).
