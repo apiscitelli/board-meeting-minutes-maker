@@ -93,7 +93,7 @@ secretary stays in charge of the record.
 
 ### What's new in this version
 
-First release: 1.0.58.0. For the next update (paste this into Partner Center):
+First release: 1.0.58.0. Update 1.0.75.0 (paste this into Partner Center):
 
 - Setup can add a desktop shortcut and pin the app to the Start menu.
 - A reminder to check attendance, motions, votes and names when the minutes are ready.
@@ -102,6 +102,7 @@ First release: 1.0.58.0. For the next update (paste this into Partner Center):
 - Conflict of interest declarations are recorded.
 - Agreements made without a formal motion, and sensitive staff, legal or personal matters discussed in open session, are marked for you to check.
 - Motions read out word for word keep the exact words that were said.
+- In-camera start and end times said in words ("It's seven twenty") are now recorded.
 - Your meetings still never leave your computer.
 
 ### Product features (one per line, up to 20)
