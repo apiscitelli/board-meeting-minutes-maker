@@ -49,6 +49,7 @@ class ActionItem:
 
 
 NO_MOTION_NOTE = "[check: agreed without a formal motion]"
+SENSITIVE_NOTE = "[check: sensitive matter, should this have been in camera?]"
 
 
 @dataclass
@@ -62,6 +63,8 @@ class Section:
     paragraphs: list[str] = field(default_factory=list)
     # Set when something was agreed without a formal motion: the writer adds a note to check it.
     check_no_motion: bool = False
+    # Set when an open-session item seems to touch a staff, legal or personal matter.
+    check_sensitive: bool = False
 
     @property
     def heading(self) -> str:
@@ -333,6 +336,16 @@ def generate_minutes(
     if no_motion:
         progress(0.99, f"  Marked {no_motion} section(s) {NO_MOTION_NOTE}: something was agreed "
                        "without a formal motion.")
+    sensitive = 0
+    for section in sections:  # open session only: in-camera parts are already private
+        if incamera.is_in_camera_title(section.title):
+            continue
+        text = "\n".join(section.key_points + section.paragraphs + section.decisions
+                         + [m.text for m in section.motions] + [a.task for a in section.action_items])
+        section.check_sensitive = bool(checks.sensitive_matter(text))
+        sensitive += section.check_sensitive
+    if sensitive:
+        progress(0.99, f"  Marked {sensitive} section(s) {SENSITIVE_NOTE}")
     to_confirm = sum(1 for s in sections for a in s.action_items if a.confirm)
     if to_confirm:
         progress(0.99, f"  Marked {to_confirm} action item(s) [confirm action item]: it was not clear "

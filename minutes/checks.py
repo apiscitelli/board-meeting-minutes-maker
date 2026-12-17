@@ -292,6 +292,28 @@ def _same_person(a: str, b: str) -> bool:
     return bool(wa & wb)
 
 
+# ------------------------------------------------ sensitive matters in open session
+_STAFF_MATTERS = (r"salar(?:y|ies)\s+(?:of|for)\b|pay\s+(?:raise|increase|cut)|discipline|disciplinary|"
+                  r"terminat(?:e|ed|ion)\b|\bfired\b|\bfiring\b|dismiss(?:al|ed)\b|severance|grievance|"
+                  r"performance (?:issues?|concerns?|problems?|improvement plan)|\bon probation\b|"
+                  r"complaints? (?:about|against) (?:a |an |our |the )?(?:staff|employee|volunteer|coordinator|"
+                  r"director|manager|executive director)")
+_LEGAL_MATTERS = (r"law ?suits?|\bsu(?:e|ed|ing)\b|litigation|legal action|legal advice|"
+                  r"lawyers? (?:advised|said|told|recommended|thinks|says)|lawyer's (?:advice|opinion)|"
+                  r"settlement|claim against|small claims|human rights (?:complaint|tribunal|claim)")
+_PERSONAL_MATTERS = (r"medical (?:condition|leave|information|records?)|diagnos(?:is|ed)|"
+                     r"health (?:condition|issues?|information)|mental health (?:leave|issues?)|"
+                     r"harass(?:ment|ed|ing)?|home address|personal information|criminal record|"
+                     r"police (?:report|check came back)")
+_SENSITIVE = re.compile(rf"\b(?:{_STAFF_MATTERS}|{_LEGAL_MATTERS}|{_PERSONAL_MATTERS})", re.I)
+
+
+def sensitive_matter(text: str) -> str:
+    """The first words suggesting a staff, legal or personal matter that may belong in camera, or ''."""
+    m = _SENSITIVE.search(text or "")
+    return m.group(0) if m else ""
+
+
 # ---------------------------------------------------- exact wording of motions
 _SPOKEN_MOTION = re.compile(
     r"\b(?:I|I'?d|I'?ll|I will|I would|I'?m going to|let me)\s+(?:like to\s+|want to\s+)?"

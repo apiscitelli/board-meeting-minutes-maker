@@ -12,7 +12,7 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
 from docx.shared import Inches, Pt, RGBColor
 
-from .pipeline import NO_MOTION_NOTE, Minutes, Motion, Section, is_adjournment, is_call_to_order
+from .pipeline import NO_MOTION_NOTE, SENSITIVE_NOTE, Minutes, Motion, Section, is_adjournment, is_call_to_order
 
 TBC = "[to be confirmed]"
 DRAFT_MARK = "DRAFT – subject to approval"
@@ -143,7 +143,7 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
             _labelled(doc, "Conflicts of interest", " ".join(conflicts))
         else:
             sections[spot] = replace(sections[spot], paragraphs=conflicts, key_points=[], decisions=[],
-                                     check_no_motion=False)
+                                     check_no_motion=False, check_sensitive=False)
     numbered_by_us = not minutes.used_agenda
 
     call_sentence = _call_to_order_sentence(minutes)
@@ -285,13 +285,15 @@ def _end(sentence: str) -> str:
 def _write_section_body(doc: Document, section: Section) -> None:
     texts = list(section.paragraphs)
     bullets = list(section.decisions) if section.decisions and not texts else []
-    if section.check_no_motion:
-        # One note at the end of the summary (or of the last decision when there is no summary).
+    notes = " ".join(note for note, on in ((NO_MOTION_NOTE, section.check_no_motion),
+                                           (SENSITIVE_NOTE, section.check_sensitive)) if on)
+    if notes:
+        # At the end of the summary (or of the last decision when there is no summary).
         target = texts if texts else bullets
         if target:
-            target[-1] = f"{target[-1]} {NO_MOTION_NOTE}"
+            target[-1] = f"{target[-1]} {notes}"
         else:
-            texts = [NO_MOTION_NOTE]
+            texts = [notes]
     for text in texts:
         doc.add_paragraph(text)
     for motion in section.motions:
