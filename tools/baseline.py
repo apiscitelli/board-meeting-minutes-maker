@@ -135,7 +135,8 @@ def run_one(client, meeting: dict, use_agenda: bool, out_dir: Path, settings: Se
     transcript = normalize_transcript(read_document(meeting["transcript"]))
     agenda = read_document(meeting["agenda"]) if (use_agenda and meeting["agenda"]) else None
     key = meeting["key"] or {}
-    settings = Settings(**{**settings.__dict__, "meeting_type": key.get("meeting_type", settings.meeting_type)})
+    settings = Settings(**{**settings.__dict__, "meeting_type": key.get("meeting_type", settings.meeting_type),
+                           **key.get("settings", {})})
     timed = TimedClient(client)
     label = f"{meeting['name']} ({'with agenda' if agenda else 'no agenda'})"
     print(f"\n=== {label}: {len(transcript.split()):,} words ===", flush=True)
@@ -145,8 +146,9 @@ def run_one(client, meeting: dict, use_agenda: bool, out_dir: Path, settings: Se
     seconds = time.monotonic() - start
     out_path = out_dir / f"Minutes - {meeting['name']} - {'agenda' if agenda else 'no agenda'}.docx"
     write_docx(minutes, out_path)
-    write_in_camera_docx(minutes, in_camera_path(out_path))
+    ic_path = write_in_camera_docx(minutes, in_camera_path(out_path)) if settings.in_camera_separate else None
     doc_text = docx_text(out_path)
+    ic_text = docx_text(ic_path) if ic_path else ""
     result = {
         "label": label,
         "name": meeting["name"],
@@ -165,7 +167,7 @@ def run_one(client, meeting: dict, use_agenda: bool, out_dir: Path, settings: Se
     }
     result["extracted"] = describe(minutes)
     if meeting["key"]:
-        result["score"] = score(result["extracted"], meeting["key"], doc_text, bool(agenda))
+        result["score"] = score(result["extracted"], meeting["key"], doc_text, bool(agenda), ic_text)
     print(f"  done in {fmt_time(seconds)}", flush=True)
     return result
 
@@ -232,7 +234,7 @@ def _assign(keys: list[dict], items: list[str]) -> dict[int, int]:
     return {k: j for j, k in owner_of.items()}
 
 
-def score(data, key: dict, doc_text: str, used_agenda: bool | None = None) -> dict:
+def score(data, key: dict, doc_text: str, used_agenda: bool | None = None, ic_text: str = "") -> dict:
     """Score extracted minutes (a Minutes object, or the dict saved in results.json) against a key."""
     if isinstance(data, Minutes):
         used_agenda = data.used_agenda
@@ -316,6 +318,11 @@ def score(data, key: dict, doc_text: str, used_agenda: bool | None = None) -> di
         # e.g. ["Conflict declared", ["Osei", "declared a conflict", "lease"]]: all words in one paragraph
         checks.append((label, any(all(w.lower() in para.lower() for w in words)
                                   for para in doc_text.split("\n")), ""))
+    if key.get("in_camera_includes"):
+        checks.append(("Separate in-camera document made", bool(ic_text), ""))
+    for label, words in key.get("in_camera_includes", []):
+        checks.append((label, any(all(w.lower() in para.lower() for w in words)
+                                  for para in ic_text.split("\n")), ""))
     if "max_motions" in key:
         checks.append((f"No more than {key['max_motions']} motions (no duplicates)",
                        len(motions) <= key["max_motions"], f"{len(motions)} found"))
@@ -333,7 +340,7 @@ def score(data, key: dict, doc_text: str, used_agenda: bool | None = None) -> di
     if key.get("present"):
         checks.append(("No one listed twice in attendance", not repeats, ", ".join(repeats)))
     leaks = [s for s in key.get("must_not_appear", []) if s.lower() in doc_text.lower()]
-    checks.append(("No generic speaker labels in the minutes", not leaks, ", ".join(leaks)))
+    checks.append(("Nothing in the minutes that must not be there", not leaks, ", ".join(leaks)))
 
     passed = sum(1 for _, ok, _ in checks if ok)
     return {

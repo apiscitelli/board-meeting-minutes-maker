@@ -47,7 +47,7 @@ def test_mistakes_are_caught():
     failed = " | ".join(result["failed"])
     assert "Motion seconder" in failed and "Motion result" in failed
     assert "No one wrongly listed in regrets" in failed
-    assert "generic speaker labels" in failed
+    assert "Nothing in the minutes that must not be there" in failed
     assert result["extra_motions"] == ["That staff buy new chairs"]
 
 
@@ -85,3 +85,13 @@ def test_unique_acronyms_are_not_flagged():
     assert "GFC = Garden Fence Committee, AGM" in note
     assert "more than one meaning" not in note
     assert "keep it in full" in note
+
+
+def test_in_camera_document_checks():
+    key = {"in_camera_includes": [["Motion in camera", ["warning", "course"]]]}
+    empty = Minutes("", "Board of Directors", MeetingInfo(), [], used_agenda=False)
+    ok = score(empty, key, "", False, "A written warning and the course were approved.")
+    assert ok["failed"] == []
+    missing = score(empty, key, "", False, "")
+    assert "Separate in-camera document made" in missing["failed"]
+    assert "Motion in camera" in missing["failed"]
