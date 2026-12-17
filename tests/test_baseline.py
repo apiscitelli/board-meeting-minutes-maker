@@ -95,3 +95,14 @@ def test_in_camera_document_checks():
     missing = score(empty, key, "", False, "")
     assert "Separate in-camera document made" in missing["failed"]
     assert "Motion in camera" in missing["failed"]
+
+
+def test_sensitive_flag_checks():
+    key = {"sensitive_expected": [["Salary flagged", ["salary"]]], "sensitive_not_expected": ["gala"]}
+    data = {"motions": [], "actions": [], "present": [], "regrets": [], "guests": [], "sections": [],
+            "chair": "", "recorder": "", "date": "", "called_to_order": "", "adjourned": "", "quorum": "",
+            "sensitive_flagged": ["4. Executive Director's Salary"]}
+    assert score(data, key, "", True)["failed"] == []
+    data["sensitive_flagged"] = ["10. Spring Fundraising Gala"]
+    failed = score(data, key, "", True)["failed"]
+    assert "Salary flagged" in failed and "Not flagged as sensitive: gala" in failed

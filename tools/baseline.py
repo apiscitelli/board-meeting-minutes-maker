@@ -323,6 +323,11 @@ def score(data, key: dict, doc_text: str, used_agenda: bool | None = None, ic_te
     for label, words in key.get("in_camera_includes", []):
         checks.append((label, any(all(w.lower() in para.lower() for w in words)
                                   for para in ic_text.split("\n")), ""))
+    flagged = [h.lower() for h in data.get("sensitive_flagged", [])]
+    for label, words in key.get("sensitive_expected", []):
+        checks.append((label, any(w.lower() in h for h in flagged for w in words), ""))
+    for word in key.get("sensitive_not_expected", []):
+        checks.append((f"Not flagged as sensitive: {word}", not any(word.lower() in h for h in flagged), ""))
     if "max_motions" in key:
         checks.append((f"No more than {key['max_motions']} motions (no duplicates)",
                        len(motions) <= key["max_motions"], f"{len(motions)} found"))
@@ -374,6 +379,7 @@ def describe(minutes: Minutes) -> dict:
         "called_to_order": info.called_to_order_time, "adjourned": info.adjourned_time, "quorum": info.quorum,
         "present": info.present, "regrets": info.regrets, "guests": info.guests,
         "sections": [s.heading for s in minutes.sections],
+        "sensitive_flagged": [s.heading for s in minutes.sections if s.check_sensitive],
         "motions": [{"section": s.heading, "text": m.text, "moved_by": m.moved_by, "seconded_by": m.seconded_by,
                      "result": m.result, "vote": m.vote_details} for s in minutes.sections for m in s.motions],
         "actions": [{"task": a.task, "owner": a.owner, "due": a.due, "confirm": a.confirm}
