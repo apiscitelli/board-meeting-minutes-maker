@@ -389,3 +389,20 @@ def test_not_a_closed_session(line):
                                           ("Members-Only Session", False), ("Board Development", False)])
 def test_nickname_agenda_titles(title, closed):
     assert incamera.is_in_camera_title(title) == closed
+
+
+def test_times_said_in_words():
+    from minutes.incamera import find_sessions
+    from minutes.readers import read_document
+    from minutes.transcripts import normalize_transcript
+    text = normalize_transcript(read_document(Path("tests/fixtures/synthetic/soccer_incamera.txt")))
+    sessions = find_sessions(text).sessions
+    assert len(sessions) == 1
+    assert (sessions[0].start_time, sessions[0].end_time) == ("7:20", "7:32")
+
+
+def test_spoken_numbers_that_are_not_times():
+    from minutes.incamera import _time_near
+    for line in ["Wen: It's two hundred dollars for the afternoon.", "Al: That's ten people.",
+                 "Al: We are at twelve members now."]:
+        assert _time_near([line], 0) == ""

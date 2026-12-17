@@ -97,11 +97,25 @@ def _said(line: str) -> str:
     return match.group(1) if match else line
 
 
+_CLOCK_START = re.compile(r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|quarter|"
+                          r"twenty|half)\b", re.I)
+_TIME_CUE = re.compile(r"\b(?:it'?s|it is|the time is|time is|at)\s+(?:now\s+)?(?=[a-z])", re.I)
+
+
 def _time_near(lines: list[str], index: int, span: int = 3) -> str:
+    """A clock time said near this line: "7:20", or in words after a cue ("It's seven twenty")."""
+    from .checks import _spoken_time  # avoid an import cycle at module load
     for line in lines[max(0, index - 1):index + span]:
-        match = _TIME.search(_said(line))
+        said = _said(line)
+        match = _TIME.search(said)
         if match:
             return match.group(0).strip()
+        for cue in _TIME_CUE.finditer(said):
+            rest = said[cue.end():cue.end() + 40].split(".")[0]
+            if _CLOCK_START.match(rest):  # the time must come right after the cue
+                spoken = _spoken_time(rest)
+                if spoken:
+                    return spoken
     return ""
 
 
