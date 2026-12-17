@@ -304,6 +304,20 @@ def generate_minutes(
 
     progress(0.99, "Checking names, figures and dates against the transcript...")
     _use_known_names(sections + in_camera_sections, info, speakers)
+    # Motions read out word for word ("I move that...") keep the words that were said.
+    spoken = checks.spoken_motions(transcript)
+    if spoken:
+        body = decision_body(settings.meeting_type)
+        exact = 0
+        for section in sections + in_camera_sections:
+            if any(re.search(r"\bamend", m.text, re.I) for m in section.motions):
+                continue  # the read-out wording may be from before an amendment
+            for motion in section.motions:
+                wording = checks.use_spoken_wording(motion.text, spoken, body)
+                exact += wording != motion.text
+                motion.text = wording
+        if exact:
+            progress(0.99, f"  Used the exact read-out wording for {exact} motion(s).")
     counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "")
     # Conflicts come from the open session only (in-camera parts are never sent to the model as open text).
     info.conflicts_asked = checks.conflicts_asked(open_transcript)
@@ -886,6 +900,18 @@ def _split_elections(sections: list[Section]) -> list[Section]:
 
 
 # ----------------------------------------------------------------- utilities
+def decision_body(meeting_type: str) -> str:
+    """Who makes the decisions at this kind of meeting, for motion wording ("That the board...")."""
+    kind = (meeting_type or "").lower()
+    if "committee" in kind:
+        return "the committee"
+    if any(w in kind for w in ("general", "members", "annual", "agm", "membership")):
+        return "the members"
+    if "board" in kind or "director" in kind:
+        return "the board"
+    return ""
+
+
 def is_call_to_order(title: str) -> bool:
     return bool(re.search(r"call(ed)? to order|opening|welcome", title, re.I))
 

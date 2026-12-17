@@ -292,6 +292,63 @@ def _same_person(a: str, b: str) -> bool:
     return bool(wa & wb)
 
 
+# ---------------------------------------------------- exact wording of motions
+_SPOKEN_MOTION = re.compile(
+    r"\b(?:I|I'?d|I'?ll|I will|I would|I'?m going to|let me)\s+(?:like to\s+|want to\s+)?"
+    r"(?:move|propose)\s+that\s+(?P<a>[^.?!]+)|"
+    r"\b(?:the|my)\s+motion\s+is\s+that\s+(?P<b>[^.?!]+)|"
+    r"\bbe it (?:therefore\s+)?resolved\s+that\s+(?P<c>[^.?!]+)", re.I)
+_FILLERS = re.compile(r",?\s*\b(?:um+|uh+|er|ah|you know|I think|I guess|sort of|kind of|basically|just)\b,?", re.I)
+_UNCLEAR_WORDS = re.compile(r"\b(?:it|they|them|this|these|those|that one|same|above|as discussed|what \w+ said)\b",
+                            re.I)
+_SPELLED_NUMBER = re.compile(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
+                             r"fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|"
+                             r"sixty|seventy|eighty|ninety|hundred|thousand|million)\b", re.I)
+
+
+def spoken_motions(transcript: str) -> list[str]:
+    """Motions as read out ("I move that...", "be it resolved that..."), as clean "That ..." sentences.
+
+    Wording that wouldn't stand on its own in the minutes is left out: it refers back to something
+    ("that they be approved"), spells out numbers ("two thousand one hundred dollars"), or is very short."""
+    found = []
+    for m in _SPOKEN_MOTION.finditer(transcript or ""):
+        words = next(g for g in (m.group("a"), m.group("b"), m.group("c")) if g)
+        words = re.sub(r"\s+", " ", _FILLERS.sub("", words)).strip(" ,;:-")
+        if len(words.split()) < 6 or _UNCLEAR_WORDS.search(words) or _SPELLED_NUMBER.search(words):
+            continue
+        found.append(f"That {words}.")
+    return found
+
+
+def use_spoken_wording(motion_text: str, spoken: list[str], body: str = "") -> str:
+    """The read-out wording of this motion if one clearly matches, otherwise the minuted wording unchanged.
+
+    body is who decides ("the board", "the committee"): "That we renew..." becomes "That the board renew...".
+    If 'we' can't be replaced, the minuted wording is kept."""
+    mine = _motion_stems(motion_text)
+    if len(mine) < 3:
+        return motion_text
+    scored = []
+    for candidate in spoken:
+        theirs = _motion_stems(candidate)
+        shared = len(mine & theirs)
+        scored.append((min(shared / len(mine), shared / max(1, len(theirs))), shared, candidate))
+    scored.sort(reverse=True)
+    if not scored or scored[0][0] < 0.6 or scored[0][1] < 3:
+        return motion_text
+    if len(scored) > 1 and scored[1][0] >= scored[0][0] - 0.15 and scored[1][2] != scored[0][2]:
+        return motion_text  # two read-out motions look alike: not a clear match
+    best = scored[0][2]
+    if re.match(r"That we\b", best):
+        if not body:
+            return motion_text
+        best = re.sub(r"^That we\b", f"That {body}", best)
+    if re.search(r"\b(?:we|our|us|I|my|me)\b", best[5:]):
+        return motion_text  # still talks in the first person
+    return best
+
+
 # ------------------------------------------------------- conflicts of interest
 _CONFLICT_CALL = re.compile(
     r"\b(?:conflicts?\s+of\s+interest|declar\w*\s+(?:of\s+)?(?:a\s+|any\s+)?(?:conflicts?|interests?)|"
