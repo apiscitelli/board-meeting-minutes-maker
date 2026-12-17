@@ -292,6 +292,27 @@ def _same_person(a: str, b: str) -> bool:
     return bool(wa & wb)
 
 
+# ------------------------------------------- agreements without a formal motion
+_MOTION_WORDS = re.compile(r"\b(?:motion|moved|seconded|resolved|resolution)\b", re.I)
+
+
+def agreed_without_motion(decisions: list[str], motion_texts: list[str]) -> bool:
+    """True if a decision is not just a restatement of one of the section's motions.
+
+    The writer then asks the secretary to check whether it needed a formal motion."""
+    motions = [_motion_stems(m) for m in motion_texts if m.strip()]
+    for decision in decisions:
+        if not decision.strip() or _MOTION_WORDS.search(decision):
+            continue
+        stems = _motion_stems(decision)
+        if not stems:
+            continue
+        if any(len(stems & m) >= max(2, len(stems) // 2) for m in motions):
+            continue
+        return True
+    return False
+
+
 # ------------------------------------------------------- tabled main motions
 _TABLING = re.compile(r"\b(?:table|tabled|tabling|postpone|postponed|defer|deferred|refer|referred)\b", re.I)
 _TABLING_WORDS = _motion_stems("table tabled tabling postpone postponed defer deferred refer referred next "

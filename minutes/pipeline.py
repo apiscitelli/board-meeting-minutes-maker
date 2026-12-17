@@ -48,6 +48,9 @@ class ActionItem:
     confirm: bool = False  # unclear whether anyone firmly took it on: the minutes ask the secretary to check
 
 
+NO_MOTION_NOTE = "[check: agreed without a formal motion]"
+
+
 @dataclass
 class Section:
     number: str
@@ -57,6 +60,8 @@ class Section:
     decisions: list[str] = field(default_factory=list)
     action_items: list[ActionItem] = field(default_factory=list)
     paragraphs: list[str] = field(default_factory=list)
+    # Set when something was agreed without a formal motion: the writer adds a note to check it.
+    check_no_motion: bool = False
 
     @property
     def heading(self) -> str:
@@ -288,6 +293,15 @@ def generate_minutes(
     progress(0.99, "Checking names, figures and dates against the transcript...")
     _use_known_names(sections + in_camera_sections, info, speakers)
     counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "")
+    no_motion = 0
+    for section in sections + in_camera_sections:
+        section.check_no_motion = (not (is_call_to_order(section.title) or is_adjournment(section.title))
+                                   and checks.agreed_without_motion(section.decisions,
+                                                                    [m.text for m in section.motions]))
+        no_motion += section.check_no_motion
+    if no_motion:
+        progress(0.99, f"  Marked {no_motion} section(s) {NO_MOTION_NOTE}: something was agreed "
+                       "without a formal motion.")
     to_confirm = sum(1 for s in sections for a in s.action_items if a.confirm)
     if to_confirm:
         progress(0.99, f"  Marked {to_confirm} action item(s) [confirm action item]: it was not clear "

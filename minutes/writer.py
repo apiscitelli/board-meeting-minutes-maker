@@ -12,7 +12,7 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_COLOR_INDEX
 from docx.shared import Inches, Pt, RGBColor
 
-from .pipeline import Minutes, Motion, Section, is_adjournment, is_call_to_order
+from .pipeline import NO_MOTION_NOTE, Minutes, Motion, Section, is_adjournment, is_call_to_order
 
 TBC = "[to be confirmed]"
 DRAFT_MARK = "DRAFT – subject to approval"
@@ -253,13 +253,21 @@ def _end(sentence: str) -> str:
 
 
 def _write_section_body(doc: Document, section: Section) -> None:
-    for text in section.paragraphs:
+    texts = list(section.paragraphs)
+    bullets = list(section.decisions) if section.decisions and not texts else []
+    if section.check_no_motion:
+        # One note at the end of the summary (or of the last decision when there is no summary).
+        target = texts if texts else bullets
+        if target:
+            target[-1] = f"{target[-1]} {NO_MOTION_NOTE}"
+        else:
+            texts = [NO_MOTION_NOTE]
+    for text in texts:
         doc.add_paragraph(text)
     for motion in section.motions:
         _write_motion(doc, motion)
-    if section.decisions and not section.paragraphs:
-        for decision in section.decisions:
-            doc.add_paragraph(decision, style="List Bullet")
+    for decision in bullets:
+        doc.add_paragraph(decision, style="List Bullet")
     for item in section.action_items:
         p = doc.add_paragraph()
         p.paragraph_format.left_indent = Inches(0.4)
