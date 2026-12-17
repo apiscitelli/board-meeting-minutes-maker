@@ -293,7 +293,8 @@ def _same_person(a: str, b: str) -> bool:
 
 
 # ------------------------------------------------ sensitive matters in open session
-_STAFF_MATTERS = (r"salar(?:y|ies)\s+(?:of|for)\b|pay\s+(?:raise|increase|cut)|discipline|disciplinary|"
+_STAFF_MATTERS = (r"salar(?:y|ies)\s+(?:of|for)\b|pay\s+(?:raise|increase|cut)|"
+                  r"[a-z]+'s (?:salary|pay|wages?|compensation)\b|salary (?:increase|raise|adjustment|cut)s?\b|discipline|disciplinary|"
                   r"terminat(?:e|ed|ion)\b|\bfired\b|\bfiring\b|dismiss(?:al|ed)\b|severance|grievance|"
                   r"performance (?:issues?|concerns?|problems?|improvement plan)|\bon probation\b|"
                   r"complaints? (?:about|against) (?:a |an |our |the )?(?:staff|employee|volunteer|coordinator|"
@@ -303,8 +304,13 @@ _LEGAL_MATTERS = (r"law ?suits?|\bsu(?:e|ed|ing)\b|litigation|legal action|legal
                   r"settlement|claim against|small claims|human rights (?:complaint|tribunal|claim)")
 _PERSONAL_MATTERS = (r"medical (?:condition|leave|information|records?)|diagnos(?:is|ed)|"
                      r"health (?:condition|issues?|information)|mental health (?:leave|issues?)|"
-                     r"harass(?:ment|ed|ing)?|home address|personal information|criminal record|"
-                     r"police (?:report|check came back)")
+                     r"harass(?:ment|ed|ing)?|home address|personal information|"
+                     r"inappropriate (?:comments?|touching|behaviou?r|conduct)|"
+                     r"unwanted (?:comments?|touching|contact|advances)|"
+                     r"sexual (?:harassment|comments?|misconduct|assault)|"
+                     r"criminal (?:record|conviction|charges?)|convicted (?:of|for)\b|convictions? for\b|"
+                     r"(?:fraud|theft|assault|prior|previous|past|impaired driving|drug) convictions?\b|"
+                     r"police (?:report|check (?:came back|showed|revealed|found|flagged))")
 _SENSITIVE = re.compile(rf"\b(?:{_STAFF_MATTERS}|{_LEGAL_MATTERS}|{_PERSONAL_MATTERS})", re.I)
 
 

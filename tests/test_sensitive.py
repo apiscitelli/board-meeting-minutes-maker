@@ -17,6 +17,11 @@ from minutes.writer import write_docx
     "A volunteer reported harassment at the warehouse.",
     "The salary of the executive director was discussed.",
     "Staff shared a client's medical condition.",
+    "That the Executive Director's salary be increased to $68,000 effective April 1.",
+    "The committee recommended a salary increase for the program manager.",
+    "A volunteer reported inappropriate comments and unwanted touching by another volunteer.",
+    "One applicant's police check showed a 2018 fraud conviction.",
+    "The applicant has a criminal record.",
 ])
 def test_sensitive_matters_are_found(text):
     assert checks.sensitive_matter(text)
@@ -30,6 +35,9 @@ def test_sensitive_matters_are_found(text):
     "Jennifer raised concerns about the furnace.",
     "The mental health first aid workshop was well attended.",
     "Tyler sent regrets because he is sick.",
+    "The salaries and benefits line is on budget.",
+    "All new volunteers must complete a police check before starting.",
+    "The board spoke with conviction about the new strategic plan's goals.",
 ])
 def test_ordinary_business_is_not_flagged(text):
     assert not checks.sensitive_matter(text)
