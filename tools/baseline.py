@@ -312,6 +312,10 @@ def score(data, key: dict, doc_text: str, used_agenda: bool | None = None) -> di
         checks.append(("Quorum recorded", any(q in info.quorum.lower() for q in key["quorum_contains"]), ""))
     for name in key.get("elected", []):
         checks.append((f"Election recorded: {name}", name.lower() in doc_text.lower(), ""))
+    for label, words in key.get("doc_includes", []):
+        # e.g. ["Conflict declared", ["Osei", "declared a conflict", "lease"]]: all words in one paragraph
+        checks.append((label, any(all(w.lower() in para.lower() for w in words)
+                                  for para in doc_text.split("\n")), ""))
     if "max_motions" in key:
         checks.append((f"No more than {key['max_motions']} motions (no duplicates)",
                        len(motions) <= key["max_motions"], f"{len(motions)} found"))

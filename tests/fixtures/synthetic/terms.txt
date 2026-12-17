@@ -1,0 +1,24 @@
+# NAMES AND ACRONYMS (optional)
+#
+# Under NAMES:, type the names your transcripts tend to get wrong (people, organizations,
+# places), spelled the way they should appear in the minutes. One per line.
+# Under ACRONYMS:, type your acronyms, one per line, with their meaning after = if you like.
+# For example:
+#
+#     NAMES:
+#     Jennifer Adeyemi
+#     Brightline Studio
+#
+#     ACRONYMS:
+#     MLS = Maplewood Literacy Society
+#     ED = Executive Director
+#
+# Lines starting with # are ignored. Save the file; every later run uses it.
+# This file stays on your computer: it is never uploaded or added to GitHub.
+# ------------------------------------------------------------------------------------------
+
+NAMES:
+
+
+ACRONYMS:
+
