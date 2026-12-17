@@ -148,10 +148,9 @@ The Qwen3 4B model is by the Qwen team, under the Apache 2.0 licence.
 
 ## Submission options
 
-- **Restricted capability (runFullTrust) explanation:** "Desktop app (Python/Tkinter) packaged as
-  MSIX. Full trust is needed to start the bundled local AI engine (llama.cpp) as a child process on
-  the user's own computer. No data leaves the computer; the only network use is a one-time download
-  of the AI model, which the user starts."
+- **Restricted capability (runFullTrust) explanation** (fits the box): "Desktop app packaged as MSIX.
+  Full trust is needed to start the bundled local AI engine (llama.cpp) on the user's own computer. No
+  meeting data leaves the computer; the only network use is a one-time model download."
 - **Notes for certification:** "To test: start the app, follow the setup (it downloads a 2.5 GB AI
   model from huggingface.co and tests the computer for about a minute), then drag
   the sample files from https://github.com/apiscitelli/board-meeting-minutes-maker/tree/main/examples
