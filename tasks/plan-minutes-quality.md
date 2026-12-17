@@ -1,6 +1,6 @@
 # Plan: Minutes quality improvements (next phase, before audio)
 
-Status: **Q2 to Q5 built and committed on 17 Dec 2026** (Anthony: build all four, then one test build and one Store update together with the changes already on main). Q1 skipped. Final real-model baseline run pending.
+Status: **Q2 to Q5 built and committed on 17 Dec 2026** (Anthony: build all four, then one test build and one Store update together with the changes already on main). Q1 skipped. Final real-model baseline run done 17 Dec 2026 (Qwen3 4B, results in `docs/baseline-results/q2-q5/report.md`): AGM 98%, October board 88% (its transcript and answer key grew since the last saved run, so not directly comparable; the misses are the same kind as before: action owners and a tabled motion), finance committee 92% (was 78%), garden 89%, Zoom board 100%, new in-camera meeting with no agenda 97% (nothing confidential leaked into the open minutes; separate in-camera document correct), new sensitive-matters meeting 100% (all six flagged, no false flags). Fix from the run: in-camera times said in words are now recorded.
 This phase comes **before** version 1.1 audio (`tasks/plan.md`, `tasks/todo.md`), and ships as a 1.0.x
 Store update together with the changes already on main (desktop shortcut, Pin to Start, checking note,
 acronyms).
