@@ -4,6 +4,18 @@ Plan: [plan.md](plan.md) · Spec: [../docs/SPEC-audio-input.md](../docs/SPEC-aud
 
 Standing checks for every task: `python3 -m pytest -q` passes, `python3 -m pyflakes` is clean on touched files, the real-names scan of the staged diff is clean, and nothing from real meetings is used.
 
+## Phase Q (next, before audio): Minutes quality
+
+Plan: [plan-minutes-quality.md](plan-minutes-quality.md). **Ask Anthony before starting each item.**
+Ships as a 1.0.x Store update together with the changes already on main.
+
+- [ ] **Q1: "Received" vs "approved"** (S)
+- [ ] **Q2: Flag agreements made without a formal motion** (S)
+- [ ] **Q3: Conflict of interest declarations** (M)
+- [ ] **Q4: Keep the motion wording exact** (M)
+- [ ] **Q5: Flag sensitive matters discussed in open session** (M)
+- [ ] Checkpoint: baseline holds, green Windows build, Anthony tests, Store update
+
 ## Phase 1: Risky foundations
 
 - [ ] **T1: Made-up test recordings** (S)
