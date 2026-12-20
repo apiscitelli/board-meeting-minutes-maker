@@ -1,10 +1,11 @@
 # Tasks: Minutes from an audio recording (v1.1)
 
 Plan: [plan.md](plan.md) · Spec: [../docs/SPEC-audio-input.md](../docs/SPEC-audio-input.md)
-Revised 17 Dec 2026 after a verified four-way review (see the plan's "Decisions added on 17 Dec 2026").
+Revised 17 Dec 2026 after a verified four-way review (see the plan's "Decisions added on 17 Dec 2026"), and again on 20 Dec 2026 after a final review that checked the plan against the code.
 
 **Standing checks for every slice:**
 - `python3 -m pytest -q` passes, and `python3 -m pyflakes` is clean on the files touched.
+- Window tests run with `xvfb-run -a python3.12 -m pytest` (python3 here has no tkinter, so plain `pytest` **skips** them; a skipped test doesn't count as passed).
 - The Windows build on main stays green.
 - The audio switch is off in the Store package.
 - Each slice is committed on its own.
@@ -26,31 +27,38 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 
 - [ ] **T0: Audio feature switch** (S)
   - Acceptance:
-    - `minutes/features.py` has `AUDIO = False`; `MEETING_MINUTES_AUDIO=1` turns it on.
-    - The packaged self-test report prints `audio: off` or `audio: on`.
+    - `minutes/features.py` has `AUDIO = False`. It is turned on in two ways only:
+      - `MEETING_MINUTES_AUDIO=1` when running **from source** (developers, tests, the command line). A frozen (packaged) build ignores it, so nobody can switch on half-built audio in a Store copy.
+      - `tools/build_app.py --audio-preview` writes `AUDIO_PREVIEW = True` into the generated, git-ignored `minutes/_build.py`, which `features.py` reads. Used only for the Checkpoint 3 preview (T7e).
+    - The switch hides the audio parts of the window and Setup and turns off the `[name?]` rule. The command line, `tools/baseline.py` and the self-test's whisper check accept audio either way; Checkpoint 2 runs are made with the switch on.
+    - The packaged self-test report prints `audio: off` or `audio: on`. CI fails if the Store package's self-test doesn't print `audio: off`.
     - `docs/release.md` says builds from main are safe to upload as 1.0.x while the switch is off.
-  - Verify: a test that with the switch off the main window, file picker types and Setup match 1.0.x. The CI log shows `audio: off`.
-  - Files: `minutes/features.py`, `minutes/selftest.py`, `tests/test_features.py`, `docs/release.md`
+  - Verify:
+    - **Before changing any code**, save the 1.0.x screen texts from commit 41643e2 to `tests/fixtures/ui_1_0.json`: the main window, Meeting details, More options, About and each Setup page, plus the file picker and drag-and-drop file types. The test compares against this file with the switch off.
+    - The CI log shows `audio: off`.
+  - Files: `minutes/features.py`, `minutes/selftest.py`, `tools/build_app.py`, `tests/test_features.py`, `tests/fixtures/ui_1_0.json`, `docs/release.md`, `.github/workflows/windows.yml`
 
 ## Phase 1: Risky foundations
 
 - [ ] **T1: Made-up test recordings** (S)
   - Acceptance:
     - `tools/make_test_audio.py` uses Piper voices (one per speaker) to read made-up meeting scripts, with pauses and an in-camera part.
+    - **Voices: only ones whose licence allows publishing and shipping the clips:** `en_US-libritts_r` or `en_GB-vctk` (CC BY 4.0, one speaker ID per person), `en_US-joe` (CC0), `en_US-kristin` (public domain). **Never** lessac, ryan, hfc_*, alan or any other non-commercial or all-rights-reserved voice, the non-English clip included. Pin each voice file (Hugging Face revision plus SHA-256). List voices, licences and attribution in `tests/fixtures/audio/README.txt`, and in `THIRD_PARTY_LICENSES.md` for anything that ships (the `examples/` sample in T11). piper-tts itself is GPL and only a developer tool; it is never packaged.
     - **Committed** in `tests/fixtures/audio/`:
       - ~30 s clips as .wav, .mp3 and .m4a;
+      - a ~90 s clip (mp3, about 0.35 MB) in which an unusual made-up name (e.g. "Siobhan Okafor") is **first said after 60 s**, for the spelling-hint check in T3;
       - a two-part .mp3 pair;
       - a near-silent clip;
       - a short non-English clip;
       - a clip where the recorder stops for the in-camera part (one file, and as two files split there).
-    - **Built by the script, not committed:**
-      - a 10-minute speed clip;
-      - the 20-minute meeting, with its typed transcript and `key.json` under the same name;
-      - a 60-minute meeting for Anthony's timing;
+    - **Built by the script, not committed** (into the git-ignored `tests/fixtures/audio/generated/`):
+      - a 10-minute speed clip (`--speed-clip`: 16 kHz WAV from Piper alone, no ffmpeg, so **CI can build it** for the speed kit; joining copies of a committed clip with Python's `wave` module is fine too, since whisper's speed doesn't depend on the words);
+      - the 20-minute meeting;
+      - a 60-minute meeting for Anthony's timing (also WAV from Piper alone, so CI can build it for the T7e preview download);
       - `--room` copies (echo, noise, lower level) made with ffmpeg on the developer machine.
-  - Verify: the clips play. The committed total is under 2 MB. The script runs again from scratch.
-    - The 20-minute meeting's typed transcript and key (small text) **are** committed as `tests/fixtures/synthetic/audio_meeting.*`, for the like-for-like score. Generated audio goes in a git-ignored folder (`tests/fixtures/audio/generated/`), never in `tests/fixtures/synthetic/`.
-  - Files: `tools/make_test_audio.py`, `tests/fixtures/audio/*`, `tests/fixtures/synthetic/audio_meeting.*`, `.gitignore`
+    - The 20-minute meeting's typed transcript and key (small text) **are** committed, in their **own folder** `tests/fixtures/audio_meeting/` (not `tests/fixtures/synthetic/`, so the typed baseline stays comparable with `docs/baseline-results/q2-q5/report.md`). The script copies both next to the generated audio, so the baseline tool finds the key beside the recording (T5e).
+  - Verify: `ffprobe` reads every clip; durations and sample rates go in `tests/fixtures/audio/manifest.json`. The committed total is under 2 MB. The script runs again from scratch.
+  - Files: `tools/make_test_audio.py`, `tests/fixtures/audio/*`, `tests/fixtures/audio_meeting/*`, `.gitignore`
   - Depends on: T0
 
 - [ ] **T2: Windows decoder helper (mfdecode)** (M)
@@ -58,7 +66,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - A workflow step runs `Install-WindowsFeature Server-Media-Foundation`, prints whether a restart is needed, and checks that `mfplat.dll` loads.
     - If it fails, use plan B (see the plan).
   - Acceptance:
-    - `mfdecode --info` prints duration and date per file.
+    - `mfdecode --info` prints duration and date per file. "Date" means the recording date from the file's metadata (e.g. Windows "Media created" or the MP4 creation time), falling back to the modified date, because a phone recording copied to a PC gets the copy date as its modified date.
     - `mfdecode a b -o out.wav` writes 16 kHz mono 16-bit WAV, joined in order.
     - An unreadable file, or a missing Media Foundation (Windows "N" editions), gives its own exit code.
     - `minutes/audio.py`:
@@ -66,14 +74,15 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
       - the WAV goes in the data folder and is deleted in a `finally`;
       - leftovers are removed at startup;
       - a free-space check runs before decoding.
-  - Verify: a CI step builds it with MSVC and decodes every fixture, with durations within 0.5 s. Unit tests use a fake helper on Linux.
+  - Verify: a CI step builds it with MSVC and decodes every fixture, with durations within 0.5 s of `manifest.json`. Unit tests use a fake helper on Linux.
   - Files: `tools/mfdecode/mfdecode.cpp`, `tools/mfdecode/build.bat`, `minutes/audio.py`, `tests/test_audio.py`, `.github/workflows/windows.yml`
   - Depends on: T1
 
 - [ ] **T3: Speech engine wrapper, processor build** (M)
   - Acceptance:
-    - **Fetching:** `tools/fetch_engine.py` fetches a pinned whisper.cpp **b-release** (`whisper-bin-x64` or `whisper-blas-bin-x64`, whichever times faster) into `engine/whisper/cpu`, with its own SHA-256 and `keep()` rule. It also fetches the pinned Silero VAD model and the tiny test model.
-    - **Linux:** `tools/build_whisper_linux.sh` builds the same tag. `tests/fake_engine/fake_whisper.py` gives progress, JSON and a hang mode.
+    - **Fetching:** `tools/fetch_engine.py` fetches the pinned whisper.cpp **b-release** `whisper-bin-x64.zip` (e.g. b5907, SHA-256 of the zip) into `engine/whisper/cpu`. Its `keep()` takes only `whisper-cli.exe`, `whisper.dll`, `ggml*.dll` and the licence (not `llama.dll`, `SDL2.dll` or `whisper-server.exe`). **Not the BLAS build:** it carries a 51 MB `libopenblas.dll` and would break the ~30 MB package limit on its own. The pinned Silero VAD model goes in `engine/whisper/vad/` and ships.
+    - **Test models never ship:** anything under `engine/` is packaged (`build_app.py` copies the whole folder), so the tiny test model (`ggml-tiny-q5_1.bin`, multilingual, 32 MB) goes in `build/test-models/` (here) or `$RUNNER_TEMP` (CI), fetched with a new `fetch_engine.py --test-models` option.
+    - **Linux:** `tools/build_whisper_linux.sh` builds the same tag into `build/whisper-linux/` (or unpacks the release's `whisper-bin-ubuntu-x64.tar.gz`) and prints the line to set `MEETING_MINUTES_WHISPER_DIR` (new, named like `MEETING_MINUTES_ENGINE_DIR`, which only finds llama-server). `speech.py` looks in `engine/whisper/<backend>/` or that folder. `tests/fake_engine/fake_whisper.py` gives progress, JSON and a hang mode.
     - **Running:** `minutes/speech.py` runs whisper-cli with:
       - `-t <physical cores>`, `-l en`, `--vad -vm`;
       - `--prompt` plus `--carry-initial-prompt`, capped at ~150 tokens;
@@ -87,16 +96,18 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - **Speed:** it reports a speech speed (seconds per audio minute) for the time estimate.
   - Verify:
     - On Linux, the tiny model transcribes the 30 s clip and contains the motion's words.
-    - A name said late in the clip is spelled from the hint.
+    - The ~90 s clip: the name first said after 60 s is spelled from the hint **with** `--carry-initial-prompt`; as a control, check it without the flag too. (A 30 s clip is one window, where the hint always applies, so it would prove nothing.)
     - Cancel test.
-    - A sentinel test: text whisper prints never reaches any log or the support report.
-    - On CI Windows, the same check runs with the downloaded build, and llama-server still starts after both fetches.
+    - A sentinel test: the sentinel goes in what fake_whisper prints **and** in the Who attended / Names hint, and never reaches `app.log`, `engine.log` or the support report. The whisper command line is never logged (it holds the names).
+    - On CI Windows, a step **after** "Download the pinned engine builds" runs the same check with the downloaded build (today's Tests step runs before the download), and llama-server still starts after both fetches.
   - Files: `tools/fetch_engine.py`, `tools/build_whisper_linux.sh`, `minutes/speech.py`, `minutes/engine.py`, `tests/test_speech.py`, `tests/fake_engine/fake_whisper.py`
   - Depends on: T1
 
 - [ ] **T3b: Vulkan (graphics-card) build of whisper.cpp on CI** (M)
   - Acceptance:
-    - A CI job installs the Vulkan SDK and builds whisper-cli with Vulkan from the same pinned tag into `engine/whisper/vulkan`.
+    - A **separate** CI job (cached on tag plus SDK version, so the main job stays under its 60-minute limit) installs the Vulkan SDK from LunarG the way llama.cpp's workflow does, and builds whisper-cli with Vulkan from the same pinned tag into `engine/whisper/vulkan`.
+    - It is configured like whisper.cpp's own Windows release job, plus Vulkan: `cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_VULKAN=ON -DWHISPER_SDL2=OFF`. A default build tunes itself to GitHub's processor (possibly AVX-512) and can crash on laptops without it; the app would hide this by falling back, and the speed kit would wrongly report Vulkan as failing.
+    - The folder has `ggml-vulkan.dll` and the `ggml-cpu-*.dll` variants (checked in CI).
     - `speech.py` tries Vulkan first, then the processor. The choice is remembered in a new `speech_backend` entry in `SAVED_FIELDS` (`minutes_app.py`), the same way `engine_backend` is.
   - Verify: the build runs on every push (cached). The runner has no graphics card, so it is tested to fall back to the processor there. The Vulkan run itself is checked by Anthony's speed kit.
   - Files: `.github/workflows/windows.yml`, `tools/fetch_engine.py`, `minutes/speech.py`, `minutes_app.py`, `tests/test_speech.py`
@@ -104,27 +115,30 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 
 - [ ] **T3c: Speed kit for Anthony** (S)
   - Acceptance:
-    - CI uploads a small zip with whisper-cli (cpu and vulkan), the 10-minute made-up clip and `time-speech.bat`.
-    - The .bat downloads turbo (and medium.en / small.en for comparison) from Hugging Face, checks the SHA-256 and prints "minutes per hour of audio" for each model and engine.
+    - CI builds the 10-minute clip (`tools/make_test_audio.py --speed-clip`; `pip install piper-tts`, pinned voices, cached) and uploads a small zip as **`BoardMeetingMinutesMaker-Speed-kit`** with whisper-cli (cpu and vulkan), the clip and `time-speech.bat`.
+    - The download is kept: `retention-days: 90`, and the "Delete older test downloads" step skips the Speed-kit and Audio-preview names (its "private repo storage" comment is updated: the repo has been public since 16 Dec).
+    - The .bat downloads exact model files from the official whisper.cpp repo on Hugging Face (pinned revision, SHA-256 checked): `ggml-large-v3-turbo-q5_0.bin` (574,041,195 bytes), and for comparison `ggml-medium-q5_0.bin` (539 MB) and `ggml-small-q5_1.bin` (190 MB). These are the multilingual files: the `.en` ones of the same size can't detect another language, which would switch off the "mostly in another language" warning.
+    - It prints "minutes per hour of audio" for each model and engine, with the thread count and build, and saves the results to a .txt (no meeting content) that Anthony pastes into the chat.
     - It needs only a double-click and runs unattended.
-    - The thread count and build are printed with every result.
+    - **Plain steps for Anthony** (in the chat and in `docs/hardware-results.md`): GitHub, Actions, the latest green "Windows build" run, Artifacts, download Speed-kit (signed in to GitHub), unzip, double-click `time-speech.bat`, then "More info" and "Run anyway" (the files aren't signed, so SmartScreen asks once).
   - Verify: it runs on the CI runner (processor only). The results go in `docs/hardware-results.md`.
-  - Files: `tools/speed_kit/time-speech.bat`, `.github/workflows/windows.yml`, `docs/hardware-results.md`
+  - Files: `tools/speed_kit/time-speech.bat`, `tools/make_test_audio.py`, `.github/workflows/windows.yml`, `docs/hardware-results.md`
   - Depends on: T3, T3b
 
 - [ ] **T3d: Packaging core** (S)
   - Acceptance:
-    - `build_app.py` and `make_msix.py` copy `engine/whisper/`, the VAD model and `mfdecode.exe`, with the switch still off. (mfdecode is packaged here, not in T10, because the app tasks and the Checkpoint 3 preview need it.)
-    - The packaged self-test transcribes the 30 s clip with the tiny model, before and after the MSIX install.
-    - The package size is shown in the log.
-    - The whisper.cpp and Silero licences are added to `THIRD_PARTY_LICENSES.md`.
-  - Verify: the CI Windows build passes. If the size grows more than ~30 MB (spec criterion 10), ask Anthony: accept the larger package (and reword the criterion), or slim or drop the Vulkan build.
-  - Files: `tools/build_app.py`, `tools/make_msix.py`, `minutes/selftest.py`, `THIRD_PARTY_LICENSES.md`
+    - whisper-cli and its DLLs, the VAD model and `mfdecode.exe` all sit under `engine/` (`engine/whisper/{cpu,vulkan}/`, `engine/whisper/vad/`, `engine/mfdecode/`). `build_app.py` already copies the whole `engine/` folder and `make_msix.py` the whole program folder, so no new copy code is needed; anything outside `engine/` is not packaged. The switch stays off. (mfdecode is packaged here, not in T10, because the app tasks and the Checkpoint 3 preview need it.)
+    - whisper.cpp and mfdecode are built with the static Visual C++ runtime (`CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`, `/MT`). A CI step (`dumpbin /dependents`) fails if they import `VCRUNTIME140` or `MSVCP140`: the runner has those DLLs, so the self-test can't catch it, but a PC without the redistributable would.
+    - The packaged self-test transcribes the 30 s clip with the tiny model (from the test-models folder, not the package), before and after the MSIX install.
+    - The size log lists each added folder, so any overrun is traced to the right part.
+    - The whisper.cpp and Silero licences are added to `THIRD_PARTY_LICENSES.md`, with the full texts as `licenses/whisper.cpp-MIT.txt` and `licenses/silero-vad-MIT.txt` (the file promises full texts in `licenses/`).
+  - Verify: the CI Windows build passes. If the size grows more than ~30 MB (spec criterion 10), ask Anthony, showing which folder caused it: accept the larger package (and reword the criterion) or slim that part. The Vulkan build stays (his 17 Dec decision) unless he says otherwise.
+  - Files: `tools/fetch_engine.py`, `tools/mfdecode/build.bat`, `minutes/selftest.py`, `.github/workflows/windows.yml`, `THIRD_PARTY_LICENSES.md`, `licenses/`
   - Depends on: T2, T3, T3b
 
 ### Checkpoint 1: show Anthony
 - [ ] Anthony runs the speed kit on his PC and on the Iris Xe laptop. The results go in `docs/hardware-results.md`, with a plain pass/fail line.
-- [ ] If the laptop needs more than ~1.5 h per hour of audio with turbo, ask him one question about the fallback model, with the numbers.
+- [ ] If the laptop needs more than ~1.5 h per hour of audio with turbo, ask him one question about the fallback model, with the numbers. (Only multilingual files are offered, so the other-language warning keeps working.)
 - [ ] Media Foundation on CI: works, or plan B (ask before rewording success criterion 8).
 - [ ] The packaged self-test with whisper passes.
 
@@ -132,7 +146,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 
 - [ ] **T4: Speech model download** (S)
   - Acceptance:
-    - A `WHISPER_TURBO` ModelInfo (or the model chosen at Checkpoint 1): URL, size, SHA-256.
+    - A `WHISPER_TURBO` ModelInfo for `ggml-large-v3-turbo-q5_0.bin` (or the file chosen at Checkpoint 1): URL at a pinned Hugging Face revision, size, SHA-256 (checked on download).
     - The existing per-model download, resume and load-from-file are reused.
     - A free-space check (~0.7 GB) runs before downloading.
     - A licence row (MIT, downloaded, not shipped) is added.
@@ -145,21 +159,23 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - `Settings.attendees` is added; it is not in `SAVED_FIELDS`.
     - The typed list sets Present. Regrets and guests come from the transcript. A listed person heard sending regrets moves to Regrets.
     - For typed transcripts, speakers not on the list stay and are marked `[to be confirmed]`.
-    - Close misspellings of listed names are corrected throughout, reusing `names.canonical` / `match_known`.
-    - The typed list **skips** the `checks.check_attendance` filter: that filter drops anyone who never spoke, which would remove listed attendees. `check_attendance` stays for model-extracted names when no list was typed.
-    - The command line gets `--attendees "A, B; C"`, and `tools/baseline.py` reads `<name>.attendees.txt` if present, so the rules can be tested end to end before the app field exists.
-  - Verify: unit tests for each rule, the empty list and a typed transcript. A real-AI baseline run on the typed meetings shows no drop.
-  - Files: `minutes/pipeline.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/__main__.py`, `tools/baseline.py`, `tests/test_attendees.py`
+    - Close misspellings of listed names are corrected throughout, reusing `names.canonical` / `match_known` for two-word names. `match_known` matches a one-word name only when it is exact, so a **new one-word fuzzy match** is added against the typed list: similar spelling, same first letter, and only when exactly one listed person matches.
+    - The typed list **skips** the `checks.check_attendance` filter. That filter keeps only people who spoke or are named in an attendance line ("present", "welcome", "joined" and similar) and drops the rest, which would remove listed attendees who never spoke. It stays for model-extracted names when no list was typed.
+    - **No list typed, recording:** Present follows the spec (`[to be confirmed]`, plus names clearly said as present, with the list still marked to be confirmed). Today `writer.py` prints whatever `check_attendance` kept with no marker, so a recording's list would look complete.
+    - The command line gets `--attendees "A, B; C"`, and `tools/baseline.py` reads `<name>.attendees.txt` if present, so the rules can be tested end to end before the app field exists. `find_meetings` skips `.attendees.` files (like `.agenda.` files) and attaches each to the meeting with the same name.
+  - Verify: unit tests for each rule, the empty list and a typed transcript. Marie → Maria, Jon → John, and no change when two listed names are equally close. The no-list recording case, with made-up text. A real-AI baseline run on the typed meetings shows no drop.
+  - Files: `minutes/pipeline.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/writer.py`, `minutes/__main__.py`, `tools/baseline.py`, `tests/test_attendees.py`, `tests/test_baseline.py`
   - Depends on: T0
 
 - [ ] **T5a: The `[name?]` rule for unlabelled transcripts** (S)
   - Acceptance:
     - A prompt rule.
-    - `keep_name` / `keep_motion_name` keep returning blanks, because a blank is what triggers the `lines.find_mover` / `find_seconder` fallback that recovers names actually heard. **After** all the fill-in steps in `checks.verify`, any mover, seconder or owner still blank becomes `[name?]`.
-    - A name must appear in the transcript (spelling variants allowed). The Who attended list only corrects the spelling of a name that was said; it never makes an unsaid name stand.
+    - **Text from a recording is always treated as unlabelled.** Today any short phrase before a colon is read as a speaker: "Okay everyone, it's 7:30, I move..." gives the mover "Okay everyone, it's 7", and "The motion reads:" / "Next item:" become speakers in Present and the names note (checked on 20 Dec). For recordings, `checks.resolve_speaker_labels`, `names.tidy_speakers` and `pipeline.detect_speakers` are skipped, and `checks._Lines` gets a flag so no line is read as "Name: text". Typed transcripts keep today's behaviour.
+    - `keep_name` / `keep_motion_name` keep returning blanks, because a blank is what triggers the fallback in `checks.verify` (the `checks._Lines` object `lines`: `find_mover`, then `find_seconder` only if a mover was found, and `speaker_of` for "I'll..." owners) that recovers names actually heard.
+    - **A new check after `checks.verify`, against the transcript only (never the agenda)**, blanks any mover, seconder, action owner, chair or recorder whose **full** name was not said (a spelling variant of the full name counts). Today `verify` checks the transcript **plus the agenda**, and one matching word is enough. Anything still blank becomes `[name?]`. The Who attended list only corrects the spelling of a name that was said; it never makes an unsaid name stand.
     - It is off unless the audio switch is on.
-  - Verify: unit test with an invented mover. A baseline run on the typed meetings shows no change for labelled transcripts.
-  - Files: `minutes/prompts.py`, `minutes/checks.py`, `minutes/writer.py`, `tests/test_name_rule.py`
+  - Verify: unit tests with made-up text: an invented mover; "Okay everyone, it's 7:30, I move that we approve the budget" gives mover `[name?]`; "The motion reads: ..." and "Next item: ..." add nobody to Present or the names note; an owner named only in the agenda gives `[name?]`; "Maria Gonzalez" when only "Maria" was said gives `[name?]`. A baseline run on the typed meetings shows no change for labelled transcripts.
+  - Files: `minutes/prompts.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/pipeline.py`, `minutes/writer.py`, `tests/test_name_rule.py`
   - Depends on: T6
 
 - [ ] **T5b: Recording → minutes from the command line** (M)
@@ -173,7 +189,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - The minutes engine is never running while whisper runs.
   - Verify:
     - The 30 s clip with the tiny model gives minutes on Linux.
-    - With markers present and no time spoken, the in-camera, call-to-order and adjournment times are `[time to be confirmed]`, never a marker value.
+    - With markers present and no time spoken, the in-camera times are `[time to be confirmed]` and the call-to-order and adjournment times are `[to be confirmed]` (today's wording), never a marker value.
     - The silence and non-English clips give their messages.
   - Files: `minutes/__main__.py`, `minutes/pipeline.py`, `tests/test_audio_pipeline.py`
   - Depends on: T3, T4, T5a (T2 for .m4a and several files)
@@ -182,8 +198,9 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
   - Acceptance:
     - The transcript is saved as `Transcript - <minutes name>.txt` beside the minutes, named after the minutes so it also works for several recordings.
     - It never overwrites; it adds " (2)". The " (n)" naming in `minutes_app.py` moves into a shared helper in `writer.py`, used by the app and the command line; the command line stops overwriting the minutes too.
-  - Verify: unit tests for naming and no overwrite, in the app and on the command line.
-  - Files: `minutes/__main__.py`, `minutes/writer.py`, `minutes_app.py`, `tests/test_audio_pipeline.py`
+    - **Loading it again works:** `transcripts.normalize_transcript` drops `[h:mm:ss]` marker lines and leading markers for every transcript. Today a re-loaded saved transcript keeps them and `incamera` reads them as times (checked on 20 Dec: a marker became the in-camera start time).
+  - Verify: unit tests for naming and no overwrite, in the app and on the command line. A saved transcript with markers and no spoken times, loaded as a typed transcript, gives no marker value as an in-camera, call-to-order or adjournment time (test in `tests/test_in_camera.py`).
+  - Files: `minutes/__main__.py`, `minutes/writer.py`, `minutes/transcripts.py`, `minutes_app.py`, `tests/test_audio_pipeline.py`, `tests/test_in_camera.py`
   - Depends on: T5b
 
 - [ ] **T5d: Keep and reuse a partial transcript** (S)
@@ -197,10 +214,10 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 
 - [ ] **T5e: The baseline tool scores recordings** (S)
   - Acceptance:
-    - `tools/baseline.py` accepts audio files (and numbered parts) next to a `<name>.key.json`.
+    - `tools/baseline.py` accepts audio files (and numbered parts) next to a `<name>.key.json`; it is run on `tests/fixtures/audio/generated/`, where T1's script puts the key and typed transcript beside the recordings.
     - It times speech and minutes separately.
     - It scores against the same key as the typed version and shows the two scores side by side.
-  - Verify: `tests/test_baseline.py`. A run on the 20-minute meeting (clean and room).
+  - Verify: `tests/test_baseline.py`. A run on the 20-minute meeting (clean and room). Record a fresh typed baseline before T5a, so later "no drop" runs compare like with like.
   - Files: `tools/baseline.py`, `tests/test_baseline.py`
   - Depends on: T5b
 
@@ -232,8 +249,8 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 - [ ] **T7c: "Who attended" field** (S)
   - Acceptance:
     - The field is in Meeting details with the helper text from the plan.
-    - It is not remembered between meetings and is hidden with the switch off.
-  - Verify: an xvfb test.
+    - It is not remembered between meetings and is hidden with the switch off. Leaving it out of `SAVED_FIELDS` is not enough, because the app stays open between meetings: the field is added to `_clear_meeting_fields`, which empties the meeting's fields after minutes are saved.
+  - Verify: an xvfb test: after minutes are saved the field is empty, and after a restart it is empty.
   - Files: `minutes_app.py`, `tests/test_app_audio.py`
   - Depends on: T6, T7a
 
@@ -287,9 +304,18 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
   - Files: `minutes_app.py`, `minutes/pipeline.py`, `tests/test_app_audio.py`, `tests/test_in_camera.py`
   - Depends on: T9a, T5c
 
+- [ ] **T7e: Audio preview download** (S)
+  - Acceptance:
+    - CI builds a second program folder with `tools/build_app.py --audio-preview` (T0) and uploads it as **`BoardMeetingMinutesMaker-Audio-preview`** (`retention-days: 90`, skipped by the cleanup step), with the 60-minute made-up recording (built on CI as in T1) and a short one.
+    - It is the **program-folder zip, not the MSIX**: nothing is installed, so Anthony's Store copy is untouched (the test MSIX has the same identity and would replace it). It keeps its own data folder, so Setup's "load the model from a file" is used for the AI model.
+    - The Store package is still built without the flag, and CI checks its self-test prints `audio: off`.
+  - Verify: the preview's self-test prints `audio: on`; the Store package's prints `audio: off`.
+  - Files: `tools/build_app.py`, `.github/workflows/windows.yml`
+  - Depends on: T9b
+
 ### Checkpoint 3: show Anthony
 - [ ] Screenshots of each new screen.
-- [ ] An "audio preview" test install (the switch turned on at build time, a separate CI download; the Store package keeps the switch off) for Anthony's PC, with a short made-up recording. If plan B was used, .m4a/.mp3 decoding is checked here too.
+- [ ] The T7e audio preview on Anthony's PC, with a short made-up recording, and plain download steps as for the speed kit. Tell him first that it runs from a folder and leaves his Store copy alone. If plan B was used, .m4a/.mp3 decoding is checked here too.
 
 ## Phase 4: Ship
 
@@ -301,7 +327,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - A 3-hour file is tested once on CI.
   - Verify: the CI Windows build passes. The package size is in the log.
   - Files: `tools/build_app.py`, `tools/make_msix.py`, `minutes/selftest.py`, `.github/workflows/windows.yml`
-  - Depends on: T9b
+  - Depends on: T9b, T7e
 
 - [ ] **T11: Privacy wording and Store texts** (S)
   - Acceptance:
@@ -321,10 +347,10 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 - [ ] **T12: Confirm timing, switch on, release** (S)
   - Acceptance:
     - Anthony runs the 60-minute made-up recording once on each computer with the preview build and reads the "took N min" line. It is recorded with peak memory (two runs in one session on the Iris Xe) in `docs/hardware-results.md`.
-    - The audio switch is turned on and the version bumped to 1.1.
+    - The audio switch is turned on and the version bumped to 1.1. Store versions then become `1.1.<run number>.0` (they come from `minutes.__version__`); `docs/release.md` is updated to say so.
     - The spec is folded into MVP_SPEC.md, and the delta is marked implemented.
   - Verify: the timings are recorded, and the Store package is built from the final commit with `audio: on`.
-  - Files: `docs/hardware-results.md`, `minutes/features.py`, `minutes/__init__.py`, `docs/MVP_SPEC.md`, `docs/SPEC-audio-input.md`
+  - Files: `docs/hardware-results.md`, `minutes/features.py`, `minutes/__init__.py`, `docs/release.md`, `docs/MVP_SPEC.md`, `docs/SPEC-audio-input.md`
   - Depends on: T10, T11
 
 ### Checkpoint 4: release

@@ -1,6 +1,6 @@
 # Spec Delta: Minutes from an audio recording — V1.1
 
-Status: approved (Anthony, 16 Dec 2026). Revised 17 Dec 2026 after a verified review; Anthony's decisions are unchanged except where marked 17 Dec.
+Status: approved (Anthony, 16 Dec 2026). Revised 17 Dec 2026 after a verified review, and on 20 Dec 2026 to match how the code really reads names and times; Anthony's decisions are unchanged except where marked 17 Dec.
 
 Original spec: [MVP_SPEC.md](MVP_SPEC.md). This delta covers only what changes; everything else (privacy, licence, Store-only, no Advanced section, in-camera rules, English only) is inherited unchanged.
 
@@ -44,22 +44,22 @@ User story: *As a volunteer secretary with a recording from my phone, I drag the
 ### 2. First audio use: speech model download
 - The first time a recording is picked and the speech model isn't installed, the app says: *"To turn recordings into text on this computer, the app needs a one-time download of the speech model (about 0.6 GB). Your recording is never uploaded."* It offers **Download now** and **Cancel**.
 - The download works like the AI model download: it resumes, is checked against a fixed SHA-256 and shows progress. It is listed in Setup and in the About box (with its size and location) and is removed on uninstall.
-- Model: **Whisper large-v3-turbo, q5_0** (about 574 MB) from the official whisper.cpp model repo on Hugging Face (MIT licence), English forced. Speed is measured early on Anthony's PC and the Iris Xe laptop (17 Dec). If it's too slow, the fallback is chosen from those measurements (medium.en is about the same size and not reliably faster; small.en is 190 MB but less accurate), and Anthony is asked first. Either change is made in a release, not as a user setting.
+- Model: **Whisper large-v3-turbo, q5_0** (about 574 MB) from the official whisper.cpp model repo on Hugging Face (MIT licence), English forced. Speed is measured early on Anthony's PC and the Iris Xe laptop (17 Dec). If it's too slow, the fallback is chosen from those measurements (medium is about the same size and not reliably faster; small is 190 MB but less accurate; only multilingual files, so the other-language warning keeps working), and Anthony is asked first. Either change is made in a release, not as a user setting.
 - Under ▸ Advanced on that page, the user can load the speech model from a file, the same way as the AI model.
 
 ### 3. Turning speech into text
 - Bundled **whisper.cpp** (`whisper-cli.exe`, MIT) is pinned to a b-numbered release and checked by SHA-256 in `tools/fetch_engine.py`, like llama-server. It uses the same graphics-card-then-processor choice: Vulkan first, then the processor. whisper.cpp publishes no Windows Vulkan build, so the Vulkan build is made on GitHub from the same pinned source (Anthony, 17 Dec). The minutes AI and whisper never run at the same time, to save memory.
 - The audio is decoded to 16 kHz mono on the computer with **Windows' built-in Media Foundation** (no bundled ffmpeg).
 - Progress shows two stages: **"Turning the recording into text (step 1 of 2)"**, then the existing minutes steps. Each stage has a time estimate, one overall estimate is shown, and Cancel works in both stages.
-- Output is one sentence per line. The saved transcript also has timestamps every few minutes (`[0:15:00]`) to help the secretary check it. They are kept out of the minutes step and are never used as meeting times: meeting times come only from times said aloud.
+- Output is one sentence per line. The saved transcript also has timestamps every few minutes (`[0:15:00]`) to help the secretary check it. They are kept out of the minutes step and are never used as meeting times, also when a saved transcript is loaded again later: meeting times come only from times said aloud.
 - After the speech step, if almost no speech was found (fewer than about 20 words per minute of audio), the app stops with a plain message ("Very little speech was found in this recording. Is it the right file?") and keeps the transcript. If the recording seems to be mostly in another language, a warning says version 1.1 is made for English recordings; the user can continue.
 - The decoded audio and the speech engine's working files are kept in the app's data folder and deleted as soon as the speech step ends, whether it succeeded, was cancelled or failed. Free disk space is checked first.
-- The existing transcript clean-up and agenda matching then run on this text unchanged.
+- The existing transcript clean-up and agenda matching then run on this text, which is always treated as unlabelled: no line is read as "Name: text", so a phrase such as "The motion reads:" never becomes a speaker.
 
 ### 4. Names without speaker labels
 - **New optional field** in Meeting details: **"Who attended (optional)"**, a comma- or semicolon-separated box, with a short note: "Who attended: today's attendance. Names (More options): spellings to use every time." It is not remembered between meetings, because attendance changes. **It is used for typed transcripts too**: it fills in the attendance list and helps correct misspelled names.
 - The prompt rule for unlabelled transcripts is: use a person's name for a mover, seconder, action-item owner or attendee **only** when the name is said in the recording; otherwise write `[name?]`.
-- The code checks this. Any mover, seconder or owner that doesn't appear in the transcript text (allowing for spelling variants) is replaced with `[name?]`.
+- The code checks this. Any mover, seconder, owner, chair or recorder whose full name doesn't appear in the transcript text (allowing for spelling variants; the agenda doesn't count) is replaced with `[name?]`.
 - Attendance in the minutes: the typed list sets who was present. Regrets and guests still come from the recording or transcript, and a listed person heard sending regrets moves to Regrets. For typed transcripts, speakers not on the list are kept and marked `[to be confirmed]`. If no list was typed, attendance is `[to be confirmed]`, plus any names clearly said as present.
 - Names and acronyms already saved in More options are passed to the speech engine as a hint, so they are spelled correctly.
 

@@ -170,7 +170,7 @@ Boards often go "in camera" (closed session). The app always looks for in-camera
 
 - Unit tests: VTT parsing, in-camera detection/removal, provider layer against the fake server, download resume and checksum, time estimate.
 - Regression: the `tests/fixtures/` transcripts must still produce valid minutes after every prompt change.
-- **Hardware check** before Store submission: at least three Windows laptops — one with no graphics card and 8 GB RAM, one ordinary 16 GB laptop, one with a graphics card. Record time per hour of meeting for each in `docs/hardware-results.md` and use the numbers in the quick-start guide.
+- *(Dropped 16 Dec 2026: Anthony's PC and the Iris Xe laptop only; no quick-start guide. 1.1's hardware check is success criterion 9 of `docs/SPEC-audio-input.md`, on those two computers.)* ~~**Hardware check** before Store submission: at least three Windows laptops — one with no graphics card and 8 GB RAM, one ordinary 16 GB laptop, one with a graphics card. Record time per hour of meeting for each in `docs/hardware-results.md` and use the numbers in the quick-start guide.~~
 
 ## 14. Out of scope for the MVP
 
@@ -203,7 +203,7 @@ Stop and check in with Anthony at the end of each step.
   - Checked against Partner Center (Product identity page) on 15 Dec 2026: all match. Store deep link and web URL become available once the app is live.
 - DONE: recordings, French, a web version and the 8B model confirmed out of the MVP.
 - DONE: app icon chosen (changed 15 Dec 2026 because D2 looked like a save icon: a tilted page of minutes with a gold padlock on a round blue background, #1D4ED8 and #FBBF24). Source `assets/icon.svg`; `assets/icon.ico` and PNGs for the window; Store tile sizes are made from the SVG in step 8.
-- DONE: Anthony's PC has Intel graphics only (no separate card). It is the test machine for the Vulkan path on integrated graphics, the most common non-profit case; a laptop with an NVIDIA/AMD card is still needed in step 10.
+- DONE: Anthony's PC has Intel graphics only (no separate card). It is the test machine for the Vulkan path on integrated graphics, the most common non-profit case; ~~a laptop with an NVIDIA/AMD card is still needed in step 10~~ (dropped 16 Dec 2026).
 - DONE (15 Dec 2026): new repo `apiscitelli/board-meeting-minutes-maker` with one clean starting commit. TO DO: Anthony deletes the old
   `apiscitelli/meeting-minutes` repo (and withdraws the GitHub Support purge request, now not needed), makes the new repo public
   when ready, then switches on GitHub Pages for the privacy policy (step 9): Settings, Pages, Source "GitHub Actions".
