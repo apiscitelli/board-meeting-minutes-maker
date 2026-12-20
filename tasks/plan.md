@@ -37,13 +37,14 @@ A typed transcript skips steps 1 and 2.
 
   T12 turns it on in the release commit. Any 1.0.x hotfix before then is built from main with the switch off; this is safe and is tested.
 - **Speech engine: `whisper-cli.exe`** from a pinned whisper.cpp **b-numbered release** (e.g. b5907; the vX.Y.Z tags have no binaries), checked by SHA-256 in `tools/fetch_engine.py`.
-  - **Processor build:** the release's `whisper-bin-x64.zip` (not the BLAS zip, which adds a 51 MB `libopenblas.dll`).
+  - **Processor build:** the release's `whisper-bin-x64.zip` (not the BLAS zip, which adds a 51 MB `libopenblas.dll`). b-releases are now made only by hand, so the pin stays.
   - **Vulkan build:** made on CI in its own cached job with the Vulkan SDK, MSVC and CMake, from the same pinned tag, configured like whisper.cpp's own Windows release (`GGML_NATIVE=OFF`, `GGML_BACKEND_DL=ON`, `GGML_CPU_ALL_VARIANTS=ON`) plus `GGML_VULKAN=ON`, so it doesn't depend on GitHub's processor.
-  - **Runtime:** whisper.cpp and mfdecode are built with the static Visual C++ runtime, and CI checks they don't need `VCRUNTIME140.dll`.
+  - **Runtime:** whisper.cpp's programs need the Visual C++ and OpenMP runtime DLLs (`MSVCP140`, `VCRUNTIME140`, `VCRUNTIME140_1`, `VCOMP140`). They are copied next to them in each whisper folder (app-local, allowed by Microsoft), and CI checks every imported DLL is present or part of Windows. mfdecode is built with `/MT`.
   - **Folders:** `engine/whisper/cpu`, `engine/whisper/vulkan` and `engine/whisper/vad`, kept apart from llama.cpp, because both ship `ggml*.dll` files with the same names. Each folder gets its own `keep()` rule. Everything under `engine/` is packaged, so test models are kept elsewhere (`build/test-models/`).
   - **Command:** `-t <physical cores>` (whisper defaults to 4 threads), `-l en`, `-oj -of <data folder>/speech/<run>`, `--print-progress`.
+  - **Language check:** with `-l en` whisper never detects the language, so a short `-dl` run on a few ~30 s excerpts checks it first. This needs a multilingual model.
   - **Process:** it runs as a child process with the existing job-object/kill-with-parent code, moved into a small shared helper.
-- **Log privacy.** whisper-cli prints the transcript on stdout, so stdout is sent to DEVNULL. Only `progress = N%` and error lines from stderr are kept. The text is read only from the JSON file, which is then deleted. The whisper command line is never logged, because the hint holds names. A test puts a sentinel phrase in what a fake whisper prints and in the names hint, and checks it never reaches any log or the support report.
+- **Log privacy.** whisper-cli prints the transcript on stdout, so stdout is sent to DEVNULL. From stderr only the progress number is kept; error text is never stored (it quotes the file path, which can hold the user's name or the meeting's subject), and failures map to fixed codes. The text is read only from the JSON file, which is then deleted. The whisper command line is never logged, because the hint holds names. A test puts a sentinel phrase in what a fake whisper prints, in the names hint and in the recording's file name, and checks it never reaches any log or the support report.
 - **Decoding.** `mfdecode.exe`, a small C++ helper (AGPL-3.0-or-later like the app, SPDX header), built on CI with MSVC on Media Foundation's Source Reader.
   - `mfdecode --info <files>` prints each file's duration and date.
   - `mfdecode <files> -o out.wav` writes 16 kHz mono 16-bit WAV, joined in order.
@@ -81,7 +82,7 @@ A typed transcript skips steps 1 and 2.
   - **Minutes speed:** stage-1 time is taken out before `updated_speed()`, so the minutes speed isn't spoiled. The estimate includes reloading the minutes model.
   - Pure functions in `eta.py`, with tests.
 - **Test audio is made up.**
-  - **Voices:** Piper text-to-speech, one voice per speaker, reading made-up meetings. Only voices whose licence allows publishing and shipping (CC BY 4.0 libritts_r or vctk, CC0 joe, public-domain kristin), pinned by SHA-256.
+  - **Voices:** Piper text-to-speech, one voice per speaker, reading made-up meetings. Only voices whose licence allows publishing and shipping (CC BY 4.0 vctk, CC0 joe, public-domain kristin; CC0 de_DE-thorsten for the non-English clip), pinned by SHA-256. Not libritts_r, which was fine-tuned from the forbidden lessac voice.
   - **Copies:** ffmpeg makes .m4a/.mp3 copies and the "room" copy, **only on the developer machine**; it is never bundled.
   - **Committed:** short clips (~30 s each), and a ~90 s clip with a name first said after 60 s (spelling-hint check). The 20-minute meeting's typed transcript and answer key go in their own folder, `tests/fixtures/audio_meeting/`.
   - **Built by script, not committed:** the 10-minute speed clip, the 20-minute meeting and a 60-minute meeting for Anthony's timing. The speed clip and the 60-minute meeting are WAV from Piper alone, so **CI builds them** for the speed kit and the preview download.
@@ -159,11 +160,13 @@ See [todo.md](todo.md) for acceptance criteria and checks.
 | Meeting text leaking into logs through whisper's stdout | High | stdout to DEVNULL, filtered stderr, sentinel test. |
 | Memory on 8 GB / shared-graphics laptops | Med | whisper and llama-server never run at once. T12 records peak memory for a 1-hour recording, twice in one session, on the Iris Xe. |
 | Names misheard ("Marie" vs "Maria") | Med | Spelling hints with `--carry-initial-prompt`. The attendance list corrects close misspellings (a new one-word match in T6). A misheard name that is not close to a listed name stays as heard; a name never said becomes `[name?]`. |
-| A recording mostly in another language | Low | whisper's language detection on a few samples; a warning the user can continue past ("Version 1.1 is made for English recordings"). |
+| A recording mostly in another language | Low | whisper's language detection (`-dl`) on a few ~30 s excerpts; a warning the user can continue past ("Version 1.1 is made for English recordings"). |
 | Recordings in the wrong order, or one from another meeting | Low | Number-aware sort (2 before 10). Each file's date and length shown in the Order dialog. |
 | Long meetings (3 h) | Low | About 690 MB of RAM for whisper, about 350 MB WAV on disk, free-space check. Tested once with a 3 h file on CI. |
 | Store package size | Low | whisper (cpu + vulkan) + VAD model + mfdecode, all packaged in T3d and checked against the spec's ~30 MB limit. No BLAS build and no test model in the package. The size log lists each folder; if one part pushes it over, Anthony chooses: accept it (criterion 10 reworded) or slim that part. |
-| A 1.0.x hotfix needed while audio is half built | Med | The audio switch is off in every build until T12. |
+| A 1.0.x hotfix needed while audio is half built | Med | The audio switch is off in every build until T12. One accepted exception: T5c drops `[h:mm:ss]` markers from every transcript (a fix; typed transcripts without markers are tested unchanged). |
+| Public text ahead of the app | Med | The website and README publish on push, so T11's changes are pushed only after 1.1 is certified. The app's "only time online" wording changes behind the switch. |
+| Unsigned speed kit and preview blocked by Smart App Control | Low | Anthony tells us; we find another way. Plain clean-up steps after each test. |
 
 ## Open questions
 

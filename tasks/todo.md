@@ -34,7 +34,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - The packaged self-test report prints `audio: off` or `audio: on`. CI fails if the Store package's self-test doesn't print `audio: off`.
     - `docs/release.md` says builds from main are safe to upload as 1.0.x while the switch is off.
   - Verify:
-    - **Before changing any code**, save the 1.0.x screen texts from commit 41643e2 to `tests/fixtures/ui_1_0.json`: the main window, Meeting details, More options, About and each Setup page, plus the file picker and drag-and-drop file types. The test compares against this file with the switch off.
+    - **Before changing any code**, save the 1.0.x screen texts from commit 41643e2 to `tests/fixtures/ui_1_0.json`: the main window, Meeting details, More options, About and each Setup page, plus the file picker and drag-and-drop file types, `CHECKING_NOTE`, the "Minutes ready" message, the model-download dialog and the plain-language error messages. The test compares against this file with the switch off, so no audio wording can reach 1.0.x users by mistake.
     - The CI log shows `audio: off`.
   - Files: `minutes/features.py`, `minutes/selftest.py`, `tools/build_app.py`, `tests/test_features.py`, `tests/fixtures/ui_1_0.json`, `docs/release.md`, `.github/workflows/windows.yml`
 
@@ -43,7 +43,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 - [ ] **T1: Made-up test recordings** (S)
   - Acceptance:
     - `tools/make_test_audio.py` uses Piper voices (one per speaker) to read made-up meeting scripts, with pauses and an in-camera part.
-    - **Voices: only ones whose licence allows publishing and shipping the clips:** `en_US-libritts_r` or `en_GB-vctk` (CC BY 4.0, one speaker ID per person), `en_US-joe` (CC0), `en_US-kristin` (public domain). **Never** lessac, ryan, hfc_*, alan or any other non-commercial or all-rights-reserved voice, the non-English clip included. Pin each voice file (Hugging Face revision plus SHA-256). List voices, licences and attribution in `tests/fixtures/audio/README.txt`, and in `THIRD_PARTY_LICENSES.md` for anything that ships (the `examples/` sample in T11). piper-tts itself is GPL and only a developer tool; it is never packaged.
+    - **Voices: only ones whose licence allows publishing and shipping the clips:** `en_GB-vctk` (CC BY 4.0, fine-tuned from hifi_tts_92; 109 speakers, one speaker ID per person), `en_US-joe` (CC0), `en_US-kristin` (public domain), and for the non-English clip `de_DE-thorsten` medium (CC0, fine-tuned from rdh). **Never** lessac, ryan, hfc_*, alan, **libritts_r** (fine-tuned from lessac) or any other non-commercial or all-rights-reserved voice. Check each model card's "Training: fine-tuned from" line as well as its dataset licence. Pin each voice file (Hugging Face revision plus SHA-256). List voices, licences and attribution in `tests/fixtures/audio/README.txt`, and in `THIRD_PARTY_LICENSES.md` for anything that ships (the `examples/` sample in T11). piper-tts itself is GPL and only a developer tool; it is never packaged.
     - **Committed** in `tests/fixtures/audio/`:
       - ~30 s clips as .wav, .mp3 and .m4a;
       - a ~90 s clip (mp3, about 0.35 MB) in which an unusual made-up name (e.g. "Siobhan Okafor") is **first said after 60 s**, for the spelling-hint check in T3;
@@ -80,14 +80,15 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 
 - [ ] **T3: Speech engine wrapper, processor build** (M)
   - Acceptance:
-    - **Fetching:** `tools/fetch_engine.py` fetches the pinned whisper.cpp **b-release** `whisper-bin-x64.zip` (e.g. b5907, SHA-256 of the zip) into `engine/whisper/cpu`. Its `keep()` takes only `whisper-cli.exe`, `whisper.dll`, `ggml*.dll` and the licence (not `llama.dll`, `SDL2.dll` or `whisper-server.exe`). **Not the BLAS build:** it carries a 51 MB `libopenblas.dll` and would break the ~30 MB package limit on its own. The pinned Silero VAD model goes in `engine/whisper/vad/` and ships.
+    - **Fetching:** `tools/fetch_engine.py` fetches the pinned whisper.cpp **b-release** `whisper-bin-x64.zip` (e.g. b5907, SHA-256 of the zip) into `engine/whisper/cpu`. Its `keep()` takes only `whisper-cli.exe`, `whisper.dll` and `ggml*.dll` (not `llama.dll`, `parakeet*`, `SDL2.dll`, `whisper-server.exe` or the test programs); the zip has no licence file, so the licence comes from `LICENSE` at the pinned tag (T3d). Kept, this folder is about 12 MB. b-releases are now made only by hand, so keep the pin; don't wait for new ones. **Not the BLAS build:** it carries a 51 MB `libopenblas.dll` and would break the ~30 MB package limit on its own. The pinned Silero VAD model goes in `engine/whisper/vad/` and ships.
     - **Test models never ship:** anything under `engine/` is packaged (`build_app.py` copies the whole folder), so the tiny test model (`ggml-tiny-q5_1.bin`, multilingual, 32 MB) goes in `build/test-models/` (here) or `$RUNNER_TEMP` (CI), fetched with a new `fetch_engine.py --test-models` option.
     - **Linux:** `tools/build_whisper_linux.sh` builds the same tag into `build/whisper-linux/` (or unpacks the release's `whisper-bin-ubuntu-x64.tar.gz`) and prints the line to set `MEETING_MINUTES_WHISPER_DIR` (new, named like `MEETING_MINUTES_ENGINE_DIR`, which only finds llama-server). `speech.py` looks in `engine/whisper/<backend>/` or that folder. `tests/fake_engine/fake_whisper.py` gives progress, JSON and a hang mode.
     - **Running:** `minutes/speech.py` runs whisper-cli with:
       - `-t <physical cores>`, `-l en`, `--vad -vm`;
+      - **language check:** `-l en` means whisper never detects the language, so before step 1 a short `whisper-cli -dl` run on one to three ~30 s excerpts reads the detected language (used in T5b for the other-language warning);
       - `--prompt` plus `--carry-initial-prompt`, capped at ~150 tokens;
       - `-oj -of <data folder>/speech/<run>` and `--print-progress`;
-      - stdout sent to DEVNULL, with only progress and error lines kept from stderr.
+      - stdout sent to DEVNULL. From stderr only the progress number is kept (real format `whisper_print_progress_callback: progress =   5%`, every 5%; parse with `progress =\s*(\d+)%`, and `fake_whisper.py` prints exactly that). Error text is **never** stored: whisper's errors quote the full file path, which can hold the user's name or the meeting's subject, so failures are mapped to fixed codes. Input paths are never logged.
     - **Output:**
       - one segment per line for the minutes step, plus a separate saved-transcript form with `[h:mm:ss]` markers every ~3 minutes;
       - repeated-line loops removed;
@@ -98,7 +99,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - On Linux, the tiny model transcribes the 30 s clip and contains the motion's words.
     - The ~90 s clip: the name first said after 60 s is spelled from the hint **with** `--carry-initial-prompt`; as a control, check it without the flag too. (A 30 s clip is one window, where the hint always applies, so it would prove nothing.)
     - Cancel test.
-    - A sentinel test: the sentinel goes in what fake_whisper prints **and** in the Who attended / Names hint, and never reaches `app.log`, `engine.log` or the support report. The whisper command line is never logged (it holds the names).
+    - A sentinel test: the sentinel goes in what fake_whisper prints, in the Who attended / Names hint **and** in the recording's file and folder name, and never reaches `app.log`, `engine.log` or the support report. The whisper command line is never logged (it holds the names).
     - On CI Windows, a step **after** "Download the pinned engine builds" runs the same check with the downloaded build (today's Tests step runs before the download), and llama-server still starts after both fetches.
   - Files: `tools/fetch_engine.py`, `tools/build_whisper_linux.sh`, `minutes/speech.py`, `minutes/engine.py`, `tests/test_speech.py`, `tests/fake_engine/fake_whisper.py`
   - Depends on: T1
@@ -117,10 +118,10 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
   - Acceptance:
     - CI builds the 10-minute clip (`tools/make_test_audio.py --speed-clip`; `pip install piper-tts`, pinned voices, cached) and uploads a small zip as **`BoardMeetingMinutesMaker-Speed-kit`** with whisper-cli (cpu and vulkan), the clip and `time-speech.bat`.
     - The download is kept: `retention-days: 90`, and the "Delete older test downloads" step skips the Speed-kit and Audio-preview names (its "private repo storage" comment is updated: the repo has been public since 16 Dec).
-    - The .bat downloads exact model files from the official whisper.cpp repo on Hugging Face (pinned revision, SHA-256 checked): `ggml-large-v3-turbo-q5_0.bin` (574,041,195 bytes), and for comparison `ggml-medium-q5_0.bin` (539 MB) and `ggml-small-q5_1.bin` (190 MB). These are the multilingual files: the `.en` ones of the same size can't detect another language, which would switch off the "mostly in another language" warning.
+    - The .bat downloads exact model files from the official whisper.cpp repo on Hugging Face (pinned revision, SHA-256 checked): `ggml-large-v3-turbo-q5_0.bin` (574,041,195 bytes), and for comparison `ggml-medium-q5_0.bin` (539 MB) and `ggml-small-q5_1.bin` (190 MB). These are the multilingual files: the language check (`-dl`) needs a multilingual model, so the `.en` files of the same size can't be used.
     - It prints "minutes per hour of audio" for each model and engine, with the thread count and build, and saves the results to a .txt (no meeting content) that Anthony pastes into the chat.
     - It needs only a double-click and runs unattended.
-    - **Plain steps for Anthony** (in the chat and in `docs/hardware-results.md`): GitHub, Actions, the latest green "Windows build" run, Artifacts, download Speed-kit (signed in to GitHub), unzip, double-click `time-speech.bat`, then "More info" and "Run anyway" (the files aren't signed, so SmartScreen asks once).
+    - **Plain steps for Anthony** (in the chat and in `docs/hardware-results.md`): GitHub, Actions, the latest green "Windows build" run, Artifacts, download Speed-kit (signed in to GitHub), unzip, double-click `time-speech.bat`, then "More info" and "Run anyway" (the files aren't signed, so SmartScreen asks once). If Windows blocks it with no "Run anyway" (Smart App Control), he tells us and we find another way. Afterwards: plain steps to delete the unzipped folder and the downloaded models (about 1.3 GB).
   - Verify: it runs on the CI runner (processor only). The results go in `docs/hardware-results.md`.
   - Files: `tools/speed_kit/time-speech.bat`, `tools/make_test_audio.py`, `.github/workflows/windows.yml`, `docs/hardware-results.md`
   - Depends on: T3, T3b
@@ -128,9 +129,9 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 - [ ] **T3d: Packaging core** (S)
   - Acceptance:
     - whisper-cli and its DLLs, the VAD model and `mfdecode.exe` all sit under `engine/` (`engine/whisper/{cpu,vulkan}/`, `engine/whisper/vad/`, `engine/mfdecode/`). `build_app.py` already copies the whole `engine/` folder and `make_msix.py` the whole program folder, so no new copy code is needed; anything outside `engine/` is not packaged. The switch stays off. (mfdecode is packaged here, not in T10, because the app tasks and the Checkpoint 3 preview need it.)
-    - whisper.cpp and mfdecode are built with the static Visual C++ runtime (`CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`, `/MT`). A CI step (`dumpbin /dependents`) fails if they import `VCRUNTIME140` or `MSVCP140`: the runner has those DLLs, so the self-test can't catch it, but a PC without the redistributable would.
+    - **Runtime DLLs:** the release zip's programs need the Visual C++ runtime (`MSVCP140`, `VCRUNTIME140`, `VCRUNTIME140_1`) and the OpenMP runtime `VCOMP140` (checked on 20 Dec with the b5907 zip), and a Windows PC without the redistributable doesn't have them. The same DLLs are copied from the runner's Visual Studio redist folder into each `engine/whisper/<backend>/` folder (Microsoft allows app-local copies). A CI step (`dumpbin /dependents`) fails if any imported DLL is neither in the folder nor part of Windows; the runner has the redistributable, so the self-test alone can't catch it. mfdecode is a single exe and is built with `/MT`. (llama-server has the same dependency today; T3d checks it too and reports what it finds, without changing 1.0.x.)
     - The packaged self-test transcribes the 30 s clip with the tiny model (from the test-models folder, not the package), before and after the MSIX install.
-    - The size log lists each added folder, so any overrun is traced to the right part.
+    - The size log lists each added folder, so any overrun is traced to the right part. Expect about 12 MB for the processor folder alone (20 Dec check), so the two backends together may pass ~30 MB.
     - The whisper.cpp and Silero licences are added to `THIRD_PARTY_LICENSES.md`, with the full texts as `licenses/whisper.cpp-MIT.txt` and `licenses/silero-vad-MIT.txt` (the file promises full texts in `licenses/`).
   - Verify: the CI Windows build passes. If the size grows more than ~30 MB (spec criterion 10), ask Anthony, showing which folder caused it: accept the larger package (and reword the criterion) or slim that part. The Vulkan build stays (his 17 Dec decision) unless he says otherwise.
   - Files: `tools/fetch_engine.py`, `tools/mfdecode/build.bat`, `minutes/selftest.py`, `.github/workflows/windows.yml`, `THIRD_PARTY_LICENSES.md`, `licenses/`
@@ -172,8 +173,8 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - A prompt rule.
     - **Text from a recording is always treated as unlabelled.** Today any short phrase before a colon is read as a speaker: "Okay everyone, it's 7:30, I move..." gives the mover "Okay everyone, it's 7", and "The motion reads:" / "Next item:" become speakers in Present and the names note (checked on 20 Dec). For recordings, `checks.resolve_speaker_labels`, `names.tidy_speakers` and `pipeline.detect_speakers` are skipped, and `checks._Lines` gets a flag so no line is read as "Name: text". Typed transcripts keep today's behaviour.
     - `keep_name` / `keep_motion_name` keep returning blanks, because a blank is what triggers the fallback in `checks.verify` (the `checks._Lines` object `lines`: `find_mover`, then `find_seconder` only if a mover was found, and `speaker_of` for "I'll..." owners) that recovers names actually heard.
-    - **A new check after `checks.verify`, against the transcript only (never the agenda)**, blanks any mover, seconder, action owner, chair or recorder whose **full** name was not said (a spelling variant of the full name counts). Today `verify` checks the transcript **plus the agenda**, and one matching word is enough. Anything still blank becomes `[name?]`. The Who attended list only corrects the spelling of a name that was said; it never makes an unsaid name stand.
-    - It is off unless the audio switch is on.
+    - **A new check after `checks.verify`, for text from a recording only, against the transcript only (never the agenda)**, blanks any mover, seconder, action owner, chair or recorder whose **full** name was not said (a spelling variant of the full name counts). Today `verify` checks the transcript **plus the agenda**, and one matching word is enough. Anything still blank becomes `[name?]`. The Who attended list only corrects the spelling of a name that was said; it never makes an unsaid name stand.
+    - It is off unless the audio switch is on, and it applies **only to text from a recording** (including a saved transcript loaded again, T5c). Typed transcripts, labelled or not, keep today's behaviour and `[to be confirmed]`.
   - Verify: unit tests with made-up text: an invented mover; "Okay everyone, it's 7:30, I move that we approve the budget" gives mover `[name?]`; "The motion reads: ..." and "Next item: ..." add nobody to Present or the names note; an owner named only in the agenda gives `[name?]`; "Maria Gonzalez" when only "Maria" was said gives `[name?]`. A baseline run on the typed meetings shows no change for labelled transcripts.
   - Files: `minutes/prompts.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/pipeline.py`, `minutes/writer.py`, `tests/test_name_rule.py`
   - Depends on: T6
@@ -184,7 +185,8 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - Time markers are kept out of the minutes step.
     - The recording's length comes from the WAV header or whisper's segment end times when mfdecode isn't used (Linux, .wav/.mp3).
     - After step 1:
-      - fewer than ~20 words per audio minute stops with a plain message and keeps the transcript;
+      - fewer than ~20 words per audio minute stops with a plain message and keeps the transcript (in T5d's data-folder file, never in the user's folders);
+      - a mostly non-English recording is found with T3's `-dl` check (the language detected on the excerpts);
       - a mostly non-English recording gives a warning the user can continue past.
     - The minutes engine is never running while whisper runs.
   - Verify:
@@ -198,8 +200,9 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
   - Acceptance:
     - The transcript is saved as `Transcript - <minutes name>.txt` beside the minutes, named after the minutes so it also works for several recordings.
     - It never overwrites; it adds " (2)". The " (n)" naming in `minutes_app.py` moves into a shared helper in `writer.py`, used by the app and the command line; the command line stops overwriting the minutes too.
-    - **Loading it again works:** `transcripts.normalize_transcript` drops `[h:mm:ss]` marker lines and leading markers for every transcript. Today a re-loaded saved transcript keeps them and `incamera` reads them as times (checked on 20 Dec: a marker became the in-camera start time).
-  - Verify: unit tests for naming and no overwrite, in the app and on the command line. A saved transcript with markers and no spoken times, loaded as a typed transcript, gives no marker value as an in-camera, call-to-order or adjournment time (test in `tests/test_in_camera.py`).
+    - **Loading it again works:** `transcripts.normalize_transcript` drops `[h:mm:ss]` marker lines and leading markers for every transcript. Today a re-loaded saved transcript keeps them and `incamera` reads them as times (checked on 20 Dec: a marker became the in-camera start time). This also reaches 1.0.x users before the switch is on; it is an accepted fix (plan), and a test checks typed transcripts without markers are unchanged.
+    - The saved file starts with a fixed first line ("Transcript made from a recording by Board Meeting Minutes Maker"). When a file with that line is loaded, it is treated as text from a recording (unlabelled, `[name?]` rule), so the invented-name problem doesn't come back. The line is dropped before the minutes step.
+  - Verify: unit tests for naming and no overwrite, in the app and on the command line; the app's minutes and in-camera file names are unchanged by the shared helper. A re-loaded saved transcript with "Okay everyone, it's 7:30, I move..." gives mover `[name?]`. A saved transcript with markers and no spoken times, loaded as a typed transcript, gives no marker value as an in-camera, call-to-order or adjournment time (test in `tests/test_in_camera.py`).
   - Files: `minutes/__main__.py`, `minutes/writer.py`, `minutes/transcripts.py`, `minutes_app.py`, `tests/test_audio_pipeline.py`, `tests/test_in_camera.py`
   - Depends on: T5b
 
@@ -266,7 +269,8 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 - [ ] **T8: First-use speech model download, Setup and About** (S)
   - Acceptance:
     - Picking a recording without the model shows the spec's prompt (Download now / Cancel) and downloads with progress, keep-awake and a free-space check.
-    - Setup shows the speech model, with "▸ Advanced" to load it from a file.
+    - Setup shows the speech model as **optional** ("only needed for recordings"). It never disables Next and never downloads by itself, so transcript-only users are never pushed into it. Its "▸ Advanced" (load from a file) is there whether or not the AI model is installed.
+    - The wording that says the AI model download is "the only time the app goes online" is changed, behind the switch, wherever the app shows it: `setup_wizard.py` (Welcome and AI model pages), the download dialog in `minutes_app.py` and the About box. Suggested: "The app goes online only to download its AI models (the speech model only if you use a recording)." Anthony approves the wording in T11.
     - About lists its size and location.
     - Uninstall removes it.
   - Verify: an xvfb test with a fake download server, plus screenshots.
@@ -297,9 +301,9 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
     - The transcript is saved.
     - If in-camera content was found, the dialog offers:
       - Save full transcript (default), with wording that says it holds the closed discussion word for word and shouldn't go out with the open minutes;
-      - Save without the in-camera part, reusing `incamera.split`. `generate_minutes` returns the sessions it found (today `detection` is a local variable). Their line ranges refer to the marker-free, one-segment-per-line text, so that text is split first and the markers are added afterwards; a test checks the split lines up;
+      - Save without the in-camera part, reusing `incamera.split`. If any session's boundaries are unclear (the MVP's "[to be confirmed: an in-camera session may have occurred here]" case, or an in-camera agenda item with no matching words), this choice is greyed out with a one-line reason, because the cut can't be trusted. `generate_minutes` returns the sessions it found (today `detection` is a local variable). Their line ranges refer to the marker-free, one-segment-per-line text, so that text is split first and the markers are added afterwards; a test checks the split lines up;
       - Don't save.
-    - The done message lists the transcript with an Open button, shows "Turning the recording into text took N min", and its checking note explains `[name?]`.
+    - The done message lists the transcript with an Open button, shows "Turning the recording into text took N min", and its checking note explains `[name?]`. These sentences appear only with the switch on (T0's `ui_1_0.json` test).
   - Verify: an xvfb test of each dialog choice. "Without the in-camera part" contains none of that part's words.
   - Files: `minutes_app.py`, `minutes/pipeline.py`, `tests/test_app_audio.py`, `tests/test_in_camera.py`
   - Depends on: T9a, T5c
@@ -307,7 +311,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 - [ ] **T7e: Audio preview download** (S)
   - Acceptance:
     - CI builds a second program folder with `tools/build_app.py --audio-preview` (T0) and uploads it as **`BoardMeetingMinutesMaker-Audio-preview`** (`retention-days: 90`, skipped by the cleanup step), with the 60-minute made-up recording (built on CI as in T1) and a short one.
-    - It is the **program-folder zip, not the MSIX**: nothing is installed, so Anthony's Store copy is untouched (the test MSIX has the same identity and would replace it). It keeps its own data folder, so Setup's "load the model from a file" is used for the AI model.
+    - It is the **program-folder zip, not the MSIX**: nothing is installed, so Anthony's Store copy is untouched (the test MSIX has the same identity and would replace it). It keeps its own data folder, so Setup's "load the model from a file" is used for the AI model: give Anthony click-by-click steps (find the model with the Store copy's About → "Open logs and models folder"). The preview logs its own peak memory after each run, so Anthony only reads a line. Afterwards: plain steps to delete the preview folder and its data folder (about 3 GB).
     - The Store package is still built without the flag, and CI checks its self-test prints `audio: off`.
   - Verify: the preview's self-test prints `audio: on`; the Store package's prints `audio: off`.
   - Files: `tools/build_app.py`, `.github/workflows/windows.yml`
@@ -331,7 +335,8 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 
 - [ ] **T11: Privacy wording and Store texts** (S)
   - Acceptance:
-    - **Privacy wording:** README, `site/index.html`, `site/privacy.html`, the About box and the done-message checking note say recordings are turned into text on the computer and the audio is never uploaded. The privacy policy names the speech model download.
+    - **Privacy wording:** README, `site/index.html`, `site/privacy.html`, the About box and the done-message checking note say recordings are turned into text on the computer and the audio is never uploaded. The privacy policy names the speech model download. Every "only time the app goes online" claim is corrected: README.md (lines 9 and 60), `docs/store-listing.md` (internet line, privacy line, features, and the runFullTrust text) and the in-app strings from T8.
+    - **Held back until 1.1 is certified:** pushes to `site/` publish the website at once (`pages.yml`) and README is public on push, so the website and README changes are drafted in T11 but pushed only after Anthony confirms 1.1 is certified. The 1.1 parts of `docs/store-listing.md` are marked "for 1.1 only", so they aren't pasted into a 1.0.x update.
     - **Store texts** in `docs/store-listing.md`:
       - the short description, features and search terms ("audio recording");
       - disk space and internet use;
@@ -346,7 +351,7 @@ Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
 
 - [ ] **T12: Confirm timing, switch on, release** (S)
   - Acceptance:
-    - Anthony runs the 60-minute made-up recording once on each computer with the preview build and reads the "took N min" line. It is recorded with peak memory (two runs in one session on the Iris Xe) in `docs/hardware-results.md`.
+    - Anthony runs the 60-minute made-up recording once on each computer with the preview build and reads the "took N min" line. It is recorded with peak memory (read from the line the preview logs; two runs in one session on the Iris Xe) in `docs/hardware-results.md`.
     - The audio switch is turned on and the version bumped to 1.1. Store versions then become `1.1.<run number>.0` (they come from `minutes.__version__`); `docs/release.md` is updated to say so.
     - The spec is folded into MVP_SPEC.md, and the delta is marked implemented.
   - Verify: the timings are recorded, and the Store package is built from the final commit with `audio: on`.
