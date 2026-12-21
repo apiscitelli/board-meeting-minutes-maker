@@ -126,7 +126,8 @@ def test_variants_are_found_and_scored_against_the_original_key():
         fresh = make_all(output=Path(tmp) / "v")
         assert sorted(p.name for p in fresh) == sorted(p.name for p in variants.iterdir())
         for p in fresh:
-            assert p.read_bytes() == (variants / p.name).read_bytes(), p.name
+            # Line endings may differ on Windows checkouts (terms.txt is copied as it is).
+            assert p.read_bytes().replace(b"\r\n", b"\n") == (variants / p.name).read_bytes().replace(b"\r\n", b"\n"), p.name
 
 
 def test_unlabelled_variant_looks_like_vibe():
