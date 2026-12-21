@@ -56,7 +56,7 @@ What a real Vibe .txt looks like (Anthony's own short interview, default setting
   > - Download Vibe: https://thewh1teagle.github.io/vibe/ (this address may change; if it doesn't work, use the GitHub page below)
   > - Vibe on GitHub: https://github.com/thewh1teagle/vibe
   >
-  > For privacy, in Vibe: **turn off "Anonymous analytics"**, **never click "Summarize"** (it sends the transcript to an online AI), and turn off **"Save projects"**. Save the transcript as **plain text (.txt) with timestamps off**, then load it here.
+  > For privacy, in Vibe: **turn off "Anonymous analytics"**, **leave "Claude API key" blank and never use a summary feature** (it sends the transcript to an online AI), and turn off **"Save projects"**. Save the transcript as **plain text (.txt) with timestamps off**, then load it here.
   >
   > Vibe is only a suggestion. It is made by someone else, and we can't control its updates. Any transcription app that runs on your computer will work.
   >

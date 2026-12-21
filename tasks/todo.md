@@ -15,7 +15,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
 
 ## Phase 0: Set-up
 
-- [ ] **T0: Archive the audio plan, and get real Vibe files from a made-up recording** (S)
+- [x] **T0: Archive the audio plan, and get real Vibe files from a made-up recording** (S)
   - Acceptance:
     - **Done 21 Dec 2026:** the old spec, plan and task list are archived, and the new documents are in place (the two items below).
     - [x] `docs/SPEC-audio-input.md` → `docs/archive/SPEC-audio-input.md`; `tasks/plan.md` → `tasks/archive/plan-audio.md`; `tasks/todo.md` → `tasks/archive/todo-audio.md`. Each gets a first line: "Replaced on 21 Dec 2026 by the Vibe plan (docs/SPEC-vibe-transcripts.md). Kept for reference." Links inside them are fixed.
@@ -35,7 +35,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
       - .docx.
       He sends the files, which are made up and safe to commit, to `tests/fixtures/vibe/`.
       - [x] Done 21 Dec 2026 (Vibe 3.4.0, Large v3 Turbo): recording, .txt, .txt with timestamps, .srt, .docx. Speaker detection gave no labels. See `tests/fixtures/vibe/README.txt`.
-    - **While he is in Vibe, Anthony checks each setting name in the draft guide** (click-through questions, one at a time): which ones he found, and which were named differently or missing. The guide is corrected.
+    - [x] (Done 21 Dec 2026; results at the top of `docs/vibe-guide.md`.) **While he is in Vibe, Anthony checks each setting name in the draft guide** (click-through questions, one at a time): which ones he found, and which were named differently or missing. The guide is corrected.
     - Plain steps for Anthony: where to download the clip (GitHub, the repo's `examples` folder), how to save each format in Vibe, how to send the files back (attach them in the chat).
   - Verify: the files open; `tests/fixtures/vibe/README.txt` says what each is, the Vibe version, and the settings used.
   - Files: `docs/archive/*`, `tasks/archive/*`, `docs/SPEC-vibe-transcripts.md`, `docs/vibe-guide.md`, `tasks/plan.md`, `tasks/todo.md`, `docs/HANDOFF.md`, `tools/make_sample_recording.py`, `examples/sample-recording.mp3`, `examples/README.txt`, `tests/fixtures/vibe/*`

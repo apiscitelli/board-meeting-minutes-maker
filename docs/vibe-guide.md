@@ -1,6 +1,6 @@
 # Draft: website page "Turning a recording into a transcript, privately"
 
-Draft text for `site/recordings.html` (T8). The setting names come from Vibe's English labels as described in a review of Vibe's privacy policy and source code (Dec 2026). **They are not yet checked in the app itself.** T0 checks each one in Vibe 3.4.0 on Anthony's PC before this page is published.
+Draft text for `site/recordings.html` (T8). Setting names were checked by Anthony in **Vibe 3.4.0 on Windows, 21 Dec 2026**. Found as named: Anonymous analytics, Save projects, Claude API key, Allow phone recordings, Launch at startup, Keep running in the tray, Download updates automatically, Report Issue, and a timestamps option for .txt. Also seen: **Reset Vibe** (clears all app data, including model files). **Not found in 3.4.0:** Saved projects / Delete all projects, Summarize new transcripts automatically, a Summarize button, Ollama URL, Base URL, API & Agents, Meeting detection, Global Dictation, Beta updates, From link, Check yt-dlp. Those are now worded as "if you see it". Speaker detection was turned on but added no speaker labels.
 
 ---
 
@@ -25,35 +25,30 @@ Vibe is **only a suggestion**. It is made by someone else, not by us, and we can
 ### Step 2: Download the speech model once
 - The first time Vibe opens, choose **Whisper Large v3 Turbo** (recommended, about 1.6 GB). This needs the internet and sends nothing about your meetings.
 - After that, Vibe works with the internet off.
-- You can leave speaker detection off. If you use it, the transcript says "Speaker 1", "Speaker 2", and you can name them in this app under **Transcript options**.
+- Leave speaker detection off. (In our test it didn't add speaker names. If a transcript does say "Speaker 1", "Speaker 2", you can name them in this app under **Transcript options**.)
 
 ### Step 3: Turn these off in Vibe's Settings
-If a setting has moved, search the Settings screen for its name.
+If a setting has moved, search the Settings screen for its name. Vibe changes between versions, so you may see more or fewer settings than these.
 1. **Anonymous analytics**: OFF (ignore the "Recommended" note). By default Vibe sends anonymous usage statistics. It says it never sends file names, audio or transcript text, but turning it off is safest.
-2. **AI section** ("Summaries", "Clean up dictation"): leave OFF.
-   - Don't enter a **Claude API key**.
-   - Don't turn on **Summarize new transcripts automatically**.
-   - **Never click "Summarize"**: it sends the whole transcript to an online AI.
-   - Leave **Ollama URL** and **Base URL** blank.
-3. **Phone**: leave **Allow phone recordings** OFF and remove any paired devices (it sends audio from a phone over the internet).
-4. **API & Agents**: it should say **API server is off**. Don't use "Install skill for Claude Code" or "Copy Agent Skill instructions".
-5. **Meeting detection**: OFF. **Global Dictation**: OFF. **Launch at startup**: OFF. **Keep running in the tray**: OFF.
-6. **Beta updates**: OFF.
-   - Optional, stricter: also turn off **Download updates automatically** and update by hand from the GitHub "Releases" page every few months. Updates send nothing about meetings but do contact GitHub, and skipping them means missing security fixes. Your choice.
-7. **Save projects**: OFF, so Vibe doesn't keep its own copy of the recording and transcript. If it was on, use **Delete all projects** under **Saved projects**.
+2. **Claude API key**: leave it **blank**. Never use any summary or AI feature in Vibe (for example a **Summarize** button): it sends the whole transcript to an online AI. If you see boxes for an **Ollama URL** or **Base URL**, leave them blank too.
+3. **Allow phone recordings**: OFF, and remove any paired phones (it sends audio from a phone over the internet).
+4. **Launch at startup**: OFF. **Keep running in the tray**: OFF. If you see **Meeting detection**, **Global Dictation**, **Beta updates** or an API server setting, turn them off as well.
+5. **Download updates automatically**: your choice. Updates send nothing about meetings but do contact GitHub, and skipping them means missing security fixes. Stricter option: turn it off and update by hand from the GitHub "Releases" page every few months.
+6. **Save projects**: OFF, so Vibe doesn't keep its own copy of the recording and transcript.
 
 ### Step 4: Don't use these Vibe features
-- **From link** / "Paste a video or audio link" (downloads from the web).
-- **Check yt-dlp for updates**.
+- Any option to transcribe **from a web link** (it downloads from the internet).
 - **Report Issue** (opens GitHub). If you report a problem, never attach real recordings or transcripts.
 
 ### Step 5: Save the transcript the right way
 - Save as **plain text (.txt)**, with **timestamps off**. (This app ignores timestamps anyway, but plain text gives the best minutes.)
 - Save it in a folder that is **not synced to the cloud**. On many PCs, Documents, Desktop and Pictures sync to OneDrive automatically: look for the OneDrive cloud icon and choose a local-only folder, for example `C:\BoardMinutes`.
-- Check where Vibe's automatic export saves files (for example "Next to each recording"), so no copies end up somewhere unexpected.
+- Check where Vibe saves files, so no copies end up somewhere unexpected.
 - Then open Board Meeting Minutes Maker and pick that .txt file as the transcript. Type **who attended** under **Transcript options**: it helps the app get names right.
+- Vibe can mishear numbers, times and names (in our test, "seven forty" became "7:00-4:00-4:00"). Check them in the draft minutes.
 
 ### Step 6: Protect the laptop
+- To remove everything Vibe has stored (including its speech model), Vibe's Settings has **Reset Vibe**.
 - Vibe doesn't encrypt files. Make sure **Device encryption** or **BitLocker** is on (Settings → Privacy & security → Device encryption, or search for "BitLocker"), and that the laptop has a password or PIN.
 - When the minutes are approved, delete the recording and the transcript according to your organization's records policy. Take extra care with recordings of **in-camera** sessions: the recording and transcript hold that discussion word for word.
 
@@ -62,7 +57,7 @@ If a setting has moved, search the Settings screen for its name.
 - Advanced users can block Vibe in Windows Defender Firewall after the model is downloaded. Updates and new model downloads then stop working until the rule is removed.
 
 ### Step 8: Check it worked
-- In Vibe's Settings: analytics off, no API key, phone off, API server off, Save projects off.
+- In Vibe's Settings: Anonymous analytics off, no Claude API key, Allow phone recordings off, Save projects off.
 - Transcribe a short test recording with the internet off, to prove it works offline.
 
 ### Questions about Vibe
