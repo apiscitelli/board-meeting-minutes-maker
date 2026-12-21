@@ -1,363 +1,190 @@
-# Tasks: Minutes from an audio recording (v1.1)
+# Tasks: Recordings through Vibe, and better minutes from transcripts without names (v1.1)
 
-Plan: [plan.md](plan.md) · Spec: [../docs/SPEC-audio-input.md](../docs/SPEC-audio-input.md)
-Revised 17 Dec 2026 after a verified four-way review (see the plan's "Decisions added on 17 Dec 2026"), and again on 20 Dec 2026 after a final review that checked the plan against the code.
+Plan: [plan.md](plan.md) · Spec: [../docs/SPEC-vibe-transcripts.md](../docs/SPEC-vibe-transcripts.md)
+Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archived in `tasks/archive/todo-audio.md`.
 
 **Standing checks for every slice:**
 - `python3 -m pytest -q` passes, and `python3 -m pyflakes` is clean on the files touched.
-- Window tests run with `xvfb-run -a python3.12 -m pytest` (python3 here has no tkinter, so plain `pytest` **skips** them; a skipped test doesn't count as passed).
+- Window tests run with `xvfb-run -a python3.12 -m pytest` (plain `pytest` skips them, and a skipped test doesn't count as passed).
 - The Windows build on main stays green.
-- The audio switch is off in the Store package.
-- Each slice is committed on its own.
-- Only made-up meetings and recordings are used. Real recordings never go in the repo.
+- Each slice is committed on its own. Ask Anthony before committing or pushing, unless he has said yes for the session.
+- Only made-up meetings and recordings go in the repo. Never real Vibe output from a real meeting.
 
 ## Phase Q (done): Minutes quality
+- [x] Q2–Q5 done; Store update 1.0.75.0 certified and live (Anthony, 21 Dec 2026).
 
-Plan: [plan-minutes-quality.md](plan-minutes-quality.md).
+## Phase 0: Set-up
 
-- [x] ~~Q1: "Received" vs "approved"~~ skipped (Anthony, 17 Dec 2026)
-- [x] Q2: Flag agreements made without a formal motion
-- [x] Q3: Conflict of interest declarations
-- [x] Q4: Keep the motion wording exact
-- [x] Q5: Flag sensitive matters discussed in open session
-- [x] Real-AI baseline held (`docs/baseline-results/q2-q5/report.md`); green Windows build 75; Anthony tested
-- [ ] Store update 1.0.75.0 submitted 17 Dec 2026, waiting for certification. Tick when Microsoft certifies it. **Start Phase 0 only after that.**
-
-## Phase 0: Release safety
-
-- [ ] **T0: Audio feature switch** (S)
+- [ ] **T0: Archive the audio plan, and get real Vibe files from a made-up recording** (S)
   - Acceptance:
-    - `minutes/features.py` has `AUDIO = False`. It is turned on in two ways only:
-      - `MEETING_MINUTES_AUDIO=1` when running **from source** (developers, tests, the command line). A frozen (packaged) build ignores it, so nobody can switch on half-built audio in a Store copy.
-      - `tools/build_app.py --audio-preview` writes `AUDIO_PREVIEW = True` into the generated, git-ignored `minutes/_build.py`, which `features.py` reads. Used only for the Checkpoint 3 preview (T7e).
-    - The switch hides the audio parts of the window and Setup and turns off the `[name?]` rule. The command line, `tools/baseline.py` and the self-test's whisper check accept audio either way; Checkpoint 2 runs are made with the switch on.
-    - The packaged self-test report prints `audio: off` or `audio: on`. CI fails if the Store package's self-test doesn't print `audio: off`.
-    - `docs/release.md` says builds from main are safe to upload as 1.0.x while the switch is off.
-  - Verify:
-    - **Before changing any code**, save the 1.0.x screen texts from commit 41643e2 to `tests/fixtures/ui_1_0.json`: the main window, Meeting details, More options, About and each Setup page, plus the file picker and drag-and-drop file types, `CHECKING_NOTE`, the "Minutes ready" message, the model-download dialog and the plain-language error messages. The test compares against this file with the switch off, so no audio wording can reach 1.0.x users by mistake.
-    - The CI log shows `audio: off`.
-  - Files: `minutes/features.py`, `minutes/selftest.py`, `tools/build_app.py`, `tests/test_features.py`, `tests/fixtures/ui_1_0.json`, `docs/release.md`, `.github/workflows/windows.yml`
+    - **Done 21 Dec 2026:** the old spec, plan and task list are archived, and the new documents are in place (the two items below).
+    - [x] `docs/SPEC-audio-input.md` → `docs/archive/SPEC-audio-input.md`; `tasks/plan.md` → `tasks/archive/plan-audio.md`; `tasks/todo.md` → `tasks/archive/todo-audio.md`. Each gets a first line: "Replaced on 21 Dec 2026 by the Vibe plan (docs/SPEC-vibe-transcripts.md). Kept for reference." Links inside them are fixed.
+    - [x] The new spec, plan, task list and handoff go in their places, and `docs/vibe-guide.md` is added (draft website text).
+    - **Store description matches Partner Center:** in `docs/store-listing.md`, "built for non-profit boards and committees whose meetings…" becomes "built for non-profit boards whose meetings…" (Anthony removed "and committees" in Partner Center, 21 Dec 2026). Exact text:
+      > Board Meeting Minutes Maker turns a meeting transcript into formal draft minutes, using an AI model that runs entirely on your own Windows computer. It was built for non-profit boards whose meetings include confidential matters: personnel, finances, members, clients. Nothing is uploaded, nothing is shared, and there is no account to create. After a one-time download of the AI model, it works with the internet turned off.
+    - **A made-up recording, about 2 minutes:**
+      - Made from the existing made-up `examples/sample_transcript.txt` (shortened), with a call to order at a time said aloud, one motion with mover and seconder said by name, one with the mover not named, an action item, and a short in-camera part.
+      - Made with Piper and licence-safe voices: `en_GB-vctk` (CC BY 4.0), `en_US-joe` (CC0), `en_US-kristin` (public domain). Never lessac or libritts_r.
+      - Committed as `examples/sample-recording.mp3`, under 2 MB, with its voices and licences in `examples/README.txt`. It is reused later for the Store certification notes.
+      - ffmpeg is used only on the developer machine.
+    - **Anthony runs it through Vibe 3.4.0** on his PC, following the draft guide, and saves:
+      - .txt with default settings (to confirm the layout already measured from Anthony's own file);
+      - .txt with timestamps on, if Vibe has that option;
+      - .txt with speaker detection on;
+      - .srt;
+      - .docx.
+      He sends the files, which are made up and safe to commit, to `tests/fixtures/vibe/`.
+    - **While he is in Vibe, Anthony checks each setting name in the draft guide** (click-through questions, one at a time): which ones he found, and which were named differently or missing. The guide is corrected.
+    - Plain steps for Anthony: where to download the clip (GitHub, the repo's `examples` folder), how to save each format in Vibe, how to send the files back (attach them in the chat).
+  - Verify: the files open; `tests/fixtures/vibe/README.txt` says what each is, the Vibe version, and the settings used.
+  - Files: `docs/archive/*`, `tasks/archive/*`, `docs/SPEC-vibe-transcripts.md`, `docs/vibe-guide.md`, `tasks/plan.md`, `tasks/todo.md`, `docs/HANDOFF.md`, `tools/make_sample_recording.py`, `examples/sample-recording.mp3`, `examples/README.txt`, `tests/fixtures/vibe/*`
 
-## Phase 1: Risky foundations
+## Phase 1: Better minutes from transcripts without names (pipeline and command line)
 
-- [ ] **T1: Made-up test recordings** (S)
+- [ ] **T1: Test variants and a fresh baseline** (S)
   - Acceptance:
-    - `tools/make_test_audio.py` uses Piper voices (one per speaker) to read made-up meeting scripts, with pauses and an in-camera part.
-    - **Voices: only ones whose licence allows publishing and shipping the clips:** `en_GB-vctk` (CC BY 4.0, fine-tuned from hifi_tts_92; 109 speakers, one speaker ID per person), `en_US-joe` (CC0), `en_US-kristin` (public domain), and for the non-English clip `de_DE-thorsten` medium (CC0, fine-tuned from rdh). **Never** lessac, ryan, hfc_*, alan, **libritts_r** (fine-tuned from lessac) or any other non-commercial or all-rights-reserved voice. Check each model card's "Training: fine-tuned from" line as well as its dataset licence. Pin each voice file (Hugging Face revision plus SHA-256). List voices, licences and attribution in `tests/fixtures/audio/README.txt`, and in `THIRD_PARTY_LICENSES.md` for anything that ships (the `examples/` sample in T11). piper-tts itself is GPL and only a developer tool; it is never packaged.
-    - **Committed** in `tests/fixtures/audio/`:
-      - ~30 s clips as .wav, .mp3 and .m4a;
-      - a ~90 s clip (mp3, about 0.35 MB) in which an unusual made-up name (e.g. "Siobhan Okafor") is **first said after 60 s**, for the spelling-hint check in T3;
-      - a two-part .mp3 pair;
-      - a near-silent clip;
-      - a short non-English clip;
-      - a clip where the recorder stops for the in-camera part (one file, and as two files split there).
-    - **Built by the script, not committed** (into the git-ignored `tests/fixtures/audio/generated/`):
-      - a 10-minute speed clip (`--speed-clip`: 16 kHz WAV from Piper alone, no ffmpeg, so **CI can build it** for the speed kit; joining copies of a committed clip with Python's `wave` module is fine too, since whisper's speed doesn't depend on the words);
-      - the 20-minute meeting;
-      - a 60-minute meeting for Anthony's timing (also WAV from Piper alone, so CI can build it for the T7e preview download);
-      - `--room` copies (echo, noise, lower level) made with ffmpeg on the developer machine.
-    - The 20-minute meeting's typed transcript and key (small text) **are** committed, in their **own folder** `tests/fixtures/audio_meeting/` (not `tests/fixtures/synthetic/`, so the typed baseline stays comparable with `docs/baseline-results/q2-q5/report.md`). The script copies both next to the generated audio, so the baseline tool finds the key beside the recording (T5e).
-  - Verify: `ffprobe` reads every clip; durations and sample rates go in `tests/fixtures/audio/manifest.json`. The committed total is under 2 MB. The script runs again from scratch.
-  - Files: `tools/make_test_audio.py`, `tests/fixtures/audio/*`, `tests/fixtures/audio_meeting/*`, `.gitignore`
+    - `tools/make_transcript_variants.py` writes, for each made-up meeting in `tests/fixtures/synthetic/`:
+      - `<name>.unlabelled.txt`: labels removed and cut into Vibe-style pieces: about 5–10 words each, one per paragraph with blank lines between, often mid-sentence, a few starting with "- " at a change of speaker (the layout measured from Anthony's real Vibe file on 21 Dec; matched again to T0's files);
+      - `<name>.speakers.txt`: each person replaced by a consistent `Speaker N`;
+      - `<name>.timestamped.txt`: Vibe's timestamp format from T0.
+    - Each variant gets a matching `<name>.<variant>.attendees.txt` taken from the answer key.
+    - Output goes to `tests/fixtures/variants/`, committed. The script reruns from scratch with the same result.
+    - The baseline tool treats `.unlabelled.`, `.speakers.` and `.timestamped.` files as meetings scored against the original key.
+    - **Fresh real-AI baseline before any pipeline change:** labelled and all variants, saved in `docs/baseline-results/vibe-before/`.
+  - Verify: `tests/test_baseline.py` extended; the before-report shows today's problems (e.g. invented movers in the unlabelled versions).
+  - Files: `tools/make_transcript_variants.py`, `tests/fixtures/variants/*`, `tools/baseline.py`, `tests/test_baseline.py`, `docs/baseline-results/vibe-before/`
   - Depends on: T0
 
-- [ ] **T2: Windows decoder helper (mfdecode)** (M)
-  - First slice:
-    - A workflow step runs `Install-WindowsFeature Server-Media-Foundation`, prints whether a restart is needed, and checks that `mfplat.dll` loads.
-    - If it fails, use plan B (see the plan).
+- [ ] **T2: Detect transcripts without names, and fix the colon bug** (S)
   - Acceptance:
-    - `mfdecode --info` prints duration and date per file. "Date" means the recording date from the file's metadata (e.g. Windows "Media created" or the MP4 creation time), falling back to the modified date, because a phone recording copied to a PC gets the copy date as its modified date.
-    - `mfdecode a b -o out.wav` writes 16 kHz mono 16-bit WAV, joined in order.
-    - An unreadable file, or a missing Media Foundation (Windows "N" editions), gives its own exit code.
-    - `minutes/audio.py`:
-      - `duration()`, `decode()`, cancellable;
-      - the WAV goes in the data folder and is deleted in a `finally`;
-      - leftovers are removed at startup;
-      - a free-space check runs before decoding.
-  - Verify: a CI step builds it with MSVC and decodes every fixture, with durations within 0.5 s of `manifest.json`. Unit tests use a fake helper on Linux.
-  - Files: `tools/mfdecode/mfdecode.cpp`, `tools/mfdecode/build.bat`, `minutes/audio.py`, `tests/test_audio.py`, `.github/workflows/windows.yml`
+    - `transcripts.is_unlabelled()` as in the plan. Every labelled fixture is labelled; every unlabelled variant and T0's default Vibe .txt are unlabelled. `Speaker N`-only transcripts are their own case: labelled for who-said-what, but no names.
+    - **Pieces joined into sentences** (`transcripts.join_pieces`, as in the plan) for unlabelled text, before anything else reads it.
+    - `Settings.unlabelled` is set by the pipeline (and can be forced from the command line with `--unlabelled` for testing).
+    - For unlabelled transcripts, `resolve_speaker_labels`, `tidy_speakers` and `detect_speakers` are skipped, and `checks._Lines(transcript, unlabelled=True)` never reads "Name: text".
+  - Verify: unit tests: a motion split over three pieces ("I move that we" / "approve the budget" / "as presented.") is one line after joining and is found with its mover; a labelled transcript is unchanged by joining; "Okay everyone, it's 7:30, I move that we approve the budget" gives no speaker or mover "Okay everyone, it's 7"; "The motion reads: ..." and "Next item: ..." add nobody to Present or the names note; a Teams file with one or two speakers stays labelled. Labelled baseline unchanged.
+  - Files: `minutes/transcripts.py`, `minutes/pipeline.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/__main__.py`, `tests/test_unlabelled.py`
   - Depends on: T1
 
-- [ ] **T3: Speech engine wrapper, processor build** (M)
+- [ ] **T3: Recording timestamps are never meeting times** (S)
   - Acceptance:
-    - **Fetching:** `tools/fetch_engine.py` fetches the pinned whisper.cpp **b-release** `whisper-bin-x64.zip` (e.g. b5907, SHA-256 of the zip) into `engine/whisper/cpu`. Its `keep()` takes only `whisper-cli.exe`, `whisper.dll` and `ggml*.dll` (not `llama.dll`, `parakeet*`, `SDL2.dll`, `whisper-server.exe` or the test programs); the zip has no licence file, so the licence comes from `LICENSE` at the pinned tag (T3d). Kept, this folder is about 12 MB. b-releases are now made only by hand, so keep the pin; don't wait for new ones. **Not the BLAS build:** it carries a 51 MB `libopenblas.dll` and would break the ~30 MB package limit on its own. The pinned Silero VAD model goes in `engine/whisper/vad/` and ships.
-    - **Test models never ship:** anything under `engine/` is packaged (`build_app.py` copies the whole folder), so the tiny test model (`ggml-tiny-q5_1.bin`, multilingual, 32 MB) goes in `build/test-models/` (here) or `$RUNNER_TEMP` (CI), fetched with a new `fetch_engine.py --test-models` option.
-    - **Linux:** `tools/build_whisper_linux.sh` builds the same tag into `build/whisper-linux/` (or unpacks the release's `whisper-bin-ubuntu-x64.tar.gz`) and prints the line to set `MEETING_MINUTES_WHISPER_DIR` (new, named like `MEETING_MINUTES_ENGINE_DIR`, which only finds llama-server). `speech.py` looks in `engine/whisper/<backend>/` or that folder. `tests/fake_engine/fake_whisper.py` gives progress, JSON and a hang mode.
-    - **Running:** `minutes/speech.py` runs whisper-cli with:
-      - `-t <physical cores>`, `-l en`, `--vad -vm`;
-      - **language check:** `-l en` means whisper never detects the language, so before step 1 a short `whisper-cli -dl` run on one to three ~30 s excerpts reads the detected language (used in T5b for the other-language warning);
-      - `--prompt` plus `--carry-initial-prompt`, capped at ~150 tokens;
-      - `-oj -of <data folder>/speech/<run>` and `--print-progress`;
-      - stdout sent to DEVNULL. From stderr only the progress number is kept (real format `whisper_print_progress_callback: progress =   5%`, every 5%; parse with `progress =\s*(\d+)%`, and `fake_whisper.py` prints exactly that). Error text is **never** stored: whisper's errors quote the full file path, which can hold the user's name or the meeting's subject, so failures are mapped to fixed codes. Input paths are never logged.
-    - **Output:**
-      - one segment per line for the minutes step, plus a separate saved-transcript form with `[h:mm:ss]` markers every ~3 minutes;
-      - repeated-line loops removed;
-      - the JSON deleted after reading.
-    - **Process:** the job-object/kill code is moved into a shared helper. Cancel ends the process within 5 s.
-    - **Speed:** it reports a speech speed (seconds per audio minute) for the time estimate.
+    - `transcripts.strip_timestamps()` as in the plan, called from `normalize_transcript` for every non-caption transcript, including .docx and .pdf text.
+    - Times said in a sentence are kept.
   - Verify:
-    - On Linux, the tiny model transcribes the 30 s clip and contains the motion's words.
-    - The ~90 s clip: the name first said after 60 s is spelled from the hint **with** `--carry-initial-prompt`; as a control, check it without the flag too. (A 30 s clip is one window, where the hint always applies, so it would prove nothing.)
-    - Cancel test.
-    - A sentinel test: the sentinel goes in what fake_whisper prints, in the Who attended / Names hint **and** in the recording's file and folder name, and never reaches `app.log`, `engine.log` or the support report. The whisper command line is never logged (it holds the names).
-    - On CI Windows, a step **after** "Download the pinned engine builds" runs the same check with the downloaded build (today's Tests step runs before the download), and llama-server still starts after both fetches.
-  - Files: `tools/fetch_engine.py`, `tools/build_whisper_linux.sh`, `minutes/speech.py`, `minutes/engine.py`, `tests/test_speech.py`, `tests/fake_engine/fake_whisper.py`
+    - Unit tests for each format, and T0's real Vibe files.
+    - "We're going in camera at 8:15" still gives 8:15.
+    - A timestamped transcript with no spoken times gives `[time to be confirmed]` for in-camera times and `[to be confirmed]` for call to order and adjournment (in `tests/test_in_camera.py`).
+    - Labelled fixtures without timestamps are byte-for-byte unchanged by `normalize_transcript`.
+  - Files: `minutes/transcripts.py`, `tests/test_transcripts.py`, `tests/test_in_camera.py`
   - Depends on: T1
 
-- [ ] **T3b: Vulkan (graphics-card) build of whisper.cpp on CI** (M)
+- [ ] **T4: The `[name?]` rule** (S)
   - Acceptance:
-    - A **separate** CI job (cached on tag plus SDK version, so the main job stays under its 60-minute limit) installs the Vulkan SDK from LunarG the way llama.cpp's workflow does, and builds whisper-cli with Vulkan from the same pinned tag into `engine/whisper/vulkan`.
-    - It is configured like whisper.cpp's own Windows release job, plus Vulkan: `cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_VULKAN=ON -DWHISPER_SDL2=OFF`. A default build tunes itself to GitHub's processor (possibly AVX-512) and can crash on laptops without it; the app would hide this by falling back, and the speed kit would wrongly report Vulkan as failing.
-    - The folder has `ggml-vulkan.dll` and the `ggml-cpu-*.dll` variants (checked in CI).
-    - `speech.py` tries Vulkan first, then the processor. The choice is remembered in a new `speech_backend` entry in `SAVED_FIELDS` (`minutes_app.py`), the same way `engine_backend` is.
-  - Verify: the build runs on every push (cached). The runner has no graphics card, so it is tested to fall back to the processor there. The Vulkan run itself is checked by Anthony's speed kit.
-  - Files: `.github/workflows/windows.yml`, `tools/fetch_engine.py`, `minutes/speech.py`, `minutes_app.py`, `tests/test_speech.py`
-  - Depends on: T3
+    - A prompt rule for unlabelled transcripts (`prompts.py`): a name only when it is said; otherwise `[name?]`.
+    - `checks.require_said_names()` runs after `checks.verify` for unlabelled transcripts, against the transcript only, and needs the full name (spelling variants allowed). Anything still blank becomes `[name?]` for unlabelled transcripts and stays `[to be confirmed]` for labelled ones.
+    - `CHECKING_NOTE` gets the `[name?]` sentence. This text is shared, so the command line's output note matches.
+  - Verify: unit tests: an invented mover gives `[name?]`; an owner named only in the agenda gives `[name?]`; "Maria Gonzalez" when only "Maria" was said gives `[name?]`; "moved by Maria Gonzalez" said aloud keeps it. Real-AI baseline: no invented names in any unlabelled variant; labelled scores don't drop.
+  - Files: `minutes/prompts.py`, `minutes/checks.py`, `minutes/writer.py`, `minutes/pipeline.py`, `minutes_app.py`, `tests/test_name_rule.py`
+  - Depends on: T2
 
-- [ ] **T3c: Speed kit for Anthony** (S)
+- [ ] **T5: "Who attended" in the pipeline** (S)
   - Acceptance:
-    - CI builds the 10-minute clip (`tools/make_test_audio.py --speed-clip`; `pip install piper-tts`, pinned voices, cached) and uploads a small zip as **`BoardMeetingMinutesMaker-Speed-kit`** with whisper-cli (cpu and vulkan), the clip and `time-speech.bat`.
-    - The download is kept: `retention-days: 90`, and the "Delete older test downloads" step skips the Speed-kit and Audio-preview names (its "private repo storage" comment is updated: the repo has been public since 16 Dec).
-    - The .bat downloads exact model files from the official whisper.cpp repo on Hugging Face (pinned revision, SHA-256 checked): `ggml-large-v3-turbo-q5_0.bin` (574,041,195 bytes), and for comparison `ggml-medium-q5_0.bin` (539 MB) and `ggml-small-q5_1.bin` (190 MB). These are the multilingual files: the language check (`-dl`) needs a multilingual model, so the `.en` files of the same size can't be used.
-    - It prints "minutes per hour of audio" for each model and engine, with the thread count and build, and saves the results to a .txt (no meeting content) that Anthony pastes into the chat.
-    - It needs only a double-click and runs unattended.
-    - **Plain steps for Anthony** (in the chat and in `docs/hardware-results.md`): GitHub, Actions, the latest green "Windows build" run, Artifacts, download Speed-kit (signed in to GitHub), unzip, double-click `time-speech.bat`, then "More info" and "Run anyway" (the files aren't signed, so SmartScreen asks once). If Windows blocks it with no "Run anyway" (Smart App Control), he tells us and we find another way. Afterwards: plain steps to delete the unzipped folder and the downloaded models (about 1.3 GB).
-  - Verify: it runs on the CI runner (processor only). The results go in `docs/hardware-results.md`.
-  - Files: `tools/speed_kit/time-speech.bat`, `tools/make_test_audio.py`, `.github/workflows/windows.yml`, `docs/hardware-results.md`
-  - Depends on: T3, T3b
-
-- [ ] **T3d: Packaging core** (S)
-  - Acceptance:
-    - whisper-cli and its DLLs, the VAD model and `mfdecode.exe` all sit under `engine/` (`engine/whisper/{cpu,vulkan}/`, `engine/whisper/vad/`, `engine/mfdecode/`). `build_app.py` already copies the whole `engine/` folder and `make_msix.py` the whole program folder, so no new copy code is needed; anything outside `engine/` is not packaged. The switch stays off. (mfdecode is packaged here, not in T10, because the app tasks and the Checkpoint 3 preview need it.)
-    - **Runtime DLLs:** the release zip's programs need the Visual C++ runtime (`MSVCP140`, `VCRUNTIME140`, `VCRUNTIME140_1`) and the OpenMP runtime `VCOMP140` (checked on 20 Dec with the b5907 zip), and a Windows PC without the redistributable doesn't have them. The same DLLs are copied from the runner's Visual Studio redist folder into each `engine/whisper/<backend>/` folder (Microsoft allows app-local copies). A CI step (`dumpbin /dependents`) fails if any imported DLL is neither in the folder nor part of Windows; the runner has the redistributable, so the self-test alone can't catch it. mfdecode is a single exe and is built with `/MT`. (llama-server has the same dependency today; T3d checks it too and reports what it finds, without changing 1.0.x.)
-    - The packaged self-test transcribes the 30 s clip with the tiny model (from the test-models folder, not the package), before and after the MSIX install.
-    - The size log lists each added folder, so any overrun is traced to the right part. Expect about 12 MB for the processor folder alone (20 Dec check), so the two backends together may pass ~30 MB.
-    - The whisper.cpp and Silero licences are added to `THIRD_PARTY_LICENSES.md`, with the full texts as `licenses/whisper.cpp-MIT.txt` and `licenses/silero-vad-MIT.txt` (the file promises full texts in `licenses/`).
-  - Verify: the CI Windows build passes. If the size grows more than ~30 MB (spec criterion 10), ask Anthony, showing which folder caused it: accept the larger package (and reword the criterion) or slim that part. The Vulkan build stays (his 17 Dec decision) unless he says otherwise.
-  - Files: `tools/fetch_engine.py`, `tools/mfdecode/build.bat`, `minutes/selftest.py`, `.github/workflows/windows.yml`, `THIRD_PARTY_LICENSES.md`, `licenses/`
-  - Depends on: T2, T3, T3b
-
-### Checkpoint 1: show Anthony
-- [ ] Anthony runs the speed kit on his PC and on the Iris Xe laptop. The results go in `docs/hardware-results.md`, with a plain pass/fail line.
-- [ ] If the laptop needs more than ~1.5 h per hour of audio with turbo, ask him one question about the fallback model, with the numbers. (Only multilingual files are offered, so the other-language warning keeps working.)
-- [ ] Media Foundation on CI: works, or plan B (ask before rewording success criterion 8).
-- [ ] The packaged self-test with whisper passes.
-
-## Phase 2: End to end from the command line
-
-- [ ] **T4: Speech model download** (S)
-  - Acceptance:
-    - A `WHISPER_TURBO` ModelInfo for `ggml-large-v3-turbo-q5_0.bin` (or the file chosen at Checkpoint 1): URL at a pinned Hugging Face revision, size, SHA-256 (checked on download).
-    - The existing per-model download, resume and load-from-file are reused.
-    - A free-space check (~0.7 GB) runs before downloading.
-    - A licence row (MIT, downloaded, not shipped) is added.
-  - Verify: unit tests (resume, bad checksum) parametrised over both models. A real download here matches the SHA-256.
-  - Files: `minutes/model_files.py`, `tests/test_engine.py` (or a new `tests/test_model_files.py`), `THIRD_PARTY_LICENSES.md`
-  - Depends on: Checkpoint 1
-
-- [ ] **T6: "Who attended" in the pipeline** (S)
-  - Acceptance:
-    - `Settings.attendees` is added; it is not in `SAVED_FIELDS`.
-    - The typed list sets Present. Regrets and guests come from the transcript. A listed person heard sending regrets moves to Regrets.
-    - For typed transcripts, speakers not on the list stay and are marked `[to be confirmed]`.
-    - Close misspellings of listed names are corrected throughout, reusing `names.canonical` / `match_known` for two-word names. `match_known` matches a one-word name only when it is exact, so a **new one-word fuzzy match** is added against the typed list: similar spelling, same first letter, and only when exactly one listed person matches.
-    - The typed list **skips** the `checks.check_attendance` filter. That filter keeps only people who spoke or are named in an attendance line ("present", "welcome", "joined" and similar) and drops the rest, which would remove listed attendees who never spoke. It stays for model-extracted names when no list was typed.
-    - **No list typed, recording:** Present follows the spec (`[to be confirmed]`, plus names clearly said as present, with the list still marked to be confirmed). Today `writer.py` prints whatever `check_attendance` kept with no marker, so a recording's list would look complete.
-    - The command line gets `--attendees "A, B; C"`, and `tools/baseline.py` reads `<name>.attendees.txt` if present, so the rules can be tested end to end before the app field exists. `find_meetings` skips `.attendees.` files (like `.agenda.` files) and attaches each to the meeting with the same name.
-  - Verify: unit tests for each rule, the empty list and a typed transcript. Marie → Maria, Jon → John, and no change when two listed names are equally close. The no-list recording case, with made-up text. A real-AI baseline run on the typed meetings shows no drop.
+    - `Settings.attendees` (not in `SAVED_FIELDS`). The typed list sets Present. Regrets and guests come from the transcript. A listed person heard sending regrets moves to Regrets. Speakers not on the list stay, marked `[to be confirmed]`.
+    - Spelling fixes: `names.canonical`/`match_known` for two-word names; a new one-word fuzzy match (same first letter, similar spelling, exactly one match).
+    - The typed list skips `check_attendance`.
+    - No list, unlabelled: Present is `[to be confirmed]` plus names clearly said as present.
+    - No list, labelled: today's behaviour.
+    - `--attendees "A, B; C"` on the command line. The baseline tool reads `<name>.attendees.txt`, and `find_meetings` skips those files as meetings.
+  - Verify: unit tests for each rule: Marie → Maria, Jon → John, no change when two listed names are equally close, the empty list. Real-AI baseline with and without lists.
   - Files: `minutes/pipeline.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/writer.py`, `minutes/__main__.py`, `tools/baseline.py`, `tests/test_attendees.py`, `tests/test_baseline.py`
-  - Depends on: T0
+  - Depends on: T1
 
-- [ ] **T5a: The `[name?]` rule for unlabelled transcripts** (S)
+- [ ] **T6: "Speaker 1" naming, and unnamed speakers kept as "Speaker N"** (S)
   - Acceptance:
-    - A prompt rule.
-    - **Text from a recording is always treated as unlabelled.** Today any short phrase before a colon is read as a speaker: "Okay everyone, it's 7:30, I move..." gives the mover "Okay everyone, it's 7", and "The motion reads:" / "Next item:" become speakers in Present and the names note (checked on 20 Dec). For recordings, `checks.resolve_speaker_labels`, `names.tidy_speakers` and `pipeline.detect_speakers` are skipped, and `checks._Lines` gets a flag so no line is read as "Name: text". Typed transcripts keep today's behaviour.
-    - `keep_name` / `keep_motion_name` keep returning blanks, because a blank is what triggers the fallback in `checks.verify` (the `checks._Lines` object `lines`: `find_mover`, then `find_seconder` only if a mover was found, and `speaker_of` for "I'll..." owners) that recovers names actually heard.
-    - **A new check after `checks.verify`, for text from a recording only, against the transcript only (never the agenda)**, blanks any mover, seconder, action owner, chair or recorder whose **full** name was not said (a spelling variant of the full name counts). Today `verify` checks the transcript **plus the agenda**, and one matching word is enough. Anything still blank becomes `[name?]`. The Who attended list only corrects the spelling of a name that was said; it never makes an unsaid name stand.
-    - It is off unless the audio switch is on, and it applies **only to text from a recording** (including a saved transcript loaded again, T5c). Typed transcripts, labelled or not, keep today's behaviour and `[to be confirmed]`.
-  - Verify: unit tests with made-up text: an invented mover; "Okay everyone, it's 7:30, I move that we approve the budget" gives mover `[name?]`; "The motion reads: ..." and "Next item: ..." add nobody to Present or the names note; an owner named only in the agenda gives `[name?]`; "Maria Gonzalez" when only "Maria" was said gives `[name?]`. A baseline run on the typed meetings shows no change for labelled transcripts.
-  - Files: `minutes/prompts.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/pipeline.py`, `minutes/writer.py`, `tests/test_name_rule.py`
-  - Depends on: T6
+    - `Settings.speaker_names` is applied as a label replacement before `resolve_speaker_labels`.
+    - `pipeline.speaker_label_summary(transcript)` returns, for each `Speaker N`: how often it spoke, the first words of its first line, and the suggested name from `resolve_speaker_labels`. The app (T7a) uses it.
+    - Unnamed `Speaker N` is kept as mover, seconder or owner when the line clearly supports it (`lines.supports_near`), and never appears in Present. The writer adds "Some speakers were not named in the transcript (Speaker 1–4)." under attendance when any are left.
+    - `--speaker "Speaker 1=Maria Lopez"` on the command line (repeatable).
+  - Verify: unit tests. `.speakers.` variants: with all names typed, names match the labelled run; with none, movers are "Speaker N" or `[name?]`, never an invented name.
+  - Files: `minutes/pipeline.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/writer.py`, `minutes/__main__.py`, `tests/test_speaker_names.py`
+  - Depends on: T4, T5
 
-- [ ] **T5b: Recording → minutes from the command line** (M)
+### Checkpoint A: show Anthony
+- [ ] For one made-up meeting: the minutes from the labelled transcript, the unlabelled one (with and without Who attended), and the Speaker N one (with and without names), side by side, plus a short score table against `vibe-before`.
+- [ ] Minutes from T0's real Vibe .txt.
+- [ ] Plain pass/fail lines for spec criteria 1–6.
+
+## Phase 2: The app
+
+- [ ] **T7a: Transcript options button and window** (S)
   - Acceptance:
-    - `python -m minutes <recording...>` takes one or more files (`nargs='+'`), with a plain error for a mix of audio and transcript files or for several transcripts. .wav/.mp3 go straight to whisper; .m4a and several files go through mfdecode.
-    - Time markers are kept out of the minutes step.
-    - The recording's length comes from the WAV header or whisper's segment end times when mfdecode isn't used (Linux, .wav/.mp3).
-    - After step 1:
-      - fewer than ~20 words per audio minute stops with a plain message and keeps the transcript (in T5d's data-folder file, never in the user's folders);
-      - a mostly non-English recording is found with T3's `-dl` check (the language detected on the excerpts);
-      - a mostly non-English recording gives a warning the user can continue past.
-    - The minutes engine is never running while whisper runs.
-  - Verify:
-    - The 30 s clip with the tiny model gives minutes on Linux.
-    - With markers present and no time spoken, the in-camera times are `[time to be confirmed]` and the call-to-order and adjournment times are `[to be confirmed]` (today's wording), never a marker value.
-    - The silence and non-English clips give their messages.
-  - Files: `minutes/__main__.py`, `minutes/pipeline.py`, `tests/test_audio_pipeline.py`
-  - Depends on: T3, T4, T5a (T2 for .m4a and several files)
+    - A **Transcript options...** button next to More options, with a summary ("5 attendees, 2 speakers named" or "None set").
+    - The window has Who attended (comma/semicolon box with the helper note). When the picked transcript has `Speaker N` labels, it shows Who is who? rows (label, times spoken, first words, name box prefilled with suggestions; Who attended names offered in a dropdown).
+    - Both fields are emptied in `_clear_meeting_fields` and when a different transcript is picked (speaker names only). Neither is in `SAVED_FIELDS`.
+    - Typed names never reach the log or the support report.
+  - Verify: xvfb tests: fields empty after saving and after restart; rows appear only for `Speaker N` transcripts; sentinel names never in `app.log`. Screenshot.
+  - Files: `minutes_app.py`, `tests/test_app_transcript_options.py`
+  - Depends on: T5, T6
 
-- [ ] **T5c: Save the transcript** (S)
+- [ ] **T7b: "Have a recording?" help window** (S)
   - Acceptance:
-    - The transcript is saved as `Transcript - <minutes name>.txt` beside the minutes, named after the minutes so it also works for several recordings.
-    - It never overwrites; it adds " (2)". The " (n)" naming in `minutes_app.py` moves into a shared helper in `writer.py`, used by the app and the command line; the command line stops overwriting the minutes too.
-    - **Loading it again works:** `transcripts.normalize_transcript` drops `[h:mm:ss]` marker lines and leading markers for every transcript. Today a re-loaded saved transcript keeps them and `incamera` reads them as times (checked on 20 Dec: a marker became the in-camera start time). This also reaches 1.0.x users before the switch is on; it is an accepted fix (plan), and a test checks typed transcripts without markers are unchanged.
-    - The saved file starts with a fixed first line ("Transcript made from a recording by Board Meeting Minutes Maker"). When a file with that line is loaded, it is treated as text from a recording (unlabelled, `[name?]` rule), so the invented-name problem doesn't come back. The line is dropped before the minutes step.
-  - Verify: unit tests for naming and no overwrite, in the app and on the command line; the app's minutes and in-camera file names are unchanged by the shared helper. A re-loaded saved transcript with "Okay everyone, it's 7:30, I move..." gives mover `[name?]`. A saved transcript with markers and no spoken times, loaded as a typed transcript, gives no marker value as an in-camera, call-to-order or adjournment time (test in `tests/test_in_camera.py`).
-  - Files: `minutes/__main__.py`, `minutes/writer.py`, `minutes/transcripts.py`, `minutes_app.py`, `tests/test_audio_pipeline.py`, `tests/test_in_camera.py`
-  - Depends on: T5b
-
-- [ ] **T5d: Keep and reuse a partial transcript** (S)
-  - Acceptance:
-    - After Cancel or a failure after step 1, the transcript is kept in the data folder and reused by a re-run.
-    - It is deleted after a successful run, when a different recording is picked, or after 7 days.
-    - It is never in the support report.
-  - Verify: unit tests for each case.
-  - Files: `minutes/audio.py` or `minutes/speech.py`, `minutes/applog.py`, `tests/test_audio_pipeline.py`
-  - Depends on: T5b
-
-- [ ] **T5e: The baseline tool scores recordings** (S)
-  - Acceptance:
-    - `tools/baseline.py` accepts audio files (and numbered parts) next to a `<name>.key.json`; it is run on `tests/fixtures/audio/generated/`, where T1's script puts the key and typed transcript beside the recordings.
-    - It times speech and minutes separately.
-    - It scores against the same key as the typed version and shows the two scores side by side.
-  - Verify: `tests/test_baseline.py`. A run on the 20-minute meeting (clean and room). Record a fresh typed baseline before T5a, so later "no drop" runs compare like with like.
-  - Files: `tools/baseline.py`, `tests/test_baseline.py`
-  - Depends on: T5b
-
-### Checkpoint 2: show Anthony
-- [ ] The minutes .docx and transcript .txt from the 20-minute made-up recording (clean and room), next to the typed version's minutes, with a three-line score table.
-- [ ] The clean recording scores within 10 points of the typed version (spec criterion 1).
-- [ ] No invented names. All six in-camera combinations are correct from audio, including the recorder stopped during the in-camera part.
-
-## Phase 3: The app (behind the switch)
-
-- [ ] **T7a: Pick one recording** (S)
-  - Acceptance:
-    - With the switch on, the label reads "Transcript or recording".
-    - Browse and drag and drop take one audio file, and its length is shown.
-    - For recordings, file_check's transcript rules and the swap offer are skipped; the agenda checks still run.
-  - Verify: an xvfb test, and the switch-off test unchanged. Screenshot.
-  - Files: `minutes_app.py`, `minutes/file_check.py`, `tests/test_app_audio.py`
-  - Depends on: T5b
-
-- [ ] **T7b: Messages and a recording with an agenda** (S)
-  - Acceptance:
-    - A plain message for unreadable formats ("share or export it as .mp3"), and how to install the Media Feature Pack on "N" editions.
-    - A document dropped together with recordings goes to Agenda.
-    - The mixing message is only for a transcript plus audio, or two or more documents.
-  - Verify: an xvfb test for audio plus agenda.
-  - Files: `minutes_app.py`, `tests/test_app_audio.py`
+    - The link-button under the Transcript box and the window text from the spec. The text lives in `minutes/messages.py`.
+    - **Full privacy steps** opens the website page with `webbrowser.open`, only when clicked. The links are clickable and copyable.
+    - The file picker's tooltip/hint mentions .txt from Vibe or similar apps.
+  - Verify: xvfb test that the window has the Vibe download link, the "may change" note, the GitHub link and the "only a suggestion" line; `webbrowser.open` is mocked and called only on click. Screenshot.
+  - Files: `minutes_app.py`, `minutes/messages.py`, `tests/test_app_transcript_options.py`
   - Depends on: T7a
 
-- [ ] **T7c: "Who attended" field** (S)
+- [ ] **T7c: Done message: in-camera warning** (S)
   - Acceptance:
-    - The field is in Meeting details with the helper text from the plan.
-    - It is not remembered between meetings and is hidden with the switch off. Leaving it out of `SAVED_FIELDS` is not enough, because the app stays open between meetings: the field is added to `_clear_meeting_fields`, which empties the meeting's fields after minutes are saved.
-  - Verify: an xvfb test: after minutes are saved the field is empty, and after a restart it is empty.
-  - Files: `minutes_app.py`, `tests/test_app_audio.py`
-  - Depends on: T6, T7a
+    - `generate_minutes` reports whether an in-camera session was found.
+    - The "Minutes ready" message adds the spec's warning only then.
+  - Verify: xvfb tests with and without an in-camera session.
+  - Files: `minutes/pipeline.py`, `minutes_app.py`, `tests/test_app_transcript_options.py`, `tests/test_in_camera.py`
+  - Depends on: T7a
 
-- [ ] **T7d: Several recordings and Order...** (S)
+- [ ] **T7d: File check accepts Vibe transcripts** (S)
   - Acceptance:
-    - Several files are treated as one meeting, sorted number-aware (2 before 10).
-    - They are shown as "3 recordings, 2 h 05 min".
-    - The Order... dialog shows each file's date and length.
-  - Verify: unit tests for the sort ("New Recording 2/10", "Voice 9/10"), and an xvfb test.
-  - Files: `minutes_app.py`, `tests/test_app_audio.py`
-  - Depends on: T2, T7a
+    - `file_check` doesn't flag T0's Vibe files or the unlabelled variants as "not a transcript". It still flags agendas and minutes as today.
+  - Verify: `tests/test_file_check.py` with the new fixtures.
+  - Files: `minutes/file_check.py`, `tests/test_file_check.py`
+  - Depends on: T1
 
-- [ ] **T8: First-use speech model download, Setup and About** (S)
+### Checkpoint B: Anthony tries it
+- [ ] Screenshots of Transcript options and Have a recording?.
+- [ ] Anthony downloads the normal test build from GitHub (the latest green "Windows build", Artifacts) and makes minutes from his own Vibe transcript of `examples/sample-recording.mp3`. If he wants, he also tries a real meeting on his own computer. Nothing from it comes back to the repo; he only tells us what looked wrong, in general terms.
+- [ ] Click-through questions about anything that needs his choice.
+
+## Phase 3: Ship
+
+- [ ] **T8: Website page and public wording** (S)
   - Acceptance:
-    - Picking a recording without the model shows the spec's prompt (Download now / Cancel) and downloads with progress, keep-awake and a free-space check.
-    - Setup shows the speech model as **optional** ("only needed for recordings"). It never disables Next and never downloads by itself, so transcript-only users are never pushed into it. Its "▸ Advanced" (load from a file) is there whether or not the AI model is installed.
-    - The wording that says the AI model download is "the only time the app goes online" is changed, behind the switch, wherever the app shows it: `setup_wizard.py` (Welcome and AI model pages), the download dialog in `minutes_app.py` and the About box. Suggested: "The app goes online only to download its AI models (the speech model only if you use a recording)." Anthony approves the wording in T11.
-    - About lists its size and location.
-    - Uninstall removes it.
-  - Verify: an xvfb test with a fake download server, plus screenshots.
-  - Files: `minutes_app.py`, `setup_wizard.py`, `tests/test_app_audio.py`
-  - Depends on: T4, T7a
+    - `site/recordings.html` from `docs/vibe-guide.md`, as corrected in T0, with a "last checked" date and Vibe version. Linked from `site/index.html` and the README.
+    - README, `site/index.html`, `site/privacy.html` and the About box get the spec's one-line "Have a recording?" sentence. The privacy policy says the app never sends recordings or transcripts anywhere, and that other apps have their own policies.
+    - The "only time the app goes online" wording stays true and unchanged.
+    - Website and README changes publish on push, so push them only once Anthony approves the wording.
+  - Verify: read-through; the Pages workflow passes; links work.
+  - Files: `site/recordings.html`, `site/index.html`, `site/privacy.html`, `README.md`, `minutes_app.py`
+  - Depends on: Checkpoint B
 
-- [ ] **T8b: Speech time estimate** (S)
+- [ ] **T9: Store texts** (S)
   - Acceptance:
-    - The two-stage estimate is shown as soon as a recording is picked, from the saved speech speed (the speed-kit default until the first run).
-    - Stage-2 words are estimated as duration × ~130 per minute until the transcript exists.
-    - The speech time is taken out of the minutes speed.
-  - Verify: `tests/test_eta.py`. On Anthony's two computers, the estimate is within ±30%.
-  - Files: `minutes/eta.py`, `minutes_app.py`, `tests/test_eta.py`
-  - Depends on: T3, T7a
-
-- [ ] **T9a: Two-stage run and Cancel** (M)
-  - Acceptance:
-    - Progress reads "Turning the recording into text (step 1 of 2)", then the minutes steps.
-    - The minutes engine is stopped before step 1 and started for step 2.
-    - Cancel works in both stages (whisper gone within 5 s).
-    - The speech stage runs inside keep-awake.
-  - Verify: an xvfb test with the tiny model or the fake whisper.
-  - Files: `minutes_app.py`, `tests/test_app_audio.py`
-  - Depends on: T8, T8b
-
-- [ ] **T9b: Saved transcript, in-camera dialog, done message** (M)
-  - Acceptance:
-    - The transcript is saved.
-    - If in-camera content was found, the dialog offers:
-      - Save full transcript (default), with wording that says it holds the closed discussion word for word and shouldn't go out with the open minutes;
-      - Save without the in-camera part, reusing `incamera.split`. If any session's boundaries are unclear (the MVP's "[to be confirmed: an in-camera session may have occurred here]" case, or an in-camera agenda item with no matching words), this choice is greyed out with a one-line reason, because the cut can't be trusted. `generate_minutes` returns the sessions it found (today `detection` is a local variable). Their line ranges refer to the marker-free, one-segment-per-line text, so that text is split first and the markers are added afterwards; a test checks the split lines up;
-      - Don't save.
-    - The done message lists the transcript with an Open button, shows "Turning the recording into text took N min", and its checking note explains `[name?]`. These sentences appear only with the switch on (T0's `ui_1_0.json` test).
-  - Verify: an xvfb test of each dialog choice. "Without the in-camera part" contains none of that part's words.
-  - Files: `minutes_app.py`, `minutes/pipeline.py`, `tests/test_app_audio.py`, `tests/test_in_camera.py`
-  - Depends on: T9a, T5c
-
-- [ ] **T7e: Audio preview download** (S)
-  - Acceptance:
-    - CI builds a second program folder with `tools/build_app.py --audio-preview` (T0) and uploads it as **`BoardMeetingMinutesMaker-Audio-preview`** (`retention-days: 90`, skipped by the cleanup step), with the 60-minute made-up recording (built on CI as in T1) and a short one.
-    - It is the **program-folder zip, not the MSIX**: nothing is installed, so Anthony's Store copy is untouched (the test MSIX has the same identity and would replace it). It keeps its own data folder, so Setup's "load the model from a file" is used for the AI model: give Anthony click-by-click steps (find the model with the Store copy's About → "Open logs and models folder"). The preview logs its own peak memory after each run, so Anthony only reads a line. Afterwards: plain steps to delete the preview folder and its data folder (about 3 GB).
-    - The Store package is still built without the flag, and CI checks its self-test prints `audio: off`.
-  - Verify: the preview's self-test prints `audio: on`; the Store package's prints `audio: off`.
-  - Files: `tools/build_app.py`, `.github/workflows/windows.yml`
-  - Depends on: T9b
-
-### Checkpoint 3: show Anthony
-- [ ] Screenshots of each new screen.
-- [ ] The T7e audio preview on Anthony's PC, with a short made-up recording, and plain download steps as for the speed kit. Tell him first that it runs from a folder and leaves his Store copy alone. If plan B was used, .m4a/.mp3 decoding is checked here too.
-
-## Phase 4: Ship
-
-- [ ] **T10: Final packaging** (S)
-  - Acceptance:
-    - The final package checks (mfdecode, whisper and the VAD model were added in T3d).
-    - The CI uninstall check also confirms the speech model and any WAV are gone.
-    - Logs and the support report never contain transcript text, checked on the packaged build too.
-    - A 3-hour file is tested once on CI.
-  - Verify: the CI Windows build passes. The package size is in the log.
-  - Files: `tools/build_app.py`, `tools/make_msix.py`, `minutes/selftest.py`, `.github/workflows/windows.yml`
-  - Depends on: T9b, T7e
-
-- [ ] **T11: Privacy wording and Store texts** (S)
-  - Acceptance:
-    - **Privacy wording:** README, `site/index.html`, `site/privacy.html`, the About box and the done-message checking note say recordings are turned into text on the computer and the audio is never uploaded. The privacy policy names the speech model download. Every "only time the app goes online" claim is corrected: README.md (lines 9 and 60), `docs/store-listing.md` (internet line, privacy line, features, and the runFullTrust text) and the in-app strings from T8.
-    - **Held back until 1.1 is certified:** pushes to `site/` publish the website at once (`pages.yml`) and README is public on push, so the website and README changes are drafted in T11 but pushed only after Anthony confirms 1.1 is certified. The 1.1 parts of `docs/store-listing.md` are marked "for 1.1 only", so they aren't pasted into a 1.0.x update.
-    - **Store texts** in `docs/store-listing.md`:
-      - the short description, features and search terms ("audio recording");
-      - disk space and internet use;
-      - a 1.1 "What's new";
-      - the runFullTrust text naming the speech engine and decoder helpers (kept to ~220 characters);
-      - certification notes with a made-up sample .mp3 in `examples/`;
-      - a "pick a recording" screenshot in `tools/store_screenshots.py`.
+    - Start from the description as it is in Partner Center (ask Anthony whether he has changed it since 21 Dec). Keep his wording; add 1.1 text only where needed, and he approves any change to the description itself.
+    - `docs/store-listing.md`: the "how it works" steps mention transcribing a recording with an offline app such as Vibe; a 1.1 "What's new" (better minutes from transcripts without names, Who attended, speaker naming, Have a recording? help); search terms ("recording", "transcript without names").
+    - Certification notes point to `examples/sample-recording.mp3` and its Vibe transcript.
+    - A "Transcript options" screenshot in `tools/store_screenshots.py`.
     - Anthony approves the final wording.
-  - Verify: read-through, and the website workflow passes.
-  - Files: `README.md`, `site/index.html`, `site/privacy.html`, `docs/store-listing.md`, `examples/`, `tools/store_screenshots.py`, `minutes_app.py`
-  - Depends on: T10
+  - Files: `docs/store-listing.md`, `tools/store_screenshots.py`, `examples/`
+  - Depends on: T8
 
-- [ ] **T12: Confirm timing, switch on, release** (S)
+- [ ] **T10: Version 1.1 and release** (S)
   - Acceptance:
-    - Anthony runs the 60-minute made-up recording once on each computer with the preview build and reads the "took N min" line. It is recorded with peak memory (read from the line the preview logs; two runs in one session on the Iris Xe) in `docs/hardware-results.md`.
-    - The audio switch is turned on and the version bumped to 1.1. Store versions then become `1.1.<run number>.0` (they come from `minutes.__version__`); `docs/release.md` is updated to say so.
-    - The spec is folded into MVP_SPEC.md, and the delta is marked implemented.
-  - Verify: the timings are recorded, and the Store package is built from the final commit with `audio: on`.
-  - Files: `docs/hardware-results.md`, `minutes/features.py`, `minutes/__init__.py`, `docs/release.md`, `docs/MVP_SPEC.md`, `docs/SPEC-audio-input.md`
-  - Depends on: T10, T11
+    - Version bumped to 1.1 in `minutes/__init__.py`. Store versions become `1.1.<run number>.0`; `docs/release.md` says so.
+    - The spec is folded into `MVP_SPEC.md` (the "Recordings and speech-to-text" deferred item is updated: handled through an outside app), and the delta is marked implemented.
+    - `docs/HANDOFF.md` updated.
+  - Verify: the Store package is built from the final commit; the self-test passes.
+  - Files: `minutes/__init__.py`, `docs/release.md`, `docs/MVP_SPEC.md`, `docs/SPEC-vibe-transcripts.md`, `docs/HANDOFF.md`
+  - Depends on: T9
 
-### Checkpoint 4: release
-- [ ] Every success criterion in the spec checked off
-- [ ] Anthony uploads the new package to Partner Center
+### Checkpoint C: release
+- [ ] Every success criterion in the spec checked off.
+- [ ] Anthony uploads the package to Partner Center.

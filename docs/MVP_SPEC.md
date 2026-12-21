@@ -170,7 +170,7 @@ Boards often go "in camera" (closed session). The app always looks for in-camera
 
 - Unit tests: VTT parsing, in-camera detection/removal, provider layer against the fake server, download resume and checksum, time estimate.
 - Regression: the `tests/fixtures/` transcripts must still produce valid minutes after every prompt change.
-- *(Dropped 16 Dec 2026: Anthony's PC and the Iris Xe laptop only; no quick-start guide. 1.1's hardware check is success criterion 9 of `docs/SPEC-audio-input.md`, on those two computers.)* ~~**Hardware check** before Store submission: at least three Windows laptops — one with no graphics card and 8 GB RAM, one ordinary 16 GB laptop, one with a graphics card. Record time per hour of meeting for each in `docs/hardware-results.md` and use the numbers in the quick-start guide.~~
+- *(Dropped 16 Dec 2026: Anthony's PC and the Iris Xe laptop only; no quick-start guide. 1.1's hardware check was success criterion 9 of the audio plan, now archived as `docs/archive/SPEC-audio-input.md` (replaced 21 Dec 2026 by `docs/SPEC-vibe-transcripts.md`), on those two computers.)* ~~**Hardware check** before Store submission: at least three Windows laptops — one with no graphics card and 8 GB RAM, one ordinary 16 GB laptop, one with a graphics card. Record time per hour of meeting for each in `docs/hardware-results.md` and use the numbers in the quick-start guide.~~
 
 ## 14. Out of scope for the MVP
 

@@ -1,45 +1,39 @@
-# Handoff: where the project stands (20 Dec 2026)
+# Handoff: where the project stands (21 Dec 2026)
 
-Every statement here was true on 20 Dec 2026. Check GitHub Actions, Partner Center (ask Anthony) and the repo before acting on it.
+Every statement here was true on 21 Dec 2026. Check GitHub Actions, Partner Center (ask Anthony) and the repo before acting on it.
 
-## Latest status (20 Dec 2026)
-- **Live in the Microsoft Store:** 1.0.58.0, published 17 Dec 2026 (https://apps.microsoft.com/detail/9P09JFJ35TF7).
-- **Update 1.0.75.0 submitted 17 Dec 2026, waiting for certification** (ask Anthony whether it has been certified). It is the Store package from Windows build 75 (run 49984973194, commit e9458a9). It contains:
-  - the desktop shortcut and Pin to Start options in Setup;
-  - the checking note in the "Minutes ready" message;
-  - the acronym changes;
-  - the minutes-quality items Q2 to Q5 (plan: `tasks/plan-minutes-quality.md`): no-motion note, conflicts of interest, exact motion wording, sensitive-matter note;
-  - in-camera times said in words.
-
-  The real-AI scores are in `docs/baseline-results/q2-q5/report.md`. What's new text and the runFullTrust text that fits Partner Center's box are in `docs/store-listing.md`.
-- **Store version numbers** are `<major>.<minor of minutes.__version__>.<run number>.0` (`tools/make_msix.py`): 1.0.x today, 1.1.x after T12 bumps the version.
-- **Next: version 1.1, minutes from an audio recording.** Spec: `docs/SPEC-audio-input.md`. Plan: `tasks/plan.md`. Tasks: `tasks/todo.md`. All three were revised on 17 Dec 2026 after a verified review, and on 20 Dec 2026 after a final review that checked the plan against the code (for example: recordings are read as unlabelled text, names must be said in full, the saved transcript's time markers are dropped when it is loaded again, CI keeps the speed kit for 90 days). A second round the same day checked the outside facts on the web and Anthony's decisions, privacy and release safety (for example: whisper's runtime DLLs are shipped next to it, the language check uses `-dl`, the libritts_r voice is dropped, whisper's error text is never logged, the "only time the app goes online" wording is corrected behind the switch, and website and README changes wait until 1.1 is certified). Nothing is built yet.
-  - Start with Phase 0 (T0, the audio feature switch), then Phase 1, and stop at Checkpoint 1.
-  - Start only after 1.0.75.0 is certified. If certification fails, fix that first.
-- **Anthony's decisions from the 17 Dec review:**
-  - Measure speech-to-text speed early: a speed kit he runs on his PC and the Iris Xe laptop at Checkpoint 1.
-  - Build the graphics-card (Vulkan) version of whisper.cpp on GitHub now, because whisper.cpp publishes none for Windows.
-- **Earlier decisions:**
-  - Tests use made-up meetings only, so there is no real-names list.
-  - No quick-start PDF.
-  - No borrowed-laptop test.
-  - Qwen3 4B only.
-  - Nothing from real meetings ever goes in the repo.
+## Latest status (21 Dec 2026)
+- **Live in the Microsoft Store:** 1.0.75.0 (certified; Anthony, 21 Dec 2026), https://apps.microsoft.com/detail/9P09JFJ35TF7. It added Setup's desktop shortcut and Pin to Start, the checking note in "Minutes ready", the acronym changes, minutes-quality items Q2–Q5 and in-camera times said in words. Scores: `docs/baseline-results/q2-q5/report.md`.
+- **Store version numbers** are `<major>.<minor of minutes.__version__>.<run number>.0` (`tools/make_msix.py`): 1.0.x today, 1.1.x after T10.
+- **Plan changed on 21 Dec 2026.** The built-in speech-to-text plan (whisper.cpp, Vulkan build, mfdecode, speech model, feature switch) is **dropped**. It is archived in `docs/archive/SPEC-audio-input.md`, `tasks/archive/plan-audio.md` and `tasks/archive/todo-audio.md` (moved 21 Dec 2026). Nothing from it was built.
+- **Next: version 1.1, "Recordings through Vibe, and better minutes from transcripts without names".** Spec: `docs/SPEC-vibe-transcripts.md`. Plan: `tasks/plan.md`. Tasks: `tasks/todo.md`. Draft website text: `docs/vibe-guide.md`. In short:
+  - The app suggests the free, offline Vibe app (https://github.com/thewh1teagle/vibe) for turning recordings into transcripts. A short note in the app; full privacy steps on a website page. Vibe is "only a suggestion".
+  - Transcripts with no names are read as unlabelled, so "it's 7:30" never becomes a person.
+  - Names that were never said become `[name?]`.
+  - A new **Transcript options** button holds "Who attended" and optional "Who is Speaker 1?" naming. Unnamed speakers stay "Speaker 1", "Speaker 2".
+  - Recording timestamps are ignored.
+  - The done message warns when the transcript holds an in-camera part.
+  - **Start with T0** (the archiving part is done): update the Store description in `docs/store-listing.md`, make a 2-minute made-up recording, and ask Anthony to run it through Vibe and send back the files. Vibe's website couldn't be reached from the cloud session on 21 Dec, so Vibe's "Speaker" labels, its timestamp format and its settings names are **not yet confirmed** (the default .txt layout is known from Anthony's file, below). T0 confirms them before any parsing code is written.
+  - Then Phase 1 (T1–T6), and stop at Checkpoint A.
+- **Anthony's decisions, 21 Dec 2026:** recommend Vibe instead of building audio in; short in-app note plus full steps on the website, with the download link, a "may have moved" note, the GitHub link and "only a suggestion"; keep the old plan archived; optional speaker naming in Transcript options, with unnamed speakers left as "Speaker N"; ignore timestamps in the app and also advise plain text; in-camera warning in the done message; keep Who attended (in Transcript options); no feature switch, one 1.1 Store update after he has tried it.
+- **What a real Vibe .txt looks like** (Anthony's own short interview, default settings, measured 21 Dec 2026; only its layout is recorded, never its words): plain text, **no timestamps and no speaker labels**. It is short pieces of about 5–10 words (about 50 characters), **one piece per paragraph with a blank line between**. About half the pieces stop mid-sentence and about a quarter start with a lowercase word, so a sentence is often split across two or three pieces. A few pieces start with "- " (whisper uses this for a change of speaker, so it is a possible hint, not a name). Today's `normalize_transcript` leaves it unchanged, and the file check raises no concern.
+- **Facts about Vibe found on 21 Dec 2026** (GitHub page only): MIT licence; latest release v3.4.0 (1 Dec), "Signed and notarized on macOS and Windows"; exports SRT, VTT, TXT, HTML, PDF, JSON, DOCX; speaker diarization; summaries use the Claude API (online), with an Ollama option. Its privacy policy is on `thewh1teagle.github.io`, which the cloud session couldn't reach.
+- **Store description (standing rule):** Partner Center is the master copy. Whenever Anthony changes the description there, his wording becomes the version in `docs/store-listing.md`, and later work keeps it. Before changing Store texts, ask him whether he has edited them. On 21 Dec 2026 he removed "and committees" ("built for non-profit boards whose meetings include confidential matters: personnel, finances, members, clients"); T0 updates the repo to match.
+- **Earlier decisions still standing:** tests use made-up meetings only; no quick-start PDF; no borrowed-laptop test; Qwen3 4B only; nothing from real meetings ever goes in the repo; no Advanced section (More options and Transcript options are buttons, not an Advanced section).
 - **Working with Anthony:**
   - He isn't a programmer: use plain language.
-  - Ask questions one at a time.
+  - **Ask questions in a click-through window (AskUserQuestion), one topic per question.**
   - Check in at every checkpoint, with something he can see or try.
-  - Push straight to main.
+  - **Ask before any GitHub step** (commit, push, branch, PR, repo change), and offer "yes for this session".
+  - Push straight to main once he agrees.
   - Build in thin, tested slices.
-  - Keep every audio change behind the switch (off) until the release commit, because Store updates are built from main.
-- **Running the minutes AI on Linux for tests:** start `llama-server` with `-np 1` (and `-c 16384`), as the app does. Without `-np 1` the server shares its memory between several slots, and longer meetings fail with "Context size has been exceeded".
-- **Fresh Linux container** (check what is already there first):
-  1. Qwen3 4B: `python3 -c "from minutes import model_files; model_files.download()"` saves it to `~/.local/share/MeetingMinutes/models/` (pinned URL and SHA-256 in `minutes/model_files.py`).
+- **Running the minutes AI on Linux for tests:** start `llama-server` with `-np 1 -c 16384`, as the app does.
+- **Fresh Linux container:**
+  1. Qwen3 4B: `python3 -c "from minutes import model_files; model_files.download()"` saves it to `~/.local/share/MeetingMinutes/models/`.
   2. llama-server: unpack `llama-b13304-bin-ubuntu-x64.tar.gz` from the llama.cpp release, or build it (see "How to resume" below), and set `MEETING_MINUTES_ENGINE_DIR`.
-  3. whisper-cli (from T3): the pinned release's `whisper-bin-ubuntu-x64.tar.gz` or `tools/build_whisper_linux.sh`, then `MEETING_MINUTES_WHISPER_DIR`. Tiny model and VAD: `python3 tools/fetch_engine.py --test-models`.
-  4. Test audio (from T1): `pip install piper-tts` plus the pinned voices; `apt-get install -y ffmpeg` if it is missing (only for the .m4a/.mp3 and room copies).
-  5. Window tests need `python3.12` with tkinter and `xvfb-run`.
-  6. Hosts: github.com release downloads, huggingface.co, us.aws.cdn.hf.co and PyPI.
+  3. For T0's made-up recording only: `pip install piper-tts`, the pinned licence-safe voices, and `apt-get install -y ffmpeg`.
+  4. Window tests need `python3.12` with tkinter and `xvfb-run`.
+  5. Hosts: github.com release downloads, huggingface.co, us.aws.cdn.hf.co and PyPI.
 
 ## Starter prompt for a new chat
 
@@ -47,22 +41,20 @@ Copy this into a new Claude Code chat with the repo attached:
 
 ```text
 You are continuing Board Meeting Minutes Maker (apiscitelli/board-meeting-minutes-maker, branch main).
-Before doing anything, read docs/HANDOFF.md (the "Latest status" section is current; "History" is
-partly out of date), docs/SPEC-audio-input.md, tasks/plan.md and tasks/todo.md, then skim
-docs/MVP_SPEC.md. The job is version 1.1, minutes from an audio recording: do T0, then Phase 1
-(T1 to T3d), then stop at Checkpoint 1.
+Before doing anything, read docs/HANDOFF.md ("Latest status" is current; "History" is partly out of
+date), docs/SPEC-vibe-transcripts.md, tasks/plan.md, tasks/todo.md and docs/vibe-guide.md, then skim
+docs/MVP_SPEC.md. The job is version 1.1: point people with recordings to the free offline Vibe app,
+and make better minutes from transcripts without names. The old built-in audio plan is archived; don't
+build it. Do T0, then Phase 1 (T1 to T6), then stop at Checkpoint A.
 
-Do not start until Anthony confirms update 1.0.75.0 has been certified; if it failed, fix that first.
-Nothing from real meetings ever goes in the repo: use made-up meetings and recordings only. Keep every
-audio change behind the switch (off) until the release commit, because Store updates are built from main.
-
+Nothing from real meetings ever goes in the repo: use made-up meetings and recordings only.
 Work in thin slices: python3 -m pytest -q, pyflakes on the files you touched, window tests with
-xvfb-run -a python3.12 -m pytest (plain pytest skips them). Push straight to main and check the Windows
-build is green.
+xvfb-run -a python3.12 -m pytest (plain pytest skips them). Check the Windows build is green.
 
-Anthony is not a programmer: use plain language, ask one question at a time, and check in at each
-checkpoint with something he can see or try. Start by telling him in two or three plain sentences where
-things stand and what you will do first, and ask whether 1.0.75.0 has been certified.
+Anthony is not a programmer: use plain language. Ask questions in a click-through window, one at a
+time. Ask before any GitHub step (commit, push, branch, PR), offering "yes for this session". Check in
+at each checkpoint with something he can see or try. Start by telling him in two or three plain
+sentences where things stand and what you will do first.
 ```
 
 ## History (15 and 16 Dec 2026; kept for reference, partly out of date)

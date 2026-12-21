@@ -1,8 +1,10 @@
+> **Replaced on 21 Dec 2026** by the Vibe plan ([docs/SPEC-vibe-transcripts.md](../SPEC-vibe-transcripts.md)). Nothing here was built. Kept for reference.
+
 # Spec Delta: Minutes from an audio recording — V1.1
 
 Status: approved (Anthony, 16 Dec 2026). Revised 17 Dec 2026 after a verified review, and on 20 Dec 2026 to match how the code really reads names and times; Anthony's decisions are unchanged except where marked 17 Dec.
 
-Original spec: [MVP_SPEC.md](MVP_SPEC.md). This delta covers only what changes; everything else (privacy, licence, Store-only, no Advanced section, in-camera rules, English only) is inherited unchanged.
+Original spec: [MVP_SPEC.md](../MVP_SPEC.md). This delta covers only what changes; everything else (privacy, licence, Store-only, no Advanced section, in-camera rules, English only) is inherited unchanged.
 
 ## Objective
 
