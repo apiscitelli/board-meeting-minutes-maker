@@ -42,7 +42,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
 
 ## Phase 1: Better minutes from transcripts without names (pipeline and command line)
 
-- [ ] **T1: Test variants and a fresh baseline** (S)
+- [x] **T1: Test variants and a fresh baseline** (S)
   - Acceptance:
     - `tools/make_transcript_variants.py` writes, for each made-up meeting in `tests/fixtures/synthetic/`:
       - `<name>.unlabelled.txt`: labels removed and cut into Vibe-style pieces: about 5–10 words each, one per paragraph with blank lines between, often mid-sentence, a few starting with "- " at a change of speaker (the layout measured from Anthony's real Vibe file on 21 Dec; matched again to T0's files);
