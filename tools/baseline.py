@@ -5,7 +5,10 @@ For each transcript in the folder:
   - an agenda is used if there is a file named '<transcript name>.agenda.<txt|docx|pdf>';
   - with --both, it also runs WITHOUT the agenda, to compare;
   - if there is an answer key '<transcript name>.key.json' (the made-up test meetings have
-    one), the minutes are scored against it.
+    one), the minutes are scored against it. Test versions of a made-up meeting
+    ('<name>.unlabelled.txt', '.speakers.txt', '.timestamped.txt', from
+    tools/make_transcript_variants.py) use the original meeting's key;
+  - '<name>.attendees.txt' files are not meetings and are skipped.
 
 Results go to the output folder:
   - the generated minutes (.docx) for each run,
@@ -92,10 +95,28 @@ def read_terms_file(text: str) -> tuple[str, str]:
     return ", ".join(names), ", ".join(acronyms)
 
 
+# Test versions of a made-up meeting (tools/make_transcript_variants.py), scored against the
+# original meeting's answer key: "garden_board.unlabelled.txt" uses "garden_board.key.json".
+VARIANT_TAGS = ("unlabelled", "speakers", "timestamped")
+
+
+def _key_path(folder: Path, stem: str) -> Path | None:
+    """The answer key for a transcript: its own, or for a variant, the original meeting's.
+
+    Variants usually sit in their own folder, so the original's key is also looked for in
+    tests/fixtures/synthetic."""
+    candidates = [folder / f"{stem}.key.json"]
+    base, _, tag = stem.rpartition(".")
+    if base and tag.lower() in VARIANT_TAGS:
+        candidates += [folder / f"{base}.key.json", ROOT / "tests" / "fixtures" / "synthetic" / f"{base}.key.json"]
+    return next((p for p in candidates if p.exists()), None)
+
+
 def find_meetings(folder: Path) -> list[dict]:
     meetings = []
     for path in sorted(folder.iterdir()):
-        if path.suffix.lower() not in SUPPORTED_EXTENSIONS or ".agenda." in path.name.lower():
+        lower = path.name.lower()
+        if path.suffix.lower() not in SUPPORTED_EXTENSIONS or ".agenda." in lower or ".attendees." in lower:
             continue
         if path.name.lower().startswith(("minutes - ", "~$")):
             continue
@@ -105,8 +126,8 @@ def find_meetings(folder: Path) -> list[dict]:
         agenda = next((p for p in folder.iterdir()
                        if p.name.lower().startswith(stem.lower() + ".agenda.")
                        and p.suffix.lower() in SUPPORTED_EXTENSIONS), None)
-        key_path = folder / f"{stem}.key.json"
-        key = json.loads(key_path.read_text(encoding="utf-8")) if key_path.exists() else None
+        key_path = _key_path(folder, stem)
+        key = json.loads(key_path.read_text(encoding="utf-8")) if key_path else None
         meetings.append({"name": stem, "transcript": path, "agenda": agenda, "key": key})
     return meetings
 

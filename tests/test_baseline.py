@@ -2,6 +2,7 @@
 """Checks the baseline tool's scoring against an answer key."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -106,3 +107,40 @@ def test_sensitive_flag_checks():
     data["sensitive_flagged"] = ["10. Spring Fundraising Gala"]
     failed = score(data, key, "", True)["failed"]
     assert "Salary flagged" in failed and "Not flagged as sensitive: gala" in failed
+
+
+def test_variants_are_found_and_scored_against_the_original_key():
+    from baseline import find_meetings
+    from make_transcript_variants import make_all
+
+    variants = ROOT / "tests" / "fixtures" / "variants"
+    meetings = {m["name"]: m for m in find_meetings(variants)}
+    synthetic = {p.name[: -len(".key.json")] for p in (ROOT / "tests/fixtures/synthetic").glob("*.key.json")}
+    assert set(meetings) == {f"{n}.{v}" for n in synthetic for v in ("unlabelled", "speakers", "timestamped")}
+    assert not any("attendees" in name for name in meetings)
+    original = json.loads((ROOT / "tests/fixtures/synthetic/garden_board.key.json").read_text())
+    assert meetings["garden_board.unlabelled"]["key"] == original
+    # The committed variants are exactly what the tool makes today.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh = make_all(output=Path(tmp) / "v")
+        assert sorted(p.name for p in fresh) == sorted(p.name for p in variants.iterdir())
+        for p in fresh:
+            assert p.read_bytes() == (variants / p.name).read_bytes(), p.name
+
+
+def test_unlabelled_variant_looks_like_vibe():
+    text = (ROOT / "tests/fixtures/variants/garden_board.unlabelled.txt").read_text()
+    pieces = text.strip().split("\n\n")
+    assert "Marta Lindqvist:" not in text and "\n" not in pieces[0]
+    sizes = [len(p.split()) for p in pieces]
+    assert sum(5 <= s <= 12 for s in sizes) / len(sizes) > 0.8
+    assert any(p.startswith("- ") for p in pieces)
+    assert sum(not p.rstrip().endswith((".", "?", "!")) for p in pieces) / len(pieces) > 0.3
+
+
+def test_speakers_variant_is_consistent():
+    text = (ROOT / "tests/fixtures/variants/finance_committee.speakers.txt").read_text()
+    labels = [line.split(":")[0] for line in text.splitlines()]
+    assert all(re.fullmatch(r"Speaker \d+", lab) for lab in labels)
+    assert labels[0] == "Speaker 1"
