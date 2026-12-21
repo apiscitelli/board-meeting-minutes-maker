@@ -45,10 +45,10 @@ computer: nothing is uploaded, there is no account, and no meeting ever goes to 
 Your meetings never leave your computer.
 
 Board Meeting Minutes Maker turns a meeting transcript into formal draft minutes, using an AI model
-that runs entirely on your own Windows computer. It was built for non-profit boards and committees
-whose meetings include confidential matters: personnel, finances, members, clients. Nothing is
-uploaded, nothing is shared, and there is no account to create. After a one-time download of the AI
-model, it works with the internet turned off.
+that runs entirely on your own Windows computer. It was built for non-profit boards whose meetings
+include confidential matters: personnel, finances, members, clients. Nothing is uploaded, nothing is
+shared, and there is no account to create. After a one-time download of the AI model, it works with
+the internet turned off.
 
 HOW IT WORKS
 1. Record your meeting and get a transcript from Teams, Zoom, Otter, or any app that makes one
