@@ -20,7 +20,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
     - **Done 21 Dec 2026:** the old spec, plan and task list are archived, and the new documents are in place (the two items below).
     - [x] `docs/SPEC-audio-input.md` → `docs/archive/SPEC-audio-input.md`; `tasks/plan.md` → `tasks/archive/plan-audio.md`; `tasks/todo.md` → `tasks/archive/todo-audio.md`. Each gets a first line: "Replaced on 21 Dec 2026 by the Vibe plan (docs/SPEC-vibe-transcripts.md). Kept for reference." Links inside them are fixed.
     - [x] The new spec, plan, task list and handoff go in their places, and `docs/vibe-guide.md` is added (draft website text).
-    - **Store description matches Partner Center:** in `docs/store-listing.md`, "built for non-profit boards and committees whose meetings…" becomes "built for non-profit boards whose meetings…" (Anthony removed "and committees" in Partner Center, 21 Dec 2026). Exact text:
+    - [x] **Store description matches Partner Center:** in `docs/store-listing.md`, "built for non-profit boards and committees whose meetings…" becomes "built for non-profit boards whose meetings…" (Anthony removed "and committees" in Partner Center, 21 Dec 2026). Exact text:
       > Board Meeting Minutes Maker turns a meeting transcript into formal draft minutes, using an AI model that runs entirely on your own Windows computer. It was built for non-profit boards whose meetings include confidential matters: personnel, finances, members, clients. Nothing is uploaded, nothing is shared, and there is no account to create. After a one-time download of the AI model, it works with the internet turned off.
     - **A made-up recording, about 2 minutes:**
       - Made from the existing made-up `examples/sample_transcript.txt` (shortened), with a call to order at a time said aloud, one motion with mover and seconder said by name, one with the mover not named, an action item, and a short in-camera part.
@@ -34,6 +34,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
       - .srt;
       - .docx.
       He sends the files, which are made up and safe to commit, to `tests/fixtures/vibe/`.
+      - [x] Done 21 Dec 2026 (Vibe 3.4.0, Large v3 Turbo): recording, .txt, .txt with timestamps, .srt, .docx. Speaker detection gave no labels. See `tests/fixtures/vibe/README.txt`.
     - **While he is in Vibe, Anthony checks each setting name in the draft guide** (click-through questions, one at a time): which ones he found, and which were named differently or missing. The guide is corrected.
     - Plain steps for Anthony: where to download the clip (GitHub, the repo's `examples` folder), how to save each format in Vibe, how to send the files back (attach them in the chat).
   - Verify: the files open; `tests/fixtures/vibe/README.txt` says what each is, the Vibe version, and the settings used.
