@@ -15,8 +15,8 @@ Who attended list. Scored with `tools/baseline.py` against the original answer k
 The labelled runs had an agenda for 3 meetings and the variants had none, so part of the gap is the agenda.
 
 What goes wrong today without names (see `variants/report.md` and `details.md`):
-- **Movers and seconders are almost all blank** (`[to be confirmed]`): 2 of 63 motions kept a mover,
-  and those were names said aloud.
+- **Movers and seconders are almost all blank** (`[to be confirmed]`): of 81 motions, 5 kept a mover and 11 a seconder,
+  all names said aloud in the meeting.
 - **Wrong chair:** the chair is often someone else mentioned early (garden: Theo, not Marta; seniors:
   Kwame, not Ruth; soccer: Daniel, not Priya; October board: Jennifer).
 - **Present** is short or empty (for example garden_board.unlabelled lists 3 of 5), so most attendance
