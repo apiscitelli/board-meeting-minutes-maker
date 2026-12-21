@@ -15,7 +15,7 @@ For each made-up meeting in tests/fixtures/synthetic/ this writes, to tests/fixt
   <name>.<variant>.attendees.txt  Who was present, full names where the meeting says them, one per
                            line, taken from the answer key (for "Who attended" tests).
 
-Agendas are not copied: the variants are scored without an agenda. The output is the same every
+terms.txt (names and acronyms for the baseline tool) is copied as it is. Agendas are not copied: the variants are scored without an agenda. The output is the same every
 time it is run (the cutting uses a fixed random seed per meeting).
 
     python tools/make_transcript_variants.py
@@ -123,7 +123,7 @@ def make_all(source: Path = SOURCE, output: Path = OUTPUT) -> list[Path]:
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
-    written = []
+    written = [Path(shutil.copyfile(source / "terms.txt", output / "terms.txt"))]
     for key_path in sorted(source.glob("*.key.json")):
         name = key_path.name[: -len(".key.json")]
         transcript = next(p for p in source.iterdir()
