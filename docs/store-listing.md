@@ -52,7 +52,8 @@ the internet turned off.
 
 HOW IT WORKS
 1. Record your meeting and get a transcript from Teams, Zoom, Otter, or any app that makes one
-   (Word, text, or caption files).
+   (Word, text, or caption files). Have a recording? Turn it into a transcript on your own computer
+   with an offline app such as Vibe, then load it here.
 2. Drag the transcript, and the agenda if you have one, into the app.
 3. Click Generate minutes. You get a Word document ready for review.
 
@@ -93,6 +94,18 @@ secretary stays in charge of the record.
 
 ### What's new in this version
 
+**Version 1.1 (paste this into Partner Center; draft, awaiting Anthony's approval):**
+
+- Better minutes from transcripts that don't say who is speaking, such as those made from a recording.
+- Transcript options: type who attended, and say who "Speaker 1", "Speaker 2" are. Used for this meeting only, never saved.
+- When the transcript doesn't say a name, the minutes say [name?] instead of guessing.
+- Have a recording? The app explains how to turn it into a transcript privately, on your own computer.
+- A reminder to keep the transcript and recording private after a meeting with an in-camera part.
+- Times nobody said aloud are no longer added to the minutes.
+- Your meetings still never leave your computer.
+
+Earlier versions:
+
 First release: 1.0.58.0. Update 1.0.75.0 (paste this into Partner Center):
 
 - Setup can add a desktop shortcut and pin the app to the Start menu.
@@ -111,6 +124,7 @@ First release: 1.0.58.0. Update 1.0.75.0 (paste this into Partner Center):
 - No account, no sign-in, no tracking and no ads
 - Works offline after a one-time AI model download
 - Reads Teams, Zoom, Otter, Word and text transcripts
+- Works with transcripts made from a recording, even when they don't say who is speaking
 - Uses your agenda items as headings, or finds topics on its own
 - Records motions with mover, seconder and result
 - Builds an action-item table: who, what and when
@@ -131,10 +145,14 @@ Windows build (taken on Windows with the made-up example meeting), plus the rend
 3. `3-working.png`: "The AI runs on your own computer. No internet needed."
 4. `2-details.png`: "Your organization, meeting types, names and acronyms, remembered."
 5. `4-setup-welcome.png`: "A short setup: download the AI model once, test your computer, done."
+6. `5-transcript-options.png` (new in 1.1): "Transcript without names? Type who attended and who is who, for this meeting only."
 
 ### Search terms (up to 7)
 
-meeting minutes, board minutes, non-profit, nonprofit, transcript, private AI, offline
+meeting minutes, board minutes, non-profit, transcript, recording, private AI, offline
+
+(1.1 draft: "nonprofit" swapped for "recording". The Store allows only 7 terms, so "transcript without
+names" doesn't fit; "transcript" covers it.)
 
 ### Copyright and trademark info
 
@@ -155,4 +173,7 @@ The Qwen3 4B model is by the Qwen team, under the Apache 2.0 licence.
   model from huggingface.co and tests the computer for about a minute), then drag
   the sample files from https://github.com/apiscitelli/board-meeting-minutes-maker/tree/main/examples
   into the window and click Generate minutes. Without a graphics card, the example takes about
-  5 to 15 minutes."
+  5 to 15 minutes. To test a transcript made from a recording: examples/sample-recording.mp3 is a
+  made-up 2-minute meeting, and tests/fixtures/vibe/default.txt is its transcript from the free
+  offline Vibe app. Load that .txt, open Transcript options and type: Tom, Priya, James, Laura,
+  Grace. The app itself never reads recordings."
