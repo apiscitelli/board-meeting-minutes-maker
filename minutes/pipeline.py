@@ -1080,7 +1080,9 @@ _ABSENCE = re.compile(
     r"\bnothing (?:further|else|more) was\b|\bproceeded to the next (?:agenda )?item\b", re.I)
 _VOTING = re.compile(
     r"\b(?:moved by|seconded|was moved|were moved|carried|was passed|was approved unanimously|"
-    r"voted (?:on|in favou?r)|vote was|put to a vote|called (?:for )?the (?:vote|question))\b", re.I)
+    r"voted (?:on|in favou?r)|vote was|put to a vote|called (?:for )?the (?:vote|question)|"
+    # "A motion was tabled to approve..." (tabled = put forward): the motion itself is listed below.
+    r"(?:a|the) motion (?:was|were) (?:tabled|put forward|proposed|introduced|made|presented))\b", re.I)
 _HEADING_TALK = re.compile(r"\bagenda item\b|\bunder (?:this|the) (?:item|heading)\b", re.I)
 _FILLER_CLAUSE = re.compile(r",\s*(?:indicating|signal+ing)\b[^.;]*", re.I)
 _PLACEHOLDER = re.compile(r"\s*\[(?:to be confirmed|tbc|check[^\]]*)\]\s*", re.I)

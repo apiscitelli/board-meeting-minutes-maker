@@ -33,3 +33,11 @@ def test_short_items_ask_for_one_paragraph_and_no_restating():
     prompt = summary_prompt("Treasurer's report", "notes", 4)
     assert "one short paragraph" in prompt and "Say each fact once" in prompt
     assert "different topic" in summary_prompt("Programs", "notes", 15)
+
+
+def test_a_motion_put_forward_is_not_retold_in_the_summary():
+    section = Section(number="5", title="Executive Director's report")
+    section.motions = ["placeholder"]
+    out = tidy_summary(["Jennifer gave an update on fall enrolment and tutor training. A motion was tabled to "
+                        "review the draft grant application."], section)
+    assert out == ["Jennifer gave an update on fall enrolment and tutor training."]
