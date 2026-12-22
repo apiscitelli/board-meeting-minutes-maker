@@ -123,6 +123,61 @@ def is_generic(value: str) -> bool:
     return bool(_GENERIC.search(value or ""))
 
 
+NAME_UNKNOWN = "[name?]"  # shown, highlighted, where a transcript without names didn't say who it was
+_NAME_TOKEN = re.compile(r"[^\W\d_][\w'’\-]*")
+_CAPITAL_RUN = re.compile(r"[A-Z][\w'’\-]*(?:\s+[A-Z][\w'’\-]*)+")
+
+
+def name_said(name: str, transcript: str) -> bool:
+    """Is every word of this name said, together, in the transcript? A close spelling of the first
+    or last word counts ("Maria Gonzales" for "Maria Gonzalez"); only part of the name does not."""
+    from difflib import SequenceMatcher
+    words = _NAME_TOKEN.findall(re.sub(r"^\s*the\s+", "", name or "", flags=re.I))
+    if not words or is_generic(name):
+        return False
+    together = r"[\s,]+".join(re.escape(w) for w in words)
+    if re.search(rf"(?<!\w){together}(?!\w)", transcript, re.I):
+        return True
+    if len(words) < 2:
+        return False
+    first, last = words[0].lower(), words[-1].lower()
+    close = lambda a, b: SequenceMatcher(None, a, b).ratio() >= 0.75  # noqa: E731
+    for run in _CAPITAL_RUN.finditer(transcript):
+        said = run.group(0).split()
+        for i in range(len(said) - len(words) + 1):
+            window = [w.lower() for w in said[i:i + len(words)]]
+            if ([w for w in window[1:-1]] == [w.lower() for w in words[1:-1]]
+                    and ((window[0] == first and close(window[-1], last))
+                         or (window[-1] == last and close(window[0], first)))):
+                return True
+    return False
+
+
+def require_said_names(sections, info, transcript: str) -> int:
+    """For transcripts that don't say who is speaking: keep a mover, seconder, action-item owner,
+    chair or recorder only if that name is said in the transcript (never just in the agenda).
+    Anything else, or blank, becomes [name?]. Returns how many names were replaced."""
+    replaced = 0
+
+    def keep(value: str) -> str:
+        nonlocal replaced
+        value = (value or "").strip()
+        if value == NAME_UNKNOWN:
+            return value
+        if value and name_said(value, transcript):
+            return value
+        replaced += bool(value)
+        return NAME_UNKNOWN
+
+    info.chair, info.recorder = keep(info.chair), keep(info.recorder)
+    for section in sections:
+        for motion in section.motions:
+            motion.moved_by, motion.seconded_by = keep(motion.moved_by), keep(motion.seconded_by)
+        for item in section.action_items:
+            item.owner = keep(item.owner)
+    return replaced
+
+
 class _Lines:
     def __init__(self, transcript: str, unlabelled: bool = False):
         """One entry per non-empty line: who said it ('' if unknown) and what was said.
@@ -259,9 +314,9 @@ _I_SECOND = re.compile(r"\b(?:I|I'?ll|I'?d|I will|I would|I can|I'?m happy to|ha
                        r"^\W*(?:second(?:ed)?|I second)\b", re.I)
 _NAME = r"([A-Z][a-z'’\-]+(?:\s+[A-Z][a-z'’\-]+)?)"
 # "That's moved by Maria Lopez": "moved by" wins over the word before "moved" (and the same for "seconded").
-_NAMED_MOVE = re.compile(rf"\bmoved by\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?(?:moves|moved)\b(?!\s+by\s+[A-Z])")
-_NAMED_SECOND = re.compile(rf"\bseconded(?:\s+by)?,?\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?seconded\b(?!,?\s+(?:by\s+)?[A-Z])|"
-                           rf"^\W*second,\s+{_NAME}")
+_NAMED_MOVE = re.compile(rf"\b(?i:moved by)\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?(?:moves|moved)\b(?!\s+by\s+[A-Z])")
+_NAMED_SECOND = re.compile(rf"\b(?i:seconded(?:\s+by)?),?\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?seconded\b(?!,?\s+(?:by\s+)?[A-Z])|"
+                           rf"^\W*(?i:second),\s+{_NAME}")
 _NOT_NAMES = {"so", "it", "its", "that", "this", "we", "he", "she", "they", "okay", "ok", "yes", "yeah", "and",
               "but", "then", "who", "motion", "moved", "seconded", "second", "already", "also", "just", "has",
               "have", "all", "everyone", "someone", "somebody", "nobody", "chair", "member", "director",

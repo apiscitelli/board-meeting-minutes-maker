@@ -78,7 +78,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `minutes/transcripts.py`, `tests/test_transcripts.py`, `tests/test_in_camera.py`
   - Depends on: T1
 
-- [ ] **T4: The `[name?]` rule** (S)
+- [x] **T4: The `[name?]` rule** (S)
   - Acceptance:
     - A prompt rule for unlabelled transcripts (`prompts.py`): a name only when it is said; otherwise `[name?]`.
     - `checks.require_said_names()` runs after `checks.verify` for unlabelled transcripts, against the transcript only, and needs the full name (spelling variants allowed). Anything still blank becomes `[name?]` for unlabelled transcripts and stays `[to be confirmed]` for labelled ones.

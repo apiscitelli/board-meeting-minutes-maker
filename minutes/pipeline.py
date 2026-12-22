@@ -153,7 +153,11 @@ def generate_minutes(
         if cancel is not None and cancel.is_set():
             raise Cancelled()
 
-    unlabelled = transcripts.is_unlabelled(transcript) if settings.unlabelled is None else settings.unlabelled
+    kind = transcripts.label_kind(transcript)
+    unlabelled = kind == "none" if settings.unlabelled is None else settings.unlabelled
+    # Names are used only when said aloud if nobody is named as a speaker: no labels at all, or
+    # only "Speaker 1", "Speaker 2"... (forcing --labelled turns this off).
+    names_said_only = unlabelled or (kind == "speakers" and settings.unlabelled is None)
     # Carried in this run's own copy of the settings, so every later step uses the same decision
     # (the caller's settings are not changed: the next meeting is decided afresh).
     settings = replace(settings, unlabelled=unlabelled)
@@ -170,6 +174,8 @@ def generate_minutes(
         if not speakers:
             speakers = detect_speakers(transcript)
     names_note = prompts.known_names_note(speakers, settings.terms, settings.acronyms)
+    if names_said_only:
+        names_note = prompts.NAMES_SAID_ONLY_NOTE + names_note
     agenda_sections: list[Section] = []
     agenda_date = ""
     if agenda and agenda.strip():
@@ -335,6 +341,10 @@ def generate_minutes(
         if exact:
             progress(0.99, f"  Used the exact read-out wording for {exact} motion(s).")
     counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "", unlabelled=settings.unlabelled)
+    if names_said_only:
+        unsaid = checks.require_said_names(sections + in_camera_sections, info, transcript)
+        if unsaid:
+            progress(0.99, f"  Replaced {unsaid} name(s) that the transcript didn't say with {checks.NAME_UNKNOWN}.")
     # Conflicts come from the open session only (in-camera parts are never sent to the model as open text).
     info.conflicts_asked = checks.conflicts_asked(open_transcript)
     dropped = checks.check_conflicts(info, open_transcript)

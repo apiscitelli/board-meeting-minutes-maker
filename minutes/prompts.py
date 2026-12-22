@@ -268,6 +268,14 @@ def in_camera_prompt(excerpt: str, names_note: str = "") -> str:
     )
 
 
+NAMES_SAID_ONLY_NOTE = (
+    "This transcript does not say who is speaking. For chair, recorder, moved_by, seconded_by and owner, "
+    "write a person's name ONLY if the transcript says that name for that role (for example \"moved by "
+    "Grace Liu\", \"thank you, Priya, for seconding\", \"Omar, can you send the letter?\"). Never guess "
+    "who was speaking, and never take a name from the agenda or from the list of people. If the name "
+    "is not said, leave the field empty.\n\n")
+
+
 def known_names_note(people: list[str], terms: str = "", acronyms: str = "") -> str:
     """Spellings the model should use. Speech recognition often mishears names, terms and acronyms."""
     note = ""

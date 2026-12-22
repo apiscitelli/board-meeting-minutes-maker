@@ -8,6 +8,12 @@ import errno
 SUPPORT = ("If it keeps happening, click About, then 'Create support report', and send the report with a "
            "GitHub issue or by email. It contains no meeting content.")
 
+# Shown when minutes are ready, in the app and on the command line (the same advice is on the website).
+CHECKING_NOTE = ("Please check attendance, motions, votes and names before circulating. "
+                 "Every [to be confirmed] is a question for the chair. "
+                 "[name?] means the transcript didn't say who it was. "
+                 "The minutes are a draft until the board approves them.")
+
 _NO_SPACE = (errno.ENOSPC, getattr(errno, "EDQUOT", -1))
 
 

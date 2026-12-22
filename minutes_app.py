@@ -1437,10 +1437,7 @@ def _open_file(path: str):
 
 
 ASSETS_DIR = str(paths.program_dir() / "assets")
-# Shown when minutes are ready (the same advice is on the website).
-CHECKING_NOTE = ("Please check attendance, motions, votes and names before circulating. "
-                 "Every [to be confirmed] is a question for the chair. "
-                 "The minutes are a draft until the board approves them.")
+CHECKING_NOTE = messages.CHECKING_NOTE  # shown when minutes are ready
 
 
 def _split_entries(text: str) -> list[str]:

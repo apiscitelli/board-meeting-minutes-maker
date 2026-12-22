@@ -10,6 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from . import messages
 from .engine import start_engine_for_tools
 from .llm_client import EngineError
 from .pipeline import Settings, generate_minutes
@@ -76,6 +77,7 @@ def main(argv=None) -> int:
     confidential = write_in_camera_docx(minutes, in_camera_path(output))
     if confidential:
         print(f"Saved the in-camera minutes (confidential): {confidential}")
+    print(messages.CHECKING_NOTE)
     return 0
 
 
