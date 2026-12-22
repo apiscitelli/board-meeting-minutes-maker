@@ -57,6 +57,8 @@ def test_rows_appear_only_for_speaker_n_transcripts(app, tmp_path):
     app._set_transcript(_transcript(tmp_path, "named.txt", NAMED))
     win = _open(app)
     assert app.options_speaker_boxes == {}
+    shown = [w.cget("text") for w in win.winfo_children()[0].winfo_children() if w.winfo_class() == "TLabel"]
+    assert any("no speakers to name" in t for t in shown)
     win.destroy()
 
     app._set_transcript(_transcript(tmp_path, "speakers.txt", SPEAKERS))

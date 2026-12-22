@@ -462,8 +462,11 @@ class App:
                           foreground="#555").grid(row=i, column=2, sticky="w", **pad)
             last = 6 + len(rows)
         else:
-            ttk.Label(frame, text="If the transcript calls people \"Speaker 1\", \"Speaker 2\"..., you can name them "
-                                  "here once it is chosen.", foreground="#666").grid(
+            note = ("This transcript doesn't call people \"Speaker 1\", \"Speaker 2\", so there are no "
+                    "speakers to name." if self.vars["transcript"].get().strip() else
+                    "If the transcript calls people \"Speaker 1\", \"Speaker 2\"..., you can name them "
+                    "here once it is chosen.")
+            ttk.Label(frame, text=note, foreground="#666").grid(
                 row=3, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0))
             last = 4
 
