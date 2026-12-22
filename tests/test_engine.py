@@ -192,3 +192,19 @@ def test_pinned_model_is_qwen3_4b_from_qwen():
     model = model_files.MODEL
     assert model.url.startswith("https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/")
     assert len(model.sha256) == 64 and model.size > 2_000_000_000
+
+
+def test_json_replies_are_capped_so_a_runaway_reply_cannot_run_for_hours(monkeypatch):
+    from minutes.llm_client import LlamaServerClient
+    client = LlamaServerClient("http://127.0.0.1:1")
+    calls = []
+
+    def fake_chat(system, user, schema=None, max_tokens=None):
+        calls.append(max_tokens)
+        # The first reply is cut off mid-way, as a capped runaway reply would be.
+        return '{"sections": [' if len(calls) == 1 else '{"ok": true}'
+
+    monkeypatch.setattr(client, "chat", fake_chat)
+    assert client.chat_json("s", "u", {"type": "object"}) == {"ok": True}
+    assert calls == [LlamaServerClient.json_max_tokens] * 2
+    assert 2000 < LlamaServerClient.json_max_tokens <= 8192

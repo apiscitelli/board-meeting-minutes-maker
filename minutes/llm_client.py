@@ -38,6 +38,10 @@ class Activity:
 
 class LlamaServerClient:
     chat_path = "/v1/chat/completions"
+    # The longest normal JSON reply seen in testing is about 1,400 tokens. Now and then the
+    # model starts repeating itself and would otherwise write until the context is full,
+    # which can take hours. Stopping at this length lets the retry below take over.
+    json_max_tokens = 4096
 
     def __init__(self, base_url: str, api_key: str | None = None, temperature: float = 0.2,
                  timeout: int = 900):
@@ -199,7 +203,7 @@ class LlamaServerClient:
 
     def chat_json(self, system: str, user: str, schema: dict) -> dict:
         """Ask for JSON that follows `schema`; retry once if the reply is not valid JSON."""
-        reply = self.chat(system, user, schema)
+        reply = self.chat(system, user, schema, max_tokens=self.json_max_tokens)
         try:
             return parse_json(reply)
         except ValueError:
@@ -207,6 +211,7 @@ class LlamaServerClient:
                 system,
                 user + "\n\nIMPORTANT: Reply with valid JSON only, matching the requested structure.",
                 schema,
+                max_tokens=self.json_max_tokens,
             )
             return parse_json(reply)
 
