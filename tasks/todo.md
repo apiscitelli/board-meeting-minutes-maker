@@ -66,7 +66,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `minutes/transcripts.py`, `minutes/pipeline.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/__main__.py`, `tests/test_unlabelled.py`
   - Depends on: T1
 
-- [ ] **T3: Recording timestamps are never meeting times** (S)
+- [x] **T3: Recording timestamps are never meeting times** (S)
   - Acceptance:
     - `transcripts.strip_timestamps()` as in the plan, called from `normalize_transcript` for every non-caption transcript, including .docx and .pdf text.
     - Times said in a sentence are kept.

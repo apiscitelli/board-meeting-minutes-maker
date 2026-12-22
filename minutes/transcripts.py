@@ -96,6 +96,33 @@ def captions_to_turns(text: str) -> str:
     return "\n".join(f"{speaker}: {said}" if speaker else said for speaker, said in turns)
 
 
+# Recording timestamps: "00:01:02", "1:02.500", "[00:00:01.000 --> 00:00:04.000]", "(0:15)".
+_STAMP = r"\d{1,2}(?::\d{2}){1,2}(?:[.,]\d{1,3})?"
+_STAMP_RANGE = rf"{_STAMP}(?:\s*(?:-->|–|-)\s*{_STAMP})?"
+# A bare "7:30" could be a time said aloud ("7:30, so let's start"), so without brackets a
+# timestamp must look like a recording position: seconds, a fraction, or a range.
+_BARE_STAMP = (rf"\d{{1,2}}:\d{{2}}:\d{{2}}(?:[.,]\d{{1,3}})?(?:\s*(?:-->|–|-)\s*{_STAMP})?"
+               rf"|\d{{1,2}}:\d{{2}}[.,]\d{{1,3}}(?:\s*(?:-->|–|-)\s*{_STAMP})?"
+               rf"|\d{{1,2}}:\d{{2}}\s*-->\s*{_STAMP}")
+_ANY_STAMP = rf"(?:\[\s*{_STAMP_RANGE}\s*\]|\(\s*{_STAMP_RANGE}\s*\)|{_BARE_STAMP})"
+_STAMP_ONLY_LINE = re.compile(rf"^\s*{_ANY_STAMP}\s*$")
+_LEADING_STAMP = re.compile(rf"^(\s*)(?:{_ANY_STAMP})(?:\s*[-–:|]\s*|\s+)(?=\S)")
+
+
+def strip_timestamps(text: str) -> str:
+    """Remove recording timestamps, so they can never be read as meeting times.
+
+    Only timestamp-only lines and timestamps at the start of a line go; a time inside a
+    sentence ("we're going in camera at 8:15") stays. Lines without a timestamp are
+    left exactly as they are."""
+    out: list[str] = []
+    for line in text.split("\n"):
+        if _STAMP_ONLY_LINE.match(line):
+            continue
+        out.append(_LEADING_STAMP.sub(r"\1", line, count=1))
+    return "\n".join(out)
+
+
 def normalize_transcript(text: str) -> str:
     if is_caption_file(text):
         return captions_to_turns(text)
@@ -103,7 +130,7 @@ def normalize_transcript(text: str) -> str:
     headers = [i for i, line in enumerate(lines) if _is_header(line)]
     # Only treat the file as header-style if this pattern clearly repeats.
     if len(headers) < 3:
-        return text
+        return strip_timestamps(text)
 
     out: list[str] = []
     speaker: str | None = None
@@ -130,7 +157,7 @@ def normalize_transcript(text: str) -> str:
             continue
         buffer.append(stripped)
     flush()
-    return "\n".join(out)
+    return strip_timestamps("\n".join(out))
 
 
 def _is_header(line: str) -> bool:
