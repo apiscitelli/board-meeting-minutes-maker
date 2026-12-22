@@ -216,9 +216,11 @@ class LlamaServerClient:
     def chat_json(self, system: str, user: str, schema: dict) -> dict:
         """Ask for JSON that follows `schema`.
 
-        If the reply is not valid JSON (usually because the model got stuck repeating itself and was
-        stopped), ask once more with sampling that discourages repeats. If that fails too, keep the
-        complete part of the longer reply; `last_salvaged` is then True so the caller can warn.
+        If the model got stuck repeating itself and was stopped, keep the complete part of what it
+        wrote: in testing the loop always started at the last item, and asking again looped the same
+        way, so a retry only costs time. Otherwise, if the reply is not valid JSON, ask once more
+        with sampling that discourages repeats, and if that fails too keep the complete part of the
+        longer reply. `last_salvaged` is True whenever part of a reply was kept, so the caller can warn.
         """
         self.last_salvaged = False
         reply = self.chat(system, user, schema, max_tokens=self.json_max_tokens)
@@ -226,6 +228,11 @@ class LlamaServerClient:
             return parse_json(reply)
         except ValueError:
             replies = [reply]
+        if self.last_looped:
+            kept = salvage_json(reply)
+            if kept:
+                self.last_salvaged = True
+                return kept
         reply = self.chat(
             system,
             user + "\n\nIMPORTANT: Reply with valid JSON only, matching the requested structure.",

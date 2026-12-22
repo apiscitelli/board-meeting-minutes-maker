@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """The AI sometimes gets stuck writing the same lines over and over. These tests cover stopping it
 early, retrying with repeats discouraged, and keeping the good part of a cut-off reply."""
 import json
@@ -50,12 +51,13 @@ def test_salvage_gives_up_when_nothing_complete_is_left():
     assert salvage_json("no json here") is None
 
 
-def _client_with_replies(monkeypatch, replies):
+def _client_with_replies(monkeypatch, replies, looped=False):
     client = LlamaServerClient("http://127.0.0.1:1")
     calls = []
 
     def fake_chat(system, user, schema=None, max_tokens=None, extra=None):
         calls.append(extra)
+        client.last_looped = looped
         return replies[len(calls) - 1]
 
     monkeypatch.setattr(client, "chat", fake_chat)
@@ -69,7 +71,15 @@ def test_the_retry_discourages_repeats(monkeypatch):
     assert client.last_salvaged is False
 
 
-def test_when_both_tries_loop_the_longer_good_part_is_kept(monkeypatch):
+def test_a_reply_stopped_for_repeating_is_kept_without_asking_again(monkeypatch):
+    client, calls = _client_with_replies(monkeypatch, [LOOPED, '{"ok": true}'], looped=True)
+    value = client.chat_json("s", "u", {"type": "object"})
+    assert calls == [None]
+    assert client.last_salvaged is True
+    assert [s["agenda_item"] for s in value["sections"]] == ["3", "7.2"]
+
+
+def test_when_both_tries_fail_the_longer_good_part_is_kept(monkeypatch):
     longer = GOOD + SECTION.replace("7.2", "7.1") + SECTION * 3
     client, calls = _client_with_replies(monkeypatch, [LOOPED, longer])
     value = client.chat_json("s", "u", {"type": "object"})
