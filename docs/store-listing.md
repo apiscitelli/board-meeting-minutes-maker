@@ -97,7 +97,7 @@ secretary stays in charge of the record.
 **Version 1.1 (paste this into Partner Center; draft, awaiting Anthony's approval):**
 
 - Better minutes from transcripts that don't say who is speaking, such as those made from a recording.
-- Transcript options: type who attended, and say who "Speaker 1", "Speaker 2" are. Used for this meeting only, never saved.
+- Transcript options: type who attended. If the transcript calls people "Speaker 1", "Speaker 2", you can say who they are. Used for this meeting only, never saved.
 - When the transcript doesn't say a name, the minutes say [name?] instead of guessing.
 - Have a recording? The app explains how to turn it into a transcript privately, on your own computer.
 - A reminder to keep the transcript and recording private after a meeting with an in-camera part.
@@ -145,7 +145,7 @@ Windows build (taken on Windows with the made-up example meeting), plus the rend
 3. `3-working.png`: "The AI runs on your own computer. No internet needed."
 4. `2-details.png`: "Your organization, meeting types, names and acronyms, remembered."
 5. `4-setup-welcome.png`: "A short setup: download the AI model once, test your computer, done."
-6. `5-transcript-options.png` (new in 1.1): "Transcript without names? Type who attended and who is who, for this meeting only."
+6. `5-transcript-options.png` (new in 1.1): "Transcript without names? Type who attended, for this meeting only."
 
 ### Search terms (up to 7)
 
