@@ -126,7 +126,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `minutes_app.py`, `tests/test_app_transcript_options.py`
   - Depends on: T5, T6
 
-- [ ] **T7b: "Have a recording?" help window** (S)
+- [x] **T7b: "Have a recording?" help window** (S)
   - Acceptance:
     - The link-button under the Transcript box and the window text from the spec. The text lives in `minutes/messages.py`.
     - **Full privacy steps** opens the website page with `webbrowser.open`, only when clicked. The links are clickable and copyable.

@@ -18,8 +18,10 @@ import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from tkinter import font as tkfont
 
-from minutes import APP_NAME, COPYRIGHT, ISSUES_URL, SOURCE_URL, SUPPORT_EMAIL, VERSION_TEXT, __version__, eta
+from minutes import (APP_NAME, COPYRIGHT, ISSUES_URL, RECORDINGS_URL, SOURCE_URL, SUPPORT_EMAIL, VERSION_TEXT,
+                     __version__, eta)
 from minutes import engine as engines
 from minutes import model_files, paths
 from minutes.engine import BACKEND_LABELS, LlamaServerEngine, choose_backend
@@ -195,6 +197,10 @@ class App:
         self.drop_hot = False
         self._file_row(files, 1, "Transcript:", "transcript", self._pick_transcript)
         self._file_row(files, 2, "Agenda (optional):", "agenda", self._pick_agenda)
+        self.recording_link = tk.Label(files, text="Have a recording, not a transcript?", fg="#1D4ED8",
+                                       cursor="hand2", font=("TkDefaultFont", 9, "underline"))
+        self.recording_link.grid(row=3, column=1, sticky="w", padx=4)
+        self.recording_link.bind("<Button-1>", lambda _e: self._recording_help())
         self.estimate = tk.StringVar()
         self.estimate_label = tk.Label(files, textvariable=self.estimate, anchor="w", justify="left", fg="#1D4ED8")
         self.estimate_label.grid(row=4, column=0, columnspan=3, sticky="ew", padx=8)
@@ -472,6 +478,59 @@ class App:
         win.protocol("WM_DELETE_WINDOW", close)
         win.bind("<Escape>", lambda _e: close())
 
+    def _recording_help(self):
+        """How to turn a recording into a transcript privately (works offline; opens a web page only on click)."""
+        if getattr(self, "recording_win", None) is not None and self.recording_win.winfo_exists():
+            self.recording_win.lift()
+            return
+        win = tk.Toplevel(self.root)
+        self.recording_win = win
+        win.title("Have a recording?")
+        make_modal(win, self.root)
+        win.geometry(f"+{self.root.winfo_rootx() + 40}+{max(self.root.winfo_rooty() - 20, 0)}")
+        frame = ttk.Frame(win, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=messages.RECORDING_HELP_TITLE, font=("TkDefaultFont", 11, "bold")).pack(anchor="w")
+        # A read-only text box: the words and links can be selected and copied (Ctrl+C).
+        text = tk.Text(frame, wrap="word", width=78, height=14, relief="flat", font="TkDefaultFont",
+                       background=self.root.cget("background"), padx=0, pady=6, cursor="arrow")
+        bold = tkfont.nametofont("TkDefaultFont").copy()
+        bold.configure(weight="bold")
+        text.tag_configure("bold", font=bold)
+        text.bold_font = bold  # keep a reference while the window is open
+        for i, paragraph in enumerate(messages.RECORDING_HELP):
+            if i:
+                bullets = paragraph[0][0].startswith("\u2022") and messages.RECORDING_HELP[i - 1][0][0].startswith("\u2022")
+                text.insert("end", "\n" if bullets else "\n\n")
+            for piece, style in paragraph:
+                if style.startswith("http"):
+                    tag = f"link{i}"
+                    text.tag_configure(tag, foreground="#1D4ED8", underline=True)
+                    text.tag_bind(tag, "<Button-1>", lambda _e, url=style: self._open_web(url))
+                    text.tag_bind(tag, "<Enter>", lambda _e: text.configure(cursor="hand2"))
+                    text.tag_bind(tag, "<Leave>", lambda _e: text.configure(cursor="arrow"))
+                    text.insert("end", piece, tag)
+                else:
+                    text.insert("end", piece, style or ())
+        text.configure(state="disabled")
+        text.bind("<Control-c>", lambda _e: text.event_generate("<<Copy>>"))
+        text.pack(fill="both", expand=True)
+        self.recording_text = text
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(8, 0))
+        ttk.Button(buttons, text="Full privacy steps (website)",
+                   command=lambda: self._open_web(RECORDINGS_URL)).pack(side="left")
+        ttk.Button(buttons, text="Close", command=win.destroy).pack(side="right")
+        win.bind("<Escape>", lambda _e: win.destroy())
+
+    def _open_web(self, url: str):
+        """Open a web page in the user's browser, only when they click a link."""
+        import webbrowser
+        try:
+            webbrowser.open(url)
+        except Exception:  # noqa: BLE001 - no browser: the address can still be copied from the window
+            pass
+
     def _show_more_state(self):
         if not hasattr(self, "more_summary"):
             return
@@ -538,7 +597,9 @@ class App:
 
     # ------------------------------------------------------------ file pickers
     def _pick_transcript(self):
-        path = self._ask(filedialog.askopenfilename, title="Choose the meeting transcript", filetypes=FILE_TYPES,
+        path = self._ask(filedialog.askopenfilename,
+                         title="Choose the meeting transcript (a Teams, Zoom or Otter file, or a .txt from Vibe or "
+                               "a similar app)", filetypes=FILE_TYPES,
                                           initialdir=self.vars["last_folder"].get())
         if path:
             self._set_transcript(path)

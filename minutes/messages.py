@@ -14,6 +14,34 @@ CHECKING_NOTE = ("Please check attendance, motions, votes and names before circu
                  "[name?] means the transcript didn't say who it was. "
                  "The minutes are a draft until the board approves them.")
 
+# The "Have a recording?" window (spec section 1). A test checks the links and the
+# "only a suggestion" line are here. Each paragraph is a list of (text, style) pieces:
+# style is "" for plain text, "bold", or a web address to show as a link.
+VIBE_DOWNLOAD_URL = "https://thewh1teagle.github.io/vibe/"
+VIBE_GITHUB_URL = "https://github.com/thewh1teagle/vibe"
+RECORDING_HELP_TITLE = "Have a recording, not a transcript?"
+RECORDING_HELP = [
+    [("This app makes minutes from a transcript. To turn a recording into a transcript privately, on your own "
+      "computer, you can use a free transcription app. One we suggest is ", ""), ("Vibe", "bold"),
+     (" (free, open source, works offline).", "")],
+    [("\u2022 Download Vibe: ", ""), (VIBE_DOWNLOAD_URL, VIBE_DOWNLOAD_URL),
+     (" (this address may change; if it doesn't work, use the GitHub page below)", "")],
+    [("\u2022 Vibe on GitHub: ", ""), (VIBE_GITHUB_URL, VIBE_GITHUB_URL)],
+    [("For privacy, in Vibe: ", ""), ("turn off \"Anonymous analytics\"", "bold"), (", ", ""),
+     ("leave \"Claude API key\" blank and never use a summary feature", "bold"),
+     (" (it sends the transcript to an online AI), and turn off ", ""), ("\"Save projects\"", "bold"),
+     (". Save the transcript as ", ""), ("plain text (.txt) with timestamps off", "bold"),
+     (", then load it here.", "")],
+    [("Vibe is only a suggestion. It is made by someone else, and we can't control its updates. Any "
+      "transcription app that runs on your computer will work.", "")],
+]
+
+
+def recording_help_text() -> str:
+    """The window's text as plain text (for tests and for copying)."""
+    return "\n\n".join("".join(text for text, _ in paragraph) for paragraph in RECORDING_HELP)
+
+
 _NO_SPACE = (errno.ENOSPC, getattr(errno, "EDQUOT", -1))
 
 

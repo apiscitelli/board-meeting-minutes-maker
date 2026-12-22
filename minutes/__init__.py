@@ -6,6 +6,8 @@ APP_NAME = "Board Meeting Minutes Maker"
 SOURCE_URL = "https://github.com/apiscitelli/board-meeting-minutes-maker"
 ISSUES_URL = SOURCE_URL + "/issues"
 SUPPORT_EMAIL = "anthonyp@outlook.com"
+SITE_URL = "https://apiscitelli.github.io/board-meeting-minutes-maker/"
+RECORDINGS_URL = SITE_URL + "recordings.html"  # full privacy steps for turning a recording into a transcript
 COPYRIGHT = "Copyright (C) 2026 Anthony Piscitelli"
 
 __version__ = "1.0.0"

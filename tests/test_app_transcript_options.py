@@ -160,3 +160,50 @@ def test_the_folded_details_summary_mentions_this_meeting(app, tmp_path):
     app.vars["attendees"].set("Maria Lopez, Omar Haddad")
     app._show_details_state()
     assert "2 attendees" in app.details_summary.cget("text")
+
+
+def test_have_a_recording_window_has_the_links_and_opens_the_web_only_on_click(app, monkeypatch):
+    import webbrowser
+    from tkinter import ttk
+
+    from minutes import RECORDINGS_URL, messages
+    opened = []
+    monkeypatch.setattr(webbrowser, "open", lambda url, *a, **k: opened.append(url) or True)
+
+    text = messages.recording_help_text()
+    assert "https://thewh1teagle.github.io/vibe/" in text and "this address may change" in text
+    assert "https://github.com/thewh1teagle/vibe" in text
+    assert "Vibe is only a suggestion" in text and "Any transcription app that runs on your computer" in text
+    assert "Anonymous analytics" in text and "Claude API key" in text and "Save projects" in text
+
+    app.recording_link.event_generate("<Button-1>")
+    app.root.update()
+    win = app.recording_win
+    shown = app.recording_text.get("1.0", "end")
+    assert "https://thewh1teagle.github.io/vibe/" in shown and "only a suggestion" in shown
+    assert opened == []  # nothing opens by itself
+
+    # Clicking a link opens it.
+    box = app.recording_text
+    start = box.search("https://github.com/thewh1teagle/vibe", "1.0")
+    box.see(start)
+    app.root.update()
+    x, y, _w, h = box.bbox(f"{start} + 3c")
+    box.event_generate("<Motion>", x=x + 1, y=y + h // 2, warp=True)  # Tk finds the link under the pointer
+    app.root.update()
+    box.event_generate("<ButtonPress-1>", x=x + 1, y=y + h // 2)
+    box.event_generate("<ButtonRelease-1>", x=x + 1, y=y + h // 2)
+    app.root.update()
+    assert opened == ["https://github.com/thewh1teagle/vibe"]
+
+    # So does Full privacy steps, and only that page.
+    def find(widget, label):
+        for child in widget.winfo_children():
+            if isinstance(child, ttk.Button) and child.cget("text") == label:
+                return child
+            found = find(child, label)
+            if found:
+                return found
+    find(win, "Full privacy steps (website)").invoke()
+    assert opened[-1] == RECORDINGS_URL
+    assert RECORDINGS_URL.startswith("https://apiscitelli.github.io/board-meeting-minutes-maker/")
