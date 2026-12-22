@@ -370,7 +370,8 @@ def generate_minutes(
             progress(0.99, f"  Used the exact read-out wording for {exact} motion(s).")
     counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "", unlabelled=settings.unlabelled)
     if names_said_only:
-        unsaid = checks.require_said_names(sections + in_camera_sections, info, transcript, typed_names)
+        unsaid = checks.require_said_names(sections + in_camera_sections, info, transcript, typed_names,
+                                           attendees)
         if unsaid:
             progress(0.99, f"  Replaced {unsaid} name(s) that the transcript didn't say with {checks.NAME_UNKNOWN}.")
     if attendees:

@@ -168,18 +168,30 @@ def name_said(name: str, transcript: str) -> bool:
     return False
 
 
-def require_said_names(sections, info, transcript: str, allowed: list[str] | None = None) -> int:
+def require_said_names(sections, info, transcript: str, allowed: list[str] | None = None,
+                       listed: list[str] | None = None) -> int:
     """For transcripts that don't say who is speaking: keep a mover, seconder, action-item owner,
     chair or recorder only if that name is said in the transcript (never just in the agenda).
-    Anything else, or blank, becomes [name?]. Returns how many names were replaced."""
+    Anything else, or blank, becomes [name?]. Returns how many names were replaced.
+
+    allowed: names typed for speaker labels (always kept for that person).
+    listed: the Who attended list. A full name from it counts as said when part of it is said
+    ("Theo Brandt" when the transcript says "Theo"), because the list gives the rest."""
     replaced = 0
+
+    def listed_and_said(value: str) -> bool:
+        for name in listed or []:
+            if value.lower() == name.strip().lower():
+                return any(name_said(word, transcript) for word in _name_words(name))
+        return False
 
     def keep(value: str) -> str:
         nonlocal replaced
         value = (value or "").strip()
         if value == NAME_UNKNOWN:
             return value
-        if value and (name_said(value, transcript) or any(_same_person(value, a) for a in allowed or [])):
+        if value and (name_said(value, transcript) or any(_same_person(value, a) for a in allowed or [])
+                      or listed_and_said(value)):
             return value
         label = numbered_speaker(value)
         if label and re.search(rf"^\s*{label}\s*:", transcript, re.I | re.M):

@@ -216,3 +216,27 @@ def test_a_common_word_is_not_a_name_said():
 def test_regrets_spelled_as_listed():
     minutes = _minutes(Client(regrets=["Pria"]), UNLABELLED.replace("Priya sent", "Pria sent"), LISTED)
     assert minutes.info.regrets == ["Priya Shah"] and "Priya Shah" not in minutes.info.present
+
+
+def test_a_full_name_from_the_list_counts_when_part_of_it_is_said():
+    from minutes.checks import require_said_names
+    from minutes.pipeline import ActionItem, MeetingInfo, Motion, Section
+
+    transcript = ("Okay, I'll chair, and Lena has kindly agreed to take notes.\n"
+                  "Thanks Theo. I'll call the city about the water bill.\nThere's a grace period.")
+    listed = ["Theo Brandt", "Lena Petrova", "Grace Liu", "Gus Okonkwo"]
+    info = MeetingInfo(chair="Gus Okonkwo", recorder="Lena Petrova")
+    section = Section(number="2", title="Water", motions=[Motion(text="That...", moved_by="Theo Brandt",
+                                                      seconded_by="Grace Liu")],
+                      action_items=[ActionItem(task="Call the city", owner="Lena Petrova")])
+    require_said_names([section], info, transcript, [], listed)
+    assert info.recorder == "Lena Petrova"
+    assert section.motions[0].moved_by == "Theo Brandt"
+    assert section.action_items[0].owner == "Lena Petrova"
+    # Gus is on the list but never said; "grace" is only a word here, not a name.
+    assert info.chair == "[name?]"
+    assert section.motions[0].seconded_by == "[name?]"
+    # A name close to a listed one, but not on the list, still needs to be said.
+    section.motions[0].moved_by = "Theo Brant"
+    require_said_names([section], info, transcript, [], listed)
+    assert section.motions[0].moved_by == "[name?]"
