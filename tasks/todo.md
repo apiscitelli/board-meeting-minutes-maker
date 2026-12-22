@@ -151,7 +151,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Depends on: T1
 
 ### Checkpoint B: Anthony tries it
-- [ ] Screenshots of Transcript options and Have a recording?.
+- [x] Screenshots of Transcript options and Have a recording?.
 - [ ] Anthony downloads the normal test build from GitHub (the latest green "Windows build", Artifacts) and makes minutes from his own Vibe transcript of `examples/sample-recording.mp3`. If he wants, he also tries a real meeting on his own computer. Nothing from it comes back to the repo; he only tells us what looked wrong, in general terms.
 - [ ] Click-through questions about anything that needs his choice.
 
