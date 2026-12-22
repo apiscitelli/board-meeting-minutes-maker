@@ -57,6 +57,8 @@ class LlamaServerClient:
         self._first_token_at: float | None = None
         self._last_token_at: float | None = None
         self._tokens = 0
+        self.last_looped = False
+        self.last_salvaged = False
 
     def abort(self) -> None:
         """Stop the request in progress (safe to call from another thread).
@@ -99,6 +101,7 @@ class LlamaServerClient:
             self._first_token_at = self._last_token_at = None
             self._tokens = 0
         parts: list[str] = []
+        self.last_looped = False
         try:
             connection.request("POST", url.path, body=json.dumps(payload).encode("utf-8"),
                                headers=self._headers())
@@ -122,6 +125,12 @@ class LlamaServerClient:
                         self._last_token_at = now
                         if self._first_token_at is None:
                             self._first_token_at = now
+                        tokens = self._tokens
+                    # A small model sometimes gets stuck writing the same few lines over and over.
+                    # Stop as soon as that shows, rather than waiting for the length cap.
+                    if tokens % LOOP_CHECK_EVERY == 0 and repeats_at_end("".join(parts)):
+                        self.last_looped = True
+                        break
                 if done:
                     break
         except (OSError, http.client.HTTPException) as exc:
@@ -181,7 +190,8 @@ class LlamaServerClient:
             raise EngineError(f"The AI engine is still starting up (status: {status}).")
         return "The AI engine is running."
 
-    def chat(self, system: str, user: str, schema: dict | None = None, max_tokens: int | None = None) -> str:
+    def chat(self, system: str, user: str, schema: dict | None = None, max_tokens: int | None = None,
+             extra: dict | None = None) -> str:
         payload = {
             "messages": [
                 {"role": "system", "content": system},
@@ -194,6 +204,8 @@ class LlamaServerClient:
         }
         if max_tokens:
             payload["max_tokens"] = max_tokens
+        if extra:
+            payload.update(extra)
         if schema is not None:
             payload["response_format"] = {
                 "type": "json_schema",
@@ -202,18 +214,105 @@ class LlamaServerClient:
         return strip_thinking(self._stream_chat(payload))
 
     def chat_json(self, system: str, user: str, schema: dict) -> dict:
-        """Ask for JSON that follows `schema`; retry once if the reply is not valid JSON."""
+        """Ask for JSON that follows `schema`.
+
+        If the reply is not valid JSON (usually because the model got stuck repeating itself and was
+        stopped), ask once more with sampling that discourages repeats. If that fails too, keep the
+        complete part of the longer reply; `last_salvaged` is then True so the caller can warn.
+        """
+        self.last_salvaged = False
         reply = self.chat(system, user, schema, max_tokens=self.json_max_tokens)
         try:
             return parse_json(reply)
         except ValueError:
-            reply = self.chat(
-                system,
-                user + "\n\nIMPORTANT: Reply with valid JSON only, matching the requested structure.",
-                schema,
-                max_tokens=self.json_max_tokens,
-            )
+            replies = [reply]
+        reply = self.chat(
+            system,
+            user + "\n\nIMPORTANT: Reply with valid JSON only, matching the requested structure.",
+            schema,
+            max_tokens=self.json_max_tokens,
+            extra=AVOID_REPEATS,
+        )
+        try:
             return parse_json(reply)
+        except ValueError as exc:
+            replies.append(reply)
+            error = exc
+        kept = [value for value in (salvage_json(r) for r in replies) if value]
+        if not kept:
+            raise error
+        self.last_salvaged = True
+        return max(kept, key=lambda value: len(json.dumps(value)))
+
+
+# How often (in pieces of text) to check whether the reply has started repeating itself.
+LOOP_CHECK_EVERY = 32
+# llama.cpp's "DRY" sampler makes long word-for-word repeats unlikely without affecting short ones,
+# such as JSON keys (its default sequence breakers include quotes and colons).
+AVOID_REPEATS = {"dry_multiplier": 0.8, "dry_base": 1.75, "dry_allowed_length": 2}
+
+
+def repeats_at_end(text: str, min_block: int = 120, max_block: int = 2000, times: int = 3) -> int:
+    """If `text` ends with the same block of at least `min_block` characters `times` times in a row,
+    return the block's length; otherwise 0. Legitimate minutes never repeat a long block exactly."""
+    n = len(text)
+    for size in range(min_block, min(max_block, n // times) + 1):
+        block = text[n - size:]
+        if all(text[n - (k + 1) * size:n - k * size] == block for k in range(1, times)):
+            return size
+    return 0
+
+
+def salvage_json(text: str) -> dict | None:
+    """Keep the complete part of a JSON reply that was cut off: close it at the last point where a
+    value had ended, then drop exact repeats from every list. None if nothing usable is left."""
+    text = strip_thinking(text)
+    start = text.find("{")
+    if start == -1:
+        return None
+    text = text[start:]
+    closers: list[str] = []
+    cuts: list[tuple[int, str]] = []
+    in_string = escaped = False
+    for i, ch in enumerate(text):
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in "{[":
+            closers.append("}" if ch == "{" else "]")
+        elif ch in "}]":
+            if not closers or closers.pop() != ch or not closers:
+                break
+            cuts.append((i + 1, "".join(reversed(closers))))
+    for end, closing in reversed(cuts[-400:]):
+        try:
+            value = json.loads(text[:end] + closing)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            return _drop_repeats(value)
+    return None
+
+
+def _drop_repeats(value):
+    if isinstance(value, dict):
+        return {key: _drop_repeats(item) for key, item in value.items()}
+    if isinstance(value, list):
+        kept, seen = [], set()
+        for item in value:
+            key = json.dumps(item, sort_keys=True)
+            if key not in seen:
+                seen.add(key)
+                kept.append(_drop_repeats(item))
+        return kept
+    return value
 
 
 def strip_thinking(text: str) -> str:

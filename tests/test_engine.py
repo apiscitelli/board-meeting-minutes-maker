@@ -199,7 +199,7 @@ def test_json_replies_are_capped_so_a_runaway_reply_cannot_run_for_hours(monkeyp
     client = LlamaServerClient("http://127.0.0.1:1")
     calls = []
 
-    def fake_chat(system, user, schema=None, max_tokens=None):
+    def fake_chat(system, user, schema=None, max_tokens=None, extra=None):
         calls.append(max_tokens)
         # The first reply is cut off mid-way, as a capped runaway reply would be.
         return '{"sections": [' if len(calls) == 1 else '{"ok": true}'

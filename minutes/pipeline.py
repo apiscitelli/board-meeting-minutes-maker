@@ -252,6 +252,10 @@ def generate_minutes(
             progress(0.05 + 0.65 * index / len(chunks),
                      f"  Warning: could not read the model's answer for part {index} ({exc}); skipping it.")
             continue
+        if getattr(client, "last_salvaged", False):
+            progress(0.05 + 0.65 * index / len(chunks),
+                     f"  Warning: the AI started repeating itself on part {index}. Kept what it wrote "
+                     "before that; check this part of the minutes against the transcript.")
         merge_info(info, result.get("meeting_info") or {})
         chunk_sections: list[dict] = []
         for sec in result.get("sections") or []:
