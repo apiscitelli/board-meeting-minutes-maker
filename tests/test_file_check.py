@@ -13,6 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SYN = ROOT / "tests" / "fixtures" / "synthetic"
 TRANSCRIPTS = [SYN / "agm_june.txt", SYN / "board_october.txt", SYN / "finance_committee.txt",
                SYN / "zoom_board.vtt", ROOT / "examples" / "sample_transcript.txt"]
+VIBE = ROOT / "tests" / "fixtures" / "vibe"
+VARIANTS = ROOT / "tests" / "fixtures" / "variants"
+# Vibe's own files (T0) and the test versions without names (T1): plain sentences, no "Name:" lines.
+VIBE_TRANSCRIPTS = ([VIBE / f for f in ("default.txt", "timestamps.txt", "default.srt", "default.docx")]
+                    + sorted(p for p in VARIANTS.glob("*.txt") if ".attendees." not in p.name and p.name != "terms.txt"))
 AGENDAS = [SYN / "agm_june.agenda.txt", SYN / "board_october.agenda.txt", ROOT / "examples" / "sample_agenda.txt"]
 
 MINUTES = """Maplewood Literacy Society
@@ -56,6 +61,13 @@ def read(path):
 @pytest.mark.parametrize("path", TRANSCRIPTS, ids=lambda p: p.name)
 def test_real_looking_transcripts_pass(path):
     assert check_files(read(path)).concerns == []
+
+
+@pytest.mark.parametrize("path", VIBE_TRANSCRIPTS, ids=lambda p: p.name)
+def test_vibe_transcripts_and_transcripts_without_names_pass(path):
+    assert check_files(read(path), None, path).concerns == []
+    # With an agenda too.
+    assert check_files(read(path), read_document(AGENDAS[0]), path, AGENDAS[0]).concerns == []
 
 
 @pytest.mark.parametrize("transcript", TRANSCRIPTS[:2], ids=lambda p: p.name)

@@ -143,7 +143,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `minutes/pipeline.py`, `minutes_app.py`, `tests/test_app_transcript_options.py`, `tests/test_in_camera.py`
   - Depends on: T7a
 
-- [ ] **T7d: File check accepts Vibe transcripts** (S)
+- [x] **T7d: File check accepts Vibe transcripts** (S)
   - Acceptance:
     - `file_check` doesn't flag T0's Vibe files or the unlabelled variants as "not a transcript". It still flags agendas and minutes as today.
   - Verify: `tests/test_file_check.py` with the new fixtures.
