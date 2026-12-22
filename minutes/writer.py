@@ -123,7 +123,10 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
     doc.add_paragraph()
 
     # ------------------------------------------------------------ attendance
-    _labelled(doc, "Present", ", ".join(info.present) or TBC)
+    present = ", ".join(info.present)
+    if info.present_to_confirm:  # the transcript didn't name its speakers: the list may be incomplete
+        present = f"{present} {TBC}".strip()
+    _labelled(doc, "Present", present or TBC)
     _labelled(doc, "Regrets", ", ".join(info.regrets) or "None recorded")
     if info.guests:
         _labelled(doc, "Also present", ", ".join(info.guests))

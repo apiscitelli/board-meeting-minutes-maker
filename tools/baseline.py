@@ -8,7 +8,8 @@ For each transcript in the folder:
     one), the minutes are scored against it. Test versions of a made-up meeting
     ('<name>.unlabelled.txt', '.speakers.txt', '.timestamped.txt', from
     tools/make_transcript_variants.py) use the original meeting's key;
-  - '<name>.attendees.txt' files are not meetings and are skipped.
+  - '<name>.attendees.txt' sets that meeting's Who attended (one name per line, or commas);
+    --no-attendees ignores these files. They are not meetings themselves.
 
 Results go to the output folder:
   - the generated minutes (.docx) for each run,
@@ -128,7 +129,10 @@ def find_meetings(folder: Path) -> list[dict]:
                        and p.suffix.lower() in SUPPORTED_EXTENSIONS), None)
         key_path = _key_path(folder, stem)
         key = json.loads(key_path.read_text(encoding="utf-8")) if key_path else None
-        meetings.append({"name": stem, "transcript": path, "agenda": agenda, "key": key})
+        attendees_path = folder / f"{stem}.attendees.txt"
+        attendees = ([n.strip() for n in re.split(r"[,;\n]", attendees_path.read_text(encoding="utf-8")) if n.strip()]
+                     if attendees_path.exists() else [])
+        meetings.append({"name": stem, "transcript": path, "agenda": agenda, "key": key, "attendees": attendees})
     return meetings
 
 
@@ -157,7 +161,8 @@ def run_one(client, meeting: dict, use_agenda: bool, out_dir: Path, settings: Se
     agenda = read_document(meeting["agenda"]) if (use_agenda and meeting["agenda"]) else None
     key = meeting["key"] or {}
     settings = Settings(**{**settings.__dict__, "meeting_type": key.get("meeting_type", settings.meeting_type),
-                           **key.get("settings", {})})
+                           **key.get("settings", {}),
+                           "attendees": meeting.get("attendees") or []})
     timed = TimedClient(client)
     label = f"{meeting['name']} ({'with agenda' if agenda else 'no agenda'})"
     print(f"\n=== {label}: {len(transcript.split()):,} words ===", flush=True)
@@ -576,6 +581,8 @@ def main(argv=None) -> int:
     parser.add_argument("--terms", default=None,
                         help="Names the transcript may misspell, separated by commas "
                              "(default: the NAMES section of terms.txt in the folder)")
+    parser.add_argument("--no-attendees", action="store_true",
+                        help="Ignore '<name>.attendees.txt' files (by default each sets that meeting's Who attended)")
     parser.add_argument("--rescore", metavar="RESULTS_FOLDER",
                         help="Re-score an earlier run against the answer keys in FOLDER, without running the model")
     args = parser.parse_args(argv)
@@ -585,6 +592,9 @@ def main(argv=None) -> int:
 
     folder = Path(args.folder)
     meetings = find_meetings(folder)
+    if args.no_attendees:
+        for meeting in meetings:
+            meeting["attendees"] = []
     if not meetings:
         print(f"No transcripts found in {folder}. Supported: {', '.join(SUPPORTED_EXTENSIONS)}")
         return 1

@@ -138,10 +138,11 @@ def name_said(name: str, transcript: str) -> bool:
     together = r"[\s,]+".join(re.escape(w) for w in words)
     if re.search(rf"(?<!\w){together}(?!\w)", transcript, re.I):
         return True
-    if len(words) < 2:
-        return False
     first, last = words[0].lower(), words[-1].lower()
     close = lambda a, b: SequenceMatcher(None, a, b).ratio() >= 0.75  # noqa: E731
+    if len(words) < 2:  # "Marie" for "Maria": same first letter, similar spelling, a capitalised word
+        return any(w[0].lower() == first[0] and SequenceMatcher(None, w.lower(), first).ratio() >= 0.8
+                   for w in re.findall(r"\b[A-Z][\w'’\-]*", transcript))
     for run in _CAPITAL_RUN.finditer(transcript):
         said = run.group(0).split()
         for i in range(len(said) - len(words) + 1):

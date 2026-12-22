@@ -142,6 +142,46 @@ def _login_match(word: str, full_names: list[str]) -> str | None:
     return hits[0] if len(set(hits)) == 1 else None
 
 
+def match_one_word(word: str, listed: list[str]) -> str | None:
+    """The listed person a one-word name most likely is, allowing a close spelling ("Marie" for
+    Maria Lopez, "Jon" for John): same first letter, similar spelling, and exactly one match."""
+    word = (word or "").strip()
+    if not word or " " in word:
+        return None
+    exact = match_known(word, listed)
+    if exact:
+        return exact
+    lower = word.lower()
+    scored = []
+    for person in listed:
+        best = max((_similar(lower, part) for part in (_first(person), _last(person)) if part[0] == lower[0]),
+                   default=0.0)
+        if best >= 0.75:
+            scored.append((best, person))
+    if not scored:
+        return None
+    top = max(score for score, _ in scored)
+    winners = [person for score, person in scored if score == top]
+    return winners[0] if len(winners) == 1 else None
+
+
+def to_listed(name: str, listed: list[str]) -> str:
+    """A name in the minutes, spelled as in the typed Who attended list when it is clearly the
+    same person. Otherwise the name is returned unchanged."""
+    cleaned = clean_name(name or "") or ""
+    if not cleaned or not listed:
+        return name
+    found = match_known(cleaned, listed)
+    if not found and len(cleaned.split()) == 1:
+        found = match_one_word(cleaned, listed)
+    if not found and len(cleaned.split()) >= 2:
+        # Both words a close spelling of one listed person's ("Marie Lopes" / "Maria Lopez").
+        close = [p for p in listed if len(p.split()) >= 2 and _similar(_first(p), cleaned.split()[0]) >= 0.75
+                 and _similar(_last(p), cleaned.split()[-1]) >= 0.75]
+        found = close[0] if len(close) == 1 else None
+    return found or name
+
+
 def canonical(name: str, known: list[str]) -> str:
     """Clean a name and, if it matches a known speaker, return that speaker's name."""
     cleaned = clean_name(name) or ""

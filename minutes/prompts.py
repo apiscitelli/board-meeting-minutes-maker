@@ -276,6 +276,12 @@ NAMES_SAID_ONLY_NOTE = (
     "is not said, leave the field empty.\n\n")
 
 
+def attendees_note(attendees: list[str]) -> str:
+    """The typed Who attended list, for spellings only."""
+    return ("People at this meeting (spell their names like this when the transcript says them): "
+            + ", ".join(attendees) + ".\n")
+
+
 def known_names_note(people: list[str], terms: str = "", acronyms: str = "") -> str:
     """Spellings the model should use. Speech recognition often mishears names, terms and acronyms."""
     note = ""

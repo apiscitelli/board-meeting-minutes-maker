@@ -97,6 +97,8 @@ class MeetingInfo:
     present: list[str] = field(default_factory=list)
     regrets: list[str] = field(default_factory=list)
     guests: list[str] = field(default_factory=list)
+    # Present was not typed and the transcript doesn't name its speakers, so the list may be incomplete.
+    present_to_confirm: bool = False
     # Declared conflicts of interest, and whether the chair asked for declarations at all.
     conflicts: list[Conflict] = field(default_factory=list)
     conflicts_asked: bool = False
@@ -136,6 +138,8 @@ class Settings:
     # True for a transcript with no speaker labels (Vibe's default .txt). None: the pipeline decides
     # (transcripts.is_unlabelled); the command line can force it (--unlabelled) for testing.
     unlabelled: bool | None = None
+    # Who attended, typed for this meeting only (never saved). It sets Present and fixes spellings.
+    attendees: list[str] = field(default_factory=list)
 
 
 # ------------------------------------------------------------------ pipeline
@@ -174,6 +178,9 @@ def generate_minutes(
         if not speakers:
             speakers = detect_speakers(transcript)
     names_note = prompts.known_names_note(speakers, settings.terms, settings.acronyms)
+    attendees = names.dedupe_names([a for a in settings.attendees if a.strip()], [])
+    if attendees:
+        names_note = prompts.attendees_note(attendees) + names_note
     if names_said_only:
         names_note = prompts.NAMES_SAID_ONLY_NOTE + names_note
     agenda_sections: list[Section] = []
@@ -267,7 +274,8 @@ def generate_minutes(
 
     # Attendance: keep people who spoke or who are named in a line about attendance;
     # people named as speakers in the transcript ("Maria Lopez: ...") count as present.
-    info.present, _ = checks.check_attendance(info.present, speakers, transcript)
+    if not attendees:
+        info.present, _ = checks.check_attendance(info.present, speakers, transcript)
     info.present = names.dedupe_names(speakers + info.present, speakers)
     info.regrets = names.dedupe_names(
         [n for n in info.regrets if not checks.is_generic(n) and checks.name_in_text(n, transcript)], speakers)
@@ -275,6 +283,10 @@ def generate_minutes(
         [n for n in info.guests if not checks.is_generic(n) and checks.name_in_text(n, transcript)], speakers)
     info.present = [p for p in info.present
                     if not _name_in(p, info.regrets) and not _name_in(p, info.guests)]
+    if attendees:
+        _use_attendees(info, attendees, speakers)
+    elif names_said_only:
+        info.present_to_confirm = True
     if agenda_date:
         info.date = agenda_date  # the agenda's date beats one guessed from a transcript title
 
@@ -345,6 +357,8 @@ def generate_minutes(
         unsaid = checks.require_said_names(sections + in_camera_sections, info, transcript)
         if unsaid:
             progress(0.99, f"  Replaced {unsaid} name(s) that the transcript didn't say with {checks.NAME_UNKNOWN}.")
+    if attendees:
+        _spell_as_listed(sections + in_camera_sections, info, attendees)
     # Conflicts come from the open session only (in-camera parts are never sent to the model as open text).
     info.conflicts_asked = checks.conflicts_asked(open_transcript)
     dropped = checks.check_conflicts(info, open_transcript)
@@ -396,6 +410,32 @@ def generate_minutes(
         in_camera_sections=in_camera_sections,
         ended_in_camera=ended_in_camera,
     )
+
+
+def _use_attendees(info: MeetingInfo, attendees: list[str], speakers: list[str]) -> None:
+    """The typed Who attended list sets Present. A listed person heard sending regrets moves to
+    Regrets; a speaker who isn't on the list stays, marked to be confirmed."""
+    regrets = [names.to_listed(r, attendees) for r in info.regrets]
+    info.regrets = names.dedupe_names(regrets, attendees)
+    present = [a for a in attendees if not _name_in(a, info.regrets)]
+    for speaker in speakers:
+        if (not checks.is_generic(speaker) and names.to_listed(speaker, attendees) not in attendees
+                and not _name_in(speaker, info.regrets) and not _name_in(speaker, info.guests)):
+            present.append(f"{speaker} [to be confirmed]")
+    info.present = present
+    info.guests = [g for g in (names.to_listed(g, attendees) for g in info.guests) if g not in present]
+
+
+def _spell_as_listed(sections: list[Section], info: MeetingInfo, attendees: list[str]) -> None:
+    """Spell names as in the typed list when they are clearly the same person. Only spellings
+    change: a [name?] stays, so a typed name never stands in for one that wasn't said."""
+    fix = lambda name: names.to_listed(name, attendees) if name and not name.startswith("[") else name  # noqa: E731
+    info.chair, info.recorder = fix(info.chair), fix(info.recorder)
+    for section in sections:
+        for motion in section.motions:
+            motion.moved_by, motion.seconded_by = fix(motion.moved_by), fix(motion.seconded_by)
+        for item in section.action_items:
+            item.owner = fix(item.owner)
 
 
 def _in_camera_section(client, excerpt: str, session, level: str, names_note: str,

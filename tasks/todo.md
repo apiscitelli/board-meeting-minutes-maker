@@ -87,7 +87,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `minutes/prompts.py`, `minutes/checks.py`, `minutes/writer.py`, `minutes/pipeline.py`, `minutes_app.py`, `tests/test_name_rule.py`
   - Depends on: T2
 
-- [ ] **T5: "Who attended" in the pipeline** (S)
+- [x] **T5: "Who attended" in the pipeline** (S)
   - Acceptance:
     - `Settings.attendees` (not in `SAVED_FIELDS`). The typed list sets Present. Regrets and guests come from the transcript. A listed person heard sending regrets moves to Regrets. Speakers not on the list stay, marked `[to be confirmed]`.
     - Spelling fixes: `names.canonical`/`match_known` for two-word names; a new one-word fuzzy match (same first letter, similar spelling, exactly one match).

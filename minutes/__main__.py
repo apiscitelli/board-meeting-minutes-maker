@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +18,11 @@ from .pipeline import Settings, generate_minutes
 from .readers import ReadError, read_document
 from .transcripts import normalize_transcript
 from .writer import in_camera_path, write_docx, write_in_camera_docx
+
+
+def split_names(text: str) -> list[str]:
+    """Names typed with commas or semicolons between them."""
+    return [n.strip() for n in re.split(r"[,;]", text or "") if n.strip()]
 
 
 def main(argv=None) -> int:
@@ -40,6 +46,8 @@ def main(argv=None) -> int:
                         help="Names the transcript may misspell, separated by commas")
     parser.add_argument("--acronyms", default="",
                         help="Acronyms, separated by commas, optionally with meanings: \"MLS = Maplewood Literacy Society\"")
+    parser.add_argument("--attendees", default="",
+                        help="Who attended this meeting, separated by commas or semicolons: \"Maria Lopez, Omar Haddad\"")
     names = parser.add_mutually_exclusive_group()
     names.add_argument("--unlabelled", action="store_true",
                        help="Treat the transcript as having no speaker labels (normally detected by itself)")
@@ -58,7 +66,8 @@ def main(argv=None) -> int:
                         location=args.location, chunk_words=args.chunk_words, terms=args.terms,
                         acronyms=args.acronyms, in_camera=args.in_camera,
                         in_camera_separate=args.in_camera_separate,
-                        unlabelled=True if args.unlabelled else (False if args.labelled else None))
+                        unlabelled=True if args.unlabelled else (False if args.labelled else None),
+                        attendees=split_names(args.attendees))
     output = Path(args.output) if args.output else Path(args.transcript).with_name(
         f"Minutes - {Path(args.transcript).stem}.docx")
     engine = None
