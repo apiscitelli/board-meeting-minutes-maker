@@ -65,24 +65,31 @@ def test_rows_appear_only_for_speaker_n_transcripts(app, tmp_path):
     _open(app)
     boxes = app.options_speaker_boxes
     assert list(boxes) == ["Speaker 1", "Speaker 2", "Speaker 3"]
-    # "Thanks, Sam." right after Speaker 2 spoke is only a hint: the box starts empty.
+    # "Thanks, Sam." right after Speaker 2 spoke is only offered as a guess: the box starts empty.
     assert all(v.get() == "" for v in boxes.values())
     frame = app.options_win.winfo_children()[0]
     texts = [w.cget("text") for w in frame.winfo_children() if w.winfo_class() == "TLabel"]
-    assert any("maybe Sam?" in t for t in texts)
+    assert any("(guess)" in t and "can be wrong" in t for t in texts)
     combos = [w for w in frame.winfo_children() if w.winfo_class() == "TCombobox"]
-    assert list(combos[1].cget("values")) == ["Sam"]  # the guess is first in Speaker 2's list
+    assert list(combos[1].cget("values")) == ["Sam (guess)"]  # the guess is first in Speaker 2's list
+    # Choosing it puts the name alone in the box.
+    combos[1].set("Sam (guess)")
+    combos[1].event_generate("<<ComboboxSelected>>")
+    app.root.update()
+    assert boxes["Speaker 2"].get() == "Sam"
+    boxes["Speaker 2"].set("")
     app.options_close()
     app.root.update()
     # Closing without choosing names nobody.
     assert app.speaker_names == {}
-    # With Who attended typed, the hint uses the full name from it, still without filling the box.
+    # With Who attended typed, the guess uses the full name from it and comes first, still without
+    # filling the box.
     app.vars["attendees"].set("Maria Lopez, Sam Okafor")
     _open(app)
     assert app.options_speaker_boxes["Speaker 2"].get() == ""
     frame = app.options_win.winfo_children()[0]
-    texts = [w.cget("text") for w in frame.winfo_children() if w.winfo_class() == "TLabel"]
-    assert any("maybe Sam Okafor?" in t for t in texts)
+    combos = [w for w in frame.winfo_children() if w.winfo_class() == "TCombobox"]
+    assert list(combos[1].cget("values")) == ["Sam Okafor (guess)", "Maria Lopez"]
 
 
 def test_typed_names_go_to_the_settings_and_the_summary(app, tmp_path, monkeypatch):

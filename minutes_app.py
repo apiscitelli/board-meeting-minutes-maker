@@ -98,6 +98,10 @@ class _Run:
         return client.activity() if client is not None else None
 
 
+# Marks a speaker name guessed from the transcript in the "Who is who?" lists.
+GUESS = " (guess)"
+
+
 class App:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -441,9 +445,10 @@ class App:
             ttk.Separator(frame).grid(row=3, column=0, columnspan=3, sticky="ew", pady=8)
             ttk.Label(frame, text="Who is who? (optional)", font=("TkDefaultFont", 10, "bold")).grid(
                 row=4, column=0, columnspan=3, sticky="w", **pad)
-            ttk.Label(frame, text="The transcript calls people \"Speaker 1\", \"Speaker 2\"... Type or pick a name to use "
-                                  "it everywhere in the minutes.\nA \"maybe\" is only a guess from the transcript: check "
-                                  "it first. Leave a box blank to keep \"Speaker N\".",
+            ttk.Label(frame, text="The transcript calls people \"Speaker 1\", \"Speaker 2\"... Type or pick a name for each.\n"
+                                  "Names marked (guess) come from the transcript, for example \"Thanks, Helen\" right "
+                                  "after that speaker.\nGuesses can be wrong: check before choosing one. Leave a box "
+                                  "blank to keep \"Speaker N\".",
                       foreground="#666").grid(row=5, column=0, columnspan=3, sticky="w", padx=8)
             listed = split_names(self.vars["attendees"].get())
             for i, row in enumerate(rows, start=6):
@@ -452,21 +457,21 @@ class App:
                 suggested = row.get("suggested", "")
                 if suggested and listed:
                     suggested = to_listed(suggested, listed)  # "Gus" -> "Gus Okonkwo" when the list says so
-                # A guess from the transcript is only a hint: the box starts empty, so no name reaches the
+                # A guess from the transcript is only offered: the box starts empty, so no name reaches the
                 # minutes unless the user picks or types it. The guess is first in the box's list.
                 var = tk.StringVar(value=self.speaker_names.get(label, ""))
                 boxes[label] = var
 
                 def choices(guess=suggested):
                     names = split_names(attendees.get("1.0", "end"))
-                    return ([guess] if guess and guess not in names else []) + names
+                    return ([f"{guess}{GUESS}"] if guess else []) + [n for n in names if n != guess]
                 box = ttk.Combobox(frame, textvariable=var, values=choices(), width=24)
                 box.grid(row=i, column=1, sticky="w", **pad)
                 box.bind("<Button-1>", lambda _e, b=box, c=choices: b.configure(values=c()))
+                box.bind("<<ComboboxSelected>>", lambda _e, v=var: v.set(v.get().removesuffix(GUESS)))
                 turns = row["turns"]
-                hint = f"   maybe {suggested}?" if suggested else ""
                 ttk.Label(frame, text=f"spoke {turns} time{'s' if turns != 1 else ''}: "
-                                      f"\u201c{row['first_words']}\u201d{hint}",
+                                      f"\u201c{row['first_words']}\u201d",
                           foreground="#555").grid(row=i, column=2, sticky="w", **pad)
             last = 6 + len(rows)
         else:
@@ -480,7 +485,8 @@ class App:
 
         def close():
             self.vars["attendees"].set(", ".join(split_names(attendees.get("1.0", "end"))))
-            self.speaker_names = {k: v.get().strip() for k, v in boxes.items() if v.get().strip()}
+            self.speaker_names = {k: v.get().removesuffix(GUESS).strip() for k, v in boxes.items()
+                                  if v.get().removesuffix(GUESS).strip()}
             self.names_transcript = self.vars["transcript"].get()
             self._show_options_state()
             win.destroy()
