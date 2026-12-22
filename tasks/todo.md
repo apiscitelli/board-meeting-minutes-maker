@@ -157,7 +157,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
 
 ## Phase 3: Ship
 
-- [ ] **T8: Website page and public wording** (S)
+- [x] **T8: Website page and public wording** (S)
   - Acceptance:
     - `site/recordings.html` from `docs/vibe-guide.md`, as corrected in T0, with a "last checked" date and Vibe version. Linked from `site/index.html` and the README.
     - README, `site/index.html`, `site/privacy.html` and the About box get the spec's one-line "Have a recording?" sentence. The privacy policy says the app never sends recordings or transcripts anywhere, and that other apps have their own policies.
@@ -167,7 +167,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `site/recordings.html`, `site/index.html`, `site/privacy.html`, `README.md`, `minutes_app.py`
   - Depends on: Checkpoint B
 
-- [ ] **T9: Store texts** (S)
+- [x] **T9: Store texts** (S)
   - Acceptance:
     - Start from the description as it is in Partner Center (ask Anthony whether he has changed it since 21 Dec). Keep his wording; add 1.1 text only where needed, and he approves any change to the description itself.
     - `docs/store-listing.md`: the "how it works" steps mention transcribing a recording with an offline app such as Vibe; a 1.1 "What's new" (better minutes from transcripts without names, Who attended, speaker naming, Have a recording? help); search terms ("recording", "transcript without names").

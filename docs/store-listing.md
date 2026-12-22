@@ -94,7 +94,7 @@ secretary stays in charge of the record.
 
 ### What's new in this version
 
-**Version 1.1 (paste this into Partner Center; draft, awaiting Anthony's approval):**
+**Version 1.1 (paste this into Partner Center; approved by Anthony 22 Dec 2026):**
 
 - Better minutes from transcripts that don't say who is speaking, such as those made from a recording.
 - Transcript options: type who attended. If the transcript calls people "Speaker 1", "Speaker 2", you can say who they are. Used for this meeting only, never saved.
@@ -151,7 +151,7 @@ Windows build (taken on Windows with the made-up example meeting), plus the rend
 
 meeting minutes, board minutes, non-profit, transcript, recording, private AI, offline
 
-(1.1 draft: "nonprofit" swapped for "recording". The Store allows only 7 terms, so "transcript without
+(1.1: "nonprofit" swapped for "recording". The Store allows only 7 terms, so "transcript without
 names" doesn't fit; "transcript" covers it.)
 
 ### Copyright and trademark info
