@@ -11,7 +11,9 @@ test zip, it:
 1. builds the app with PyInstaller (`tools/build_app.py`);
 2. makes the Store package with `tools/make_msix.py` (Windows SDK `makepri` and `makeappx`),
    using `packaging/AppxManifest.xml` (identity from Partner Center, `runFullTrust`);
-   the version is `1.0.<build number>.0`, so every build is newer than the last;
+   the version is `<major>.<minor>.<build number>.0` from `__version__` in `minutes/__init__.py`
+   (1.0 builds were `1.0.<build number>.0`; 1.1 builds are `1.1.<build number>.0`), so every build is
+   newer than the last;
 3. signs a copy with a throwaway test certificate, installs it on GitHub's Windows machine,
    runs the self-test through the installed package, checks the data folder, uninstalls it and
    checks nothing is left behind;

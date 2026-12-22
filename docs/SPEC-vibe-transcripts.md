@@ -1,6 +1,6 @@
 # Spec Delta: Recordings through Vibe, and better minutes from transcripts without names — V1.1
 
-Status: **draft for Anthony's review (21 Dec 2026).**
+Status: **implemented (22 Dec 2026)** in version 1.1; folded into [MVP_SPEC.md](MVP_SPEC.md) section 17.
 Replaces: [archive/SPEC-audio-input.md](archive/SPEC-audio-input.md) (built-in speech-to-text, approved 16 Dec 2026, **dropped 21 Dec 2026**).
 Original spec: [MVP_SPEC.md](MVP_SPEC.md). This delta covers only what changes. Everything else is inherited unchanged: privacy, licence, Store-only, no Advanced section, in-camera rules, English only, Qwen3 4B only.
 

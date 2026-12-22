@@ -10,7 +10,7 @@ SITE_URL = "https://apiscitelli.github.io/board-meeting-minutes-maker/"
 RECORDINGS_URL = SITE_URL + "recordings.html"  # full privacy steps for turning a recording into a transcript
 COPYRIGHT = "Copyright (C) 2026 Anthony Piscitelli"
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 # Which build this is (commit and date), written by tools/build_app.py; "development" when run from source.
 try:

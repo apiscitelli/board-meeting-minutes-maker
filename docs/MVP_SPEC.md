@@ -174,7 +174,7 @@ Boards often go "in camera" (closed session). The app always looks for in-camera
 
 ## 14. Out of scope for the MVP
 
-Recordings and speech-to-text, speaker separation, organization profile/board roster, source quotes on motions, separate in-camera minutes, cloud AI, Mac, French, custom templates/logos, direct-download installer, code signing outside the Store, in-app purchases.
+Recordings and speech-to-text *(1.1: handled through an outside app; see section 17)*, speaker separation, organization profile/board roster, source quotes on motions, separate in-camera minutes, cloud AI, Mac, French, custom templates/logos, direct-download installer, code signing outside the Store, in-app purchases.
 
 ## 15. Build order and checkpoints
 
@@ -209,3 +209,20 @@ Stop and check in with Anthony at the end of each step.
   when ready, then switches on GitHub Pages for the privacy policy (step 9): Settings, Pages, Source "GitHub Actions".
   Anthony chose (15 Dec 2026) to make it public now; the whole history was scanned for real-meeting names first and was clean.
 - Three borrowed test laptops: 8 GB with no graphics card, an ordinary 16 GB laptop, one with a graphics card (step 10).
+
+## 17. Version 1.1: recordings through an outside app, and transcripts without names
+
+Full delta: [SPEC-vibe-transcripts.md](SPEC-vibe-transcripts.md) (implemented December 2026). In short:
+
+- The app still never reads audio. **Have a recording, not a transcript?** (under the Agenda box) explains
+  how to transcribe it privately on your own computer, suggesting the free, open-source Vibe app as one
+  option, with its download and GitHub links. The website's `recordings.html` has the full privacy steps.
+- Transcripts without speaker names (plain sentences, or "Speaker 1", "Speaker 2") are recognised and
+  joined into sentences; Vibe's timestamps are removed and never become meeting times.
+- **Transcript options** (in Meeting details): Who attended, and naming each "Speaker N". For this meeting
+  only: never saved, never logged.
+- In a transcript without names, a mover, seconder, owner, chair or recorder is named only if the name is
+  said (or typed); otherwise `[name?]`. The chair is `[name?]` unless the transcript says who chairs.
+- Times nobody said are removed. A loop guard stops the AI repeating itself and keeps what it wrote before.
+- "Minutes ready" warns to keep the transcript and recording private when the meeting had an in-camera part.
+- The AI engine's extra memory cache is off (`--cache-ram 0`), for 8 GB laptops.
