@@ -56,7 +56,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `tools/make_transcript_variants.py`, `tests/fixtures/variants/*`, `tools/baseline.py`, `tests/test_baseline.py`, `docs/baseline-results/vibe-before/`
   - Depends on: T0
 
-- [ ] **T2: Detect transcripts without names, and fix the colon bug** (S)
+- [x] **T2: Detect transcripts without names, and fix the colon bug** (S)
   - Acceptance:
     - `transcripts.is_unlabelled()` as in the plan. Every labelled fixture is labelled; every unlabelled variant and T0's default Vibe .txt are unlabelled. `Speaker N`-only transcripts are their own case: labelled for who-said-what, but no names.
     - **Pieces joined into sentences** (`transcripts.join_pieces`, as in the plan) for unlabelled text, before anything else reads it.

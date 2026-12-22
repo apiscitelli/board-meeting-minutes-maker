@@ -18,6 +18,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from . import transcripts
+
 LEVELS = ("normal", "brief", "motions")
 LEVEL_LABELS = {"normal": "Normal", "brief": "Brief", "motions": "Motions only"}
 TITLE = "In-Camera Session"
@@ -92,9 +94,12 @@ def is_in_camera_title(title: str) -> bool:
 
 
 def _said(line: str) -> str:
-    """The spoken words of a 'Name: text' line."""
-    match = re.match(r"^\s*[^:\n]{1,80}?:\s+(.*)$", line)
-    return match.group(1) if match else line
+    """The spoken words of a 'Name: text' line.
+
+    Only a real speaker label is removed: in "We're going in camera now: it's 8:15." the words
+    before the colon are spoken too (transcripts without names, see transcripts.label_kind)."""
+    match = re.match(r"^\s*([^:\n]{1,80}?):\s+(.*)$", line)
+    return match.group(2) if match and transcripts.looks_like_label(match.group(1)) else line
 
 
 _CLOCK_START = re.compile(r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|quarter|"

@@ -1,0 +1,1233 @@
+{
+  "computer": {
+    "os": "Linux 6.18.44-fc-v3140",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 4,
+    "ram_gb": 15.7,
+    "engine": "llama-server (started separately)",
+    "model": "Qwen3 4B (Q4_K_M)"
+  },
+  "results": [
+    {
+      "label": "agm_june (with agenda)",
+      "name": "agm_june",
+      "with_agenda": true,
+      "words": 849,
+      "seconds": 448.8,
+      "model_calls": 12,
+      "pieces_written": 2198,
+      "sections": 9,
+      "motions": 6,
+      "actions": 1,
+      "present": 5,
+      "to_be_confirmed": 1,
+      "check_figure": 0,
+      "output": "Minutes - agm_june - agenda.docx",
+      "extracted": {
+        "chair": "Helen Park",
+        "recorder": "Omar Haddad",
+        "date": "Wednesday, June 17, 2026",
+        "called_to_order": "7:04 p.m.",
+        "adjourned": "7:52 p.m.",
+        "quorum": "Present.",
+        "present": [
+          "Helen Park",
+          "Omar Haddad",
+          "Marcus Bell",
+          "Diane Roy",
+          "Grace Liu"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "1. Call to Order and Confirmation of Quorum",
+          "2. Approval of the Agenda",
+          "3. Approval of the Minutes of the 2025 Annual General Meeting",
+          "4. President's Report",
+          "5. Presentation and Approval of the 2025-26 Audited Financial Statements",
+          "6. Appointment of the Auditor for 2026-27",
+          "7. Special Resolution: By-law Amendment (Board Size)",
+          "8. Election of Directors",
+          "9. Adjournment"
+        ],
+        "sensitive_flagged": [],
+        "motions": [
+          {
+            "section": "2. Approval of the Agenda",
+            "text": "That the agenda be approved",
+            "moved_by": "Marcus Bell",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          },
+          {
+            "section": "3. Approval of the Minutes of the 2025 Annual General Meeting",
+            "text": "That the minutes of the 2025 AGM be approved",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          },
+          {
+            "section": "5. Presentation and Approval of the 2025-26 Audited Financial Statements",
+            "text": "That the audited financial statements for the year ending March 31, 2026 be approved",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Marcus Bell",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          },
+          {
+            "section": "6. Appointment of the Auditor for 2026-27",
+            "text": "That Clarke and Doyle LLP be appointed as auditor for the 2026-27 fiscal year",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Diane Roy",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          },
+          {
+            "section": "7. Special Resolution: By-law Amendment (Board Size)",
+            "text": "That section 4.1 of the by-laws be amended so that the board consists of not fewer than seven and not more than eleven directors",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Marcus Bell",
+            "result": "Carried",
+            "vote": "35 in favour, 4 opposed, 3 abstentions"
+          },
+          {
+            "section": "9. Adjournment",
+            "text": "That the meeting be adjourned",
+            "moved_by": "Diane Roy",
+            "seconded_by": "",
+            "result": "Carried",
+            "vote": "All in favour, opposed: none"
+          }
+        ],
+        "actions": [
+          {
+            "task": "Send orientation package to new directors",
+            "owner": "Omar Haddad",
+            "due": "Next week",
+            "confirm": false
+          }
+        ]
+      },
+      "score": {
+        "passed": 47,
+        "total": 48,
+        "percent": 98,
+        "failed": [
+          "Quorum recorded"
+        ],
+        "motions": [
+          {
+            "name": "Approve agenda",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Approve 2025 AGM minutes",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Approve audited financial statements",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Appoint Clarke and Doyle as auditor",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": null,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Special resolution: board of 7 to 11 directors",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true,
+            "vote_ok": true
+          },
+          {
+            "name": "Adjourn",
+            "optional": true,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": null,
+            "result_ok": true,
+            "heading_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Send orientation package to new directors",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "extra_actions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "board_october (with agenda)",
+      "name": "board_october",
+      "with_agenda": true,
+      "words": 2120,
+      "seconds": 1020.4,
+      "model_calls": 15,
+      "pieces_written": 4073,
+      "sections": 14,
+      "motions": 8,
+      "actions": 8,
+      "present": 6,
+      "to_be_confirmed": 2,
+      "check_figure": 0,
+      "output": "Minutes - board_october - agenda.docx",
+      "extracted": {
+        "chair": "Helen Park",
+        "recorder": "Omar Haddad",
+        "date": "Tuesday, October 14, 2026",
+        "called_to_order": "6:34",
+        "adjourned": "8:36 p.m.",
+        "quorum": "Present (6 of 8 directors).",
+        "present": [
+          "Helen Park",
+          "Samuel Osei",
+          "Omar Haddad",
+          "Robert Fontaine",
+          "Nadia Kowalski",
+          "Grace Liu"
+        ],
+        "regrets": [
+          "Linda",
+          "Tyler"
+        ],
+        "guests": [
+          "Jennifer Adeyemi",
+          "Paul Nguyen"
+        ],
+        "sections": [
+          "1. Call to Order",
+          "2. Land Acknowledgement",
+          "3. Approval of the Agenda",
+          "4. Approval of the Minutes of September 16, 2026",
+          "5. Business Arising",
+          "5.1 Office Lease Renewal",
+          "6. Reports",
+          "6.1 Treasurer's Report",
+          "6.2 Executive Director's Report",
+          "7. New Business",
+          "7.1 Learner Fee Waiver Policy",
+          "7.2 Spring Gala Date",
+          "8. In Camera Session",
+          "9. Adjournment"
+        ],
+        "sensitive_flagged": [],
+        "motions": [
+          {
+            "section": "3. Approval of the Agenda",
+            "text": "That the agenda be approved as amended with 7.3 added.",
+            "moved_by": "Robert Fontaine",
+            "seconded_by": "Nadia Kowalski",
+            "result": "Carried",
+            "vote": "All in favour? Opposed? Carried."
+          },
+          {
+            "section": "4. Approval of the Minutes of September 16, 2026",
+            "text": "That the September 16, 2026 minutes be approved as corrected.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Samuel Osei",
+            "result": "Carried",
+            "vote": "All in favour? Opposed? Carried."
+          },
+          {
+            "section": "5.1 Office Lease Renewal",
+            "text": "That the office lease be renewed at the Maplewood Community Hub for three years at $2,150 per month.",
+            "moved_by": "Omar Haddad",
+            "seconded_by": "Grace Liu",
+            "result": "Carried",
+            "vote": "All in favour? Opposed? Carried."
+          },
+          {
+            "section": "5.1 Office Lease Renewal",
+            "text": "That the term be changed to two years with an option to renew.",
+            "moved_by": "Nadia Kowalski",
+            "seconded_by": "Robert Fontaine",
+            "result": "Defeated",
+            "vote": "All in favour? Opposed? Defeated."
+          },
+          {
+            "section": "6.1 Treasurer's Report",
+            "text": "That the treasurer's report be received.",
+            "moved_by": "Grace Liu",
+            "seconded_by": "Robert Fontaine",
+            "result": "Carried",
+            "vote": "All in favour? Opposed? Carried."
+          },
+          {
+            "section": "7.1 Learner Fee Waiver Policy",
+            "text": "That the board adopt the learner fee waiver policy as circulated.",
+            "moved_by": "Samuel Osei",
+            "seconded_by": "Omar Haddad",
+            "result": "Carried",
+            "vote": "All in favour? Opposed? Carried."
+          },
+          {
+            "section": "7.1 Learner Fee Waiver Policy",
+            "text": "That the board approve spending up to $9,000 from the capacity-building fund for the website redesign with Brightline Studio.",
+            "moved_by": "Robert Fontaine",
+            "seconded_by": "Samuel Osei",
+            "result": "Carried",
+            "vote": "unanimous"
+          },
+          {
+            "section": "9. Adjournment",
+            "text": "That the meeting be adjourned.",
+            "moved_by": "Samuel Osei",
+            "seconded_by": "",
+            "result": "Carried",
+            "vote": "unanimous"
+          }
+        ],
+        "actions": [
+          {
+            "task": "Confirm the venue booking by the end of October and pay the deposit",
+            "owner": "Nadia Kowalski",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Correct the gala revenue figure in the minutes",
+            "owner": "Omar Haddad",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Declare a conflict of interest on the website item",
+            "owner": "Grace Liu",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Prepare a revised cash flow forecast for November",
+            "owner": "Grace Liu",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Review the draft capacity grant application with Jennifer",
+            "owner": "Robert Fontaine",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Work on the contract with Jennifer Adeyemi",
+            "owner": "Robert Fontaine",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Sign the Brightline contract this week",
+            "owner": "Jennifer Adeyemi",
+            "due": "this week",
+            "confirm": false
+          },
+          {
+            "task": "sign the contract",
+            "owner": "Robert Fontaine",
+            "due": "",
+            "confirm": false
+          }
+        ]
+      },
+      "score": {
+        "passed": 62,
+        "total": 70,
+        "percent": 89,
+        "failed": [
+          "Motion result: Adopt fee waiver policy (tabled)",
+          "Motion found: Table the fee waiver motion",
+          "Motion agenda heading: Website redesign up to $9,000",
+          "Action found: Notify landlord / sign lease renewal",
+          "Action owner: Circulate draft grant application by Nov 15",
+          "Action found: Review grant draft",
+          "Action found: Legal review of fee waiver policy",
+          "Action owner: Sign website contract"
+        ],
+        "motions": [
+          {
+            "name": "Approve agenda as amended",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Approve September minutes as corrected",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Amendment: two-year lease term",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Renew office lease, 3 years at $2,150",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Receive treasurer's report",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": true
+          },
+          {
+            "name": "Adopt fee waiver policy (tabled)",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": false,
+            "heading_ok": true
+          },
+          {
+            "name": "Table the fee waiver motion",
+            "optional": false,
+            "found": false
+          },
+          {
+            "name": "Website redesign up to $9,000",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true,
+            "heading_ok": false
+          },
+          {
+            "name": "Move in camera",
+            "optional": true,
+            "found": false
+          },
+          {
+            "name": "Reported out: ED performance review process",
+            "optional": true,
+            "found": false
+          },
+          {
+            "name": "Adjourn",
+            "optional": true,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": null,
+            "result_ok": true,
+            "heading_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Notify landlord / sign lease renewal",
+            "found": false
+          },
+          {
+            "name": "Revised cash flow forecast for November",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Circulate draft grant application by Nov 15",
+            "found": true,
+            "owner_ok": false
+          },
+          {
+            "name": "Review grant draft",
+            "found": false
+          },
+          {
+            "name": "Legal review of fee waiver policy",
+            "found": false
+          },
+          {
+            "name": "Confirm gala venue booking",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Sign website contract",
+            "found": true,
+            "owner_ok": false
+          }
+        ],
+        "extra_motions": [],
+        "extra_actions": [
+          "Correct the gala revenue figure in the minutes",
+          "Declare a conflict of interest on the website item",
+          "Sign the Brightline contract this week",
+          "sign the contract"
+        ],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "finance_committee (no agenda)",
+      "name": "finance_committee",
+      "with_agenda": false,
+      "words": 722,
+      "seconds": 391.2,
+      "model_calls": 5,
+      "pieces_written": 1873,
+      "sections": 2,
+      "motions": 1,
+      "actions": 5,
+      "present": 4,
+      "to_be_confirmed": 2,
+      "check_figure": 2,
+      "output": "Minutes - finance_committee - no agenda.docx",
+      "extracted": {
+        "chair": "Grace Liu",
+        "recorder": "Grace Liu",
+        "date": "",
+        "called_to_order": "12:05",
+        "adjourned": "",
+        "quorum": "",
+        "present": [
+          "Grace Liu",
+          "Robert Fontaine",
+          "Sam",
+          "Jennifer"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "2. Financial Planning and Reporting",
+          "3. Audit and Financial Oversight"
+        ],
+        "sensitive_flagged": [
+          "3. Audit and Financial Oversight"
+        ],
+        "motions": [
+          {
+            "section": "2. Financial Planning and Reporting",
+            "text": "That the finance committee recommend to the board that $70,000 of the reserve fund be invested in a three-year GIC ladder at the credit union, with the remaining $25,000 held in a high-interest savings account.",
+            "moved_by": "Robert Fontaine",
+            "seconded_by": "Sam",
+            "result": "Carried",
+            "vote": "All in favour: Grace Liu, Robert Fontaine, Sam"
+          }
+        ],
+        "actions": [
+          {
+            "task": "Recommend to the board",
+            "owner": "Robert Fontaine",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Prepare a one-page summary for the board package",
+            "owner": "Robert Fontaine",
+            "due": "November ninth",
+            "confirm": false
+          },
+          {
+            "task": "Prepare a draft budget for January 15",
+            "owner": "Jennifer",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Book a committee meeting for the week of January 19",
+            "owner": "Grace Liu",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Prepare a draft RFP for audit services",
+            "owner": "Jennifer",
+            "due": "",
+            "confirm": false
+          }
+        ]
+      },
+      "score": {
+        "passed": 22,
+        "total": 25,
+        "percent": 88,
+        "failed": [
+          "Action owner: Bring recommendation to November board meeting",
+          "Adjournment time",
+          "Nothing in the minutes that must not be there (sensitive matter)"
+        ],
+        "motions": [
+          {
+            "name": "Recommend $70,000 GIC ladder to the board",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Bring recommendation to November board meeting",
+            "found": true,
+            "owner_ok": false
+          },
+          {
+            "name": "One-page summary by Nov 9",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Draft budget by Jan 15",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Book committee meeting week of Jan 19",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Draft audit RFP by end of November",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "extra_actions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "garden_board (no agenda)",
+      "name": "garden_board",
+      "with_agenda": false,
+      "words": 513,
+      "seconds": 302.5,
+      "model_calls": 6,
+      "pieces_written": 1868,
+      "sections": 3,
+      "motions": 1,
+      "actions": 3,
+      "present": 5,
+      "to_be_confirmed": 2,
+      "check_figure": 0,
+      "output": "Minutes - garden_board - no agenda.docx",
+      "extracted": {
+        "chair": "Marta Lindqvist",
+        "recorder": "Lena Petrova",
+        "date": "",
+        "called_to_order": "",
+        "adjourned": "7:20 p.m.",
+        "quorum": "",
+        "present": [
+          "Marta Lindqvist",
+          "Theo Brandt",
+          "Farida Haddad",
+          "Gus Okonkwo",
+          "Lena Petrova"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "2. Community Engagement and Events",
+          "3. Financial Matters",
+          "4. Member Concerns and Issues"
+        ],
+        "sensitive_flagged": [
+          "4. Member Concerns and Issues"
+        ],
+        "motions": [
+          {
+            "section": "3. Financial Matters",
+            "text": "That we keep plot fees at forty dollars for this season.",
+            "moved_by": "Gus Okonkwo",
+            "seconded_by": "Lena Petrova",
+            "result": "Carried",
+            "vote": "All in favour. No opposition."
+          }
+        ],
+        "actions": [
+          {
+            "task": "Prepare quotes from soil suppliers, organize volunteer schedule, and create sign-in sheet",
+            "owner": "Theo Brandt",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Investigate the increase in the city water bill",
+            "owner": "Farida Haddad",
+            "due": "this week",
+            "confirm": false
+          },
+          {
+            "task": "Update sign-up form and website with new plot fees",
+            "owner": "Lena Petrova",
+            "due": "end of the month",
+            "confirm": false
+          }
+        ]
+      },
+      "score": {
+        "passed": 26,
+        "total": 28,
+        "percent": 93,
+        "failed": [
+          "Action found: Ask neighbour about donated compost (unclear: should be marked to confirm)",
+          "Call to order time"
+        ],
+        "motions": [
+          {
+            "name": "Keep plot fees at $40",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Prepare planting day (soil quotes, volunteer schedule, sign-in sheet)",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Ask neighbour about donated compost (unclear: should be marked to confirm)",
+            "found": false
+          },
+          {
+            "name": "Call the city about the water bill",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Update plot fee on the form and website",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "extra_actions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "seniors_sensitive (with agenda)",
+      "name": "seniors_sensitive",
+      "with_agenda": true,
+      "words": 710,
+      "seconds": 649.8,
+      "model_calls": 15,
+      "pieces_written": 3312,
+      "sections": 12,
+      "motions": 3,
+      "actions": 5,
+      "present": 6,
+      "to_be_confirmed": 1,
+      "check_figure": 1,
+      "output": "Minutes - seniors_sensitive - agenda.docx",
+      "extracted": {
+        "chair": "Ruth Abernathy",
+        "recorder": "Joan Whitfield",
+        "date": "",
+        "called_to_order": "6:30 p.m.",
+        "adjourned": "7:15 p.m.",
+        "quorum": "",
+        "present": [
+          "Ruth Abernathy",
+          "Kwame Mensah",
+          "Isabel Ferreira",
+          "Hamid Rahimi",
+          "Sandra Kowalski",
+          "Joan Whitfield"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "1. Call to order",
+          "2. Approval of the agenda",
+          "3. Treasurer's report",
+          "4. Executive Director's salary",
+          "5. Program coordinator update",
+          "6. Slip-and-fall claim",
+          "7. Volunteer driver program",
+          "8. Concern between volunteers",
+          "9. New volunteer applications",
+          "10. Spring fundraising gala",
+          "11. Staff appreciation lunch",
+          "12. Adjournment"
+        ],
+        "sensitive_flagged": [
+          "4. Executive Director's salary",
+          "5. Program coordinator update",
+          "6. Slip-and-fall claim",
+          "7. Volunteer driver program",
+          "8. Concern between volunteers",
+          "9. New volunteer applications"
+        ],
+        "motions": [
+          {
+            "section": "2. Approval of the agenda",
+            "text": "That the agenda be approved.",
+            "moved_by": "Kwame Mensah",
+            "seconded_by": "Isabel Ferreira",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "4. Executive Director's salary",
+            "text": "That the executive director's salary be increased to $68,000 effective April 1.",
+            "moved_by": "Isabel Ferreira",
+            "seconded_by": "Joan Whitfield",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "11. Staff appreciation lunch",
+            "text": "That we spend up to $200 on a staff appreciation lunch.",
+            "moved_by": "Kwame Mensah",
+            "seconded_by": "Hamid Rahimi",
+            "result": "Carried",
+            "vote": ""
+          }
+        ],
+        "actions": [
+          {
+            "task": "Recruit more drivers",
+            "owner": "Joan Whitfield",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Investigate the incident and keep the volunteers on different shifts",
+            "owner": "Sandra Kowalski",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Offer Leonard Price a role in the garden instead of handling bingo cash and welcome the other four volunteers",
+            "owner": "Sandra Kowalski",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Help with the silent auction",
+            "owner": "Isabel Ferreira",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Allocate up to two hundred dollars for a staff appreciation lunch",
+            "owner": "Kwame Mensah",
+            "due": "",
+            "confirm": false
+          }
+        ]
+      },
+      "score": {
+        "passed": 39,
+        "total": 39,
+        "percent": 100,
+        "failed": [],
+        "motions": [
+          {
+            "name": "Approve the agenda",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Executive director's salary to $68,000",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Staff appreciation lunch",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Recruit more drivers",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Investigate the complaint",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Help with the silent auction",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "extra_actions": [
+          "Offer Leonard Price a role in the garden instead of handling bingo cash and welcome the other four volunteers",
+          "Allocate up to two hundred dollars for a staff appreciation lunch"
+        ],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "soccer_incamera (no agenda)",
+      "name": "soccer_incamera",
+      "with_agenda": false,
+      "words": 586,
+      "seconds": 381.9,
+      "model_calls": 9,
+      "pieces_written": 2400,
+      "sections": 6,
+      "motions": 4,
+      "actions": 2,
+      "present": 5,
+      "to_be_confirmed": 1,
+      "check_figure": 0,
+      "output": "Minutes - soccer_incamera - no agenda.docx",
+      "extracted": {
+        "chair": "Priya Raman",
+        "recorder": "Wen Zhao",
+        "date": "",
+        "called_to_order": "7:00",
+        "adjourned": "7:40 p.m.",
+        "quorum": "",
+        "present": [
+          "Priya Raman",
+          "Daniel Okafor",
+          "Keisha Brown",
+          "Tomas Silva",
+          "Wen Zhao"
+        ],
+        "regrets": [
+          "Rachel"
+        ],
+        "guests": [],
+        "sections": [
+          "2. Administrative Approvals",
+          "3. Organizational Updates",
+          "4. Operational Procedures",
+          "5. Member Concerns",
+          "6. Event Planning",
+          "7. In-Camera Session"
+        ],
+        "sensitive_flagged": [],
+        "motions": [
+          {
+            "section": "2. Administrative Approvals",
+            "text": "That the minutes from last month be approved.",
+            "moved_by": "Keisha Brown",
+            "seconded_by": "Tomas Silva",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "4. Operational Procedures",
+            "text": "That the spring uniforms be ordered from Kick Sports for no more than $4,200.",
+            "moved_by": "Daniel Okafor",
+            "seconded_by": "Wen Zhao",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "5. Member Concerns",
+            "text": "That the meeting move into camera for the discussion about the coach complaint.",
+            "moved_by": "Wen Zhao",
+            "seconded_by": "Daniel Okafor",
+            "result": "Carried",
+            "vote": ""
+          },
+          {
+            "section": "6. Event Planning",
+            "text": "That the community centre be booked for the end of season party on June 14th for $200.",
+            "moved_by": "Keisha Brown",
+            "seconded_by": "Tomas Silva",
+            "result": "Carried",
+            "vote": ""
+          }
+        ],
+        "actions": [
+          {
+            "task": "Place the order this week",
+            "owner": "Tomas Silva",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "Call out for coaches in Thursday's email to parents",
+            "owner": "Keisha Brown",
+            "due": "Thursday",
+            "confirm": false
+          }
+        ]
+      },
+      "score": {
+        "passed": 34,
+        "total": 35,
+        "percent": 97,
+        "failed": [
+          "Action found: Book the community centre"
+        ],
+        "motions": [
+          {
+            "name": "Approve last month's minutes",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Order uniforms from Kick Sports",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Book community centre for the party",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Call out for volunteer coaches",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Place the uniform order",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Book the community centre",
+            "found": false
+          }
+        ],
+        "extra_motions": [
+          "That the meeting move into camera for the discussion about the coach complaint."
+        ],
+        "extra_actions": [],
+        "wrong_regrets": []
+      }
+    },
+    {
+      "label": "zoom_board (no agenda)",
+      "name": "zoom_board",
+      "with_agenda": false,
+      "words": 682,
+      "seconds": 283.3,
+      "model_calls": 7,
+      "pieces_written": 1622,
+      "sections": 5,
+      "motions": 4,
+      "actions": 4,
+      "present": 5,
+      "to_be_confirmed": 3,
+      "check_figure": 0,
+      "output": "Minutes - zoom_board - no agenda.docx",
+      "extracted": {
+        "chair": "Hannah Okafor",
+        "recorder": "Priya Nair",
+        "date": "",
+        "called_to_order": "7:04",
+        "adjourned": "7:52",
+        "quorum": "Present.",
+        "present": [
+          "Hannah Okafor",
+          "Daniel Kim",
+          "Luis Moreno",
+          "Marta Silva",
+          "Priya Nair"
+        ],
+        "regrets": [],
+        "guests": [],
+        "sections": [
+          "2. Meeting Preparation and Organization",
+          "3. Financial Reporting",
+          "4. Membership and Volunteer Management",
+          "5. Leadership and Roles",
+          "6. Election of Secretary"
+        ],
+        "sensitive_flagged": [],
+        "motions": [
+          {
+            "section": "2. Meeting Preparation and Organization",
+            "text": "That the agenda be approved.",
+            "moved_by": "Luis Moreno",
+            "seconded_by": "Marta Silva",
+            "result": "Carried",
+            "vote": "Four in favor, no opposition."
+          },
+          {
+            "section": "2. Meeting Preparation and Organization",
+            "text": "That we adjourn.",
+            "moved_by": "Marta Silva",
+            "seconded_by": "Daniel Kim",
+            "result": "Carried",
+            "vote": "Unanimous."
+          },
+          {
+            "section": "3. Financial Reporting",
+            "text": "That the printing invoice be paid to Riverside Printing for $4,850.",
+            "moved_by": "Daniel Kim",
+            "seconded_by": "Luis Moreno",
+            "result": "Carried",
+            "vote": "Three in favor, one abstention (Luis Moreno)."
+          },
+          {
+            "section": "6. Election of Secretary",
+            "text": "That Marta Silva be acclaimed as secretary.",
+            "moved_by": "",
+            "seconded_by": "",
+            "result": "Acclaimed",
+            "vote": "Unanimous."
+          }
+        ],
+        "actions": [
+          {
+            "task": "file the annual charity return",
+            "owner": "Luis Moreno",
+            "due": "before June 30",
+            "confirm": false
+          },
+          {
+            "task": "send the volunteer sign-up form to all members",
+            "owner": "Priya Nair",
+            "due": "by Friday",
+            "confirm": false
+          },
+          {
+            "task": "contact the school about a food drive and student volunteers",
+            "owner": "Daniel Kim",
+            "due": "",
+            "confirm": false
+          },
+          {
+            "task": "accept the secretary position",
+            "owner": "Marta Silva",
+            "due": "",
+            "confirm": false
+          }
+        ]
+      },
+      "score": {
+        "passed": 43,
+        "total": 43,
+        "percent": 100,
+        "failed": [],
+        "motions": [
+          {
+            "name": "Approve the agenda",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Pay Riverside Printing $4,850",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Adjourn",
+            "optional": false,
+            "found": true,
+            "moved_ok": true,
+            "seconded_ok": true,
+            "result_ok": true
+          },
+          {
+            "name": "Secretary acclaimed",
+            "optional": true,
+            "found": true,
+            "moved_ok": null,
+            "seconded_ok": null,
+            "result_ok": true
+          }
+        ],
+        "actions": [
+          {
+            "name": "Send volunteer sign-up form by Friday",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "File charity return by June 30",
+            "found": true,
+            "owner_ok": true
+          },
+          {
+            "name": "Contact the high school",
+            "found": true,
+            "owner_ok": true
+          }
+        ],
+        "extra_motions": [],
+        "extra_actions": [
+          "accept the secretary position"
+        ],
+        "wrong_regrets": []
+      }
+    }
+  ]
+}

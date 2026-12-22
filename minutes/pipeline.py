@@ -15,11 +15,11 @@ from __future__ import annotations
 
 import re
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 from typing import Callable
 
-from . import checks, incamera, names, prompts
+from . import checks, incamera, names, prompts, transcripts
 
 ProgressFn = Callable[[float, str], None]
 
@@ -133,6 +133,9 @@ class Settings:
     overlap_words: int = 150
     in_camera: str = "brief"  # how in-camera sessions are written: "normal", "brief" or "motions"
     in_camera_separate: bool = False  # put them in a separate, confidential document
+    # True for a transcript with no speaker labels (Vibe's default .txt). None: the pipeline decides
+    # (transcripts.is_unlabelled); the command line can force it (--unlabelled) for testing.
+    unlabelled: bool | None = None
 
 
 # ------------------------------------------------------------------ pipeline
@@ -150,12 +153,22 @@ def generate_minutes(
         if cancel is not None and cancel.is_set():
             raise Cancelled()
 
-    # "Speaker 3: Seconded, Diane Roy." -> "Diane Roy: Seconded, Diane Roy."
-    transcript, _ = checks.resolve_speaker_labels(transcript)
-    # "FT Ola Berg Lead Coordinator L101:" -> "Ola Berg:"; one name per person.
-    transcript, speakers, _ = names.tidy_speakers(transcript)
-    if not speakers:
-        speakers = detect_speakers(transcript)
+    unlabelled = transcripts.is_unlabelled(transcript) if settings.unlabelled is None else settings.unlabelled
+    # Carried in this run's own copy of the settings, so every later step uses the same decision
+    # (the caller's settings are not changed: the next meeting is decided afresh).
+    settings = replace(settings, unlabelled=unlabelled)
+    if unlabelled:
+        # No speaker labels: join the pieces into one sentence per line, and never read a phrase
+        # before a colon ("Okay everyone, it's 7:30", "The motion reads: ...") as a person.
+        transcript = transcripts.join_pieces(transcript)
+        speakers: list[str] = []
+    else:
+        # "Speaker 3: Seconded, Diane Roy." -> "Diane Roy: Seconded, Diane Roy."
+        transcript, _ = checks.resolve_speaker_labels(transcript)
+        # "FT Ola Berg Lead Coordinator L101:" -> "Ola Berg:"; one name per person.
+        transcript, speakers, _ = names.tidy_speakers(transcript)
+        if not speakers:
+            speakers = detect_speakers(transcript)
     names_note = prompts.known_names_note(speakers, settings.terms, settings.acronyms)
     agenda_sections: list[Section] = []
     agenda_date = ""
@@ -321,7 +334,7 @@ def generate_minutes(
                 motion.text = wording
         if exact:
             progress(0.99, f"  Used the exact read-out wording for {exact} motion(s).")
-    counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "")
+    counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "", unlabelled=settings.unlabelled)
     # Conflicts come from the open session only (in-camera parts are never sent to the model as open text).
     info.conflicts_asked = checks.conflicts_asked(open_transcript)
     dropped = checks.check_conflicts(info, open_transcript)

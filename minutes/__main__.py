@@ -39,6 +39,11 @@ def main(argv=None) -> int:
                         help="Names the transcript may misspell, separated by commas")
     parser.add_argument("--acronyms", default="",
                         help="Acronyms, separated by commas, optionally with meanings: \"MLS = Maplewood Literacy Society\"")
+    names = parser.add_mutually_exclusive_group()
+    names.add_argument("--unlabelled", action="store_true",
+                       help="Treat the transcript as having no speaker labels (normally detected by itself)")
+    names.add_argument("--labelled", action="store_true",
+                       help="Treat the transcript as having speaker labels (normally detected by itself)")
     args = parser.parse_args(argv)
 
     try:
@@ -51,7 +56,8 @@ def main(argv=None) -> int:
     settings = Settings(org_name=args.org, meeting_type=args.meeting_type, meeting_date=args.date,
                         location=args.location, chunk_words=args.chunk_words, terms=args.terms,
                         acronyms=args.acronyms, in_camera=args.in_camera,
-                        in_camera_separate=args.in_camera_separate)
+                        in_camera_separate=args.in_camera_separate,
+                        unlabelled=True if args.unlabelled else (False if args.labelled else None))
     output = Path(args.output) if args.output else Path(args.transcript).with_name(
         f"Minutes - {Path(args.transcript).stem}.docx")
     engine = None

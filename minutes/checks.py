@@ -124,13 +124,17 @@ def is_generic(value: str) -> bool:
 
 
 class _Lines:
-    def __init__(self, transcript: str):
+    def __init__(self, transcript: str, unlabelled: bool = False):
+        """One entry per non-empty line: who said it ('' if unknown) and what was said.
+
+        unlabelled: the transcript has no speaker labels, so no line is read as "Name: text"
+        ("Okay everyone, it's 7:30, I move..." is all spoken words, and nobody's name)."""
         self.speakers: list[str] = []
         self.texts: list[str] = []
         for line in transcript.splitlines():
             if not line.strip():
                 continue
-            match = _SPEAKER_LINE.match(line)
+            match = None if unlabelled else _SPEAKER_LINE.match(line)
             if match and len(match.group(1).split()) <= 5:
                 self.speakers.append(match.group(1))
                 self.texts.append(match.group(2))
@@ -254,12 +258,16 @@ _I_MOVE = re.compile(r"\b(?:I|I'?ll|I'?d|I will|I would|I'?m|I am|let me|happy t
 _I_SECOND = re.compile(r"\b(?:I|I'?ll|I'?d|I will|I would|I can|I'?m happy to|happy to)\b[^.?!]{0,20}?\bsecond\b|"
                        r"^\W*(?:second(?:ed)?|I second)\b", re.I)
 _NAME = r"([A-Z][a-z'’\-]+(?:\s+[A-Z][a-z'’\-]+)?)"
-_NAMED_MOVE = re.compile(rf"\bmoved by\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?(?:moves|moved)\b")
-_NAMED_SECOND = re.compile(rf"\bseconded(?:\s+by)?,?\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?seconded\b|"
+# "That's moved by Maria Lopez": "moved by" wins over the word before "moved" (and the same for "seconded").
+_NAMED_MOVE = re.compile(rf"\bmoved by\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?(?:moves|moved)\b(?!\s+by\s+[A-Z])")
+_NAMED_SECOND = re.compile(rf"\bseconded(?:\s+by)?,?\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?seconded\b(?!,?\s+(?:by\s+)?[A-Z])|"
                            rf"^\W*second,\s+{_NAME}")
 _NOT_NAMES = {"so", "it", "its", "that", "this", "we", "he", "she", "they", "okay", "ok", "yes", "yeah", "and",
               "but", "then", "who", "motion", "moved", "seconded", "second", "already", "also", "just", "has",
-              "have", "all", "everyone", "someone", "somebody", "nobody", "chair", "member", "director"}
+              "have", "all", "everyone", "someone", "somebody", "nobody", "chair", "member", "director",
+              # "That's moved by Maria Lopez": contractions are never the mover.
+              "that's", "it's", "there's", "here's", "what's", "who's", "he's", "she's", "that’s", "it’s",
+              "there’s", "here’s", "what’s", "who’s", "he’s", "she’s"}
 _MOTION_STOP = {"that", "the", "this", "with", "from", "motion", "move", "moved", "meeting", "approve", "approved",
                 "accept", "accepted", "adopt", "adopted", "board", "committee", "members", "member", "favour",
                 "favor", "carried", "second", "seconded", "okay", "about", "there", "have", "will", "would",
@@ -761,10 +769,13 @@ def date_supported(date: str, source: str, known: set) -> bool:
 
 
 # ------------------------------------------------------------- main check
-def verify(minutes_sections, info, transcript: str, agenda_text: str = "") -> dict[str, int]:
-    """Apply all checks in place. Returns counts of what was changed, for logging."""
+def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
+           unlabelled: bool = False) -> dict[str, int]:
+    """Apply all checks in place. Returns counts of what was changed, for logging.
+
+    unlabelled: the transcript has no speaker labels (see transcripts.is_unlabelled)."""
     counts = {"names_removed": 0, "figures_flagged": 0, "date_removed": 0, "present_removed": 0}
-    lines = _Lines(transcript)
+    lines = _Lines(transcript, unlabelled)
     source = transcript + "\n" + (agenda_text or "")
     known = known_numbers(source)
 

@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import re
 
+from .names import clean_name
+
 _TIME = r"\(?\[?(?:\d{1,2}:)?\d{1,2}:\d{2}\]?\)?"
 # A line with just a speaker name and a timestamp, in either order.
 _HEADER = re.compile(
@@ -139,3 +141,134 @@ def _is_header(line: str) -> bool:
     words = name.split()
     # Speaker names are short and capitalised ("Maria Lopez", "Speaker 2", "Unknown Speaker").
     return 1 <= len(words) <= 4 and all(w[0].isupper() or w[0].isdigit() for w in words)
+
+
+# ------------------------------------------------------------ transcripts without names
+# A line that starts like a speaker label: "Maria Lopez: ...", "BRD - Luis Moreno Treasurer: ...".
+# An optional timestamp ("[00:01]", "00:00:01 -") or Markdown/list mark ("**", "- ", "> ") may come first.
+_LABEL_START = re.compile(r"^\s*(?:[>*\-•]+\s*)?(?:[\[(]?(?:\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d+)?[\])]?\s*[-–]?\s*)?"
+                          r"(?:\*\*)?([^:\n]{1,60}?)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s+\S")
+# "Speaker 2", "Unknown Speaker", "SPEAKER_00", "Speaker A".
+_GENERIC_LABEL = re.compile(r"^(?:unknown\s+)?speaker(?:[\s_]*(?:\d+|[A-Z]))?$|^unknown$", re.I)
+# Lower-case words that are part of many names ("Jan van der Berg", "Ana de la Cruz").
+_PARTICLES = {"van", "von", "der", "den", "de", "del", "della", "la", "le", "da", "di", "du", "dos", "das",
+              "bin", "bint", "al", "el", "ter", "ten", "y", "e"}
+
+
+_LAST_FIRST = re.compile(r"^[A-Z][\w'’\-]+(?: [A-Z][\w'’\-]+)?, [A-Z][\w'’\-]+(?: [A-Z][\w'’\-]+)?$")
+
+
+def _label_shape(label: str) -> str:
+    """'name', 'speaker' (a generic 'Speaker 2' label) or '' (not a speaker label at all).
+
+    A speaker label is short and starts with a capital letter. It has no ? ! ; or quote, no comma
+    (except "Lopez, Maria"), and at most one word in lower case ("Dkim's iPad"), so "Okay everyone,
+    it's 7" (from "it's 7:30") and "We start at 7" are never labels. Digits are allowed: some
+    meeting apps add ID tags ("FT Ola Berg L101"). Phrases like "The motion reads" or "Next item"
+    pass this test, but they are rarely the start of most lines, which a labelled transcript needs
+    (see label_kind)."""
+    label = label.strip()
+    if _GENERIC_LABEL.match(label):
+        return "speaker"
+    bare = re.sub(r"\s*[(\[][^)\]]{0,40}[)\]]", "", label).strip()  # "Lopez, Maria (External)"
+    words = bare.split()
+    if (not bare or not bare[0].isupper() or len(words) > 6 or re.search(r"[?!;\"“”]", bare)
+            or ("," in bare and not _LAST_FIRST.match(bare))
+            or sum(1 for w in words if w[0].islower() and w.lower() not in _PARTICLES) > 1):
+        return ""
+    return "name" if clean_name(label) else ""
+
+
+def label_kind(text: str) -> str:
+    """How a transcript (after normalize_transcript) says who is speaking.
+
+    'named'    lines start with speaker labels, and real names are used as labels (Teams, Zoom,
+               Otter; even with only one or two speakers);
+    'speakers' lines start with labels, but they are only 'Speaker 1', 'Speaker 2'...;
+    'none'     no speaker labels (Vibe's default .txt, a phone app's text): an unlabelled transcript.
+
+    'named' needs at least 2 different names each used as a label at least twice (the spec's rule),
+    or 1 such name with labels on at least a fifth of the non-empty lines (a one-person Teams file).
+    'speakers' also needs labels on at least a fifth of the lines. In the made-up test meetings,
+    labelled transcripts have 90-100% labelled lines; the unlabelled variants and real Vibe output
+    have none."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        return "none"
+    names: dict[str, int] = {}
+    labelled = 0
+    for line in lines:
+        match = _LABEL_START.match(line)
+        shape = _label_shape(match.group(1)) if match else ""
+        if not shape:
+            continue
+        labelled += 1
+        if shape == "name":
+            label = match.group(1).strip()
+            names[label] = names.get(label, 0) + 1
+    repeated = [label for label, n in names.items() if n >= 2]
+    if len(repeated) >= 2:
+        return "named"  # two or more people, each labelled at least twice: the spec's rule
+    # One repeated name, or only "Speaker N" labels: also ask that labels start a fair share of the
+    # lines, so a stray "Note: ..." or "Okay: ..." in plain text doesn't make a labelled transcript.
+    # (A turn can run over several paragraphs, so this is a fifth, not a half.)
+    if labelled < 2 or labelled < len(lines) / 5:
+        return "none"
+    return "named" if repeated else "speakers"
+
+
+def is_unlabelled(text: str) -> bool:
+    """True for a transcript with no speaker labels at all (see label_kind).
+
+    A transcript labelled only 'Speaker 1', 'Speaker 2'... is not unlabelled: who said what is known,
+    only the names are missing."""
+    return label_kind(text) == "none"
+
+
+# Words ending in a full stop that don't end a sentence.
+_ABBREVIATION = re.compile(r"\b(?:Mr|Mrs|Ms|Mx|Dr|Prof|Rev|Hon|Fr|Sr|Jr|St|Mt|Ave|Rd|No|vs|etc|e\.g|i\.e|approx|"
+                           r"Inc|Ltd|Co|Corp|U\.S|U\.K)\.$", re.I)
+_DASH_START = re.compile(r"^[-–—]\s*")
+
+
+def join_pieces(text: str) -> str:
+    """Join an unlabelled transcript's pieces into one sentence per line.
+
+    Vibe's default .txt is short pieces (5-10 words), one per paragraph, often cut mid-sentence;
+    other files are long paragraphs of many sentences. The in-camera finder and the mover and
+    seconder search work line by line, so both are turned into one sentence per line:
+    - blank lines are dropped and pieces are joined into running text;
+    - a new line starts after . ? or ! when the next word starts with a capital letter (so a piece
+      that starts lowercase always continues the sentence before it);
+    - a piece starting with "- " (whisper's sign of a change of speaker; also "-x" or an en dash)
+      always starts a new line, even after an unfinished sentence, and the dash is removed.
+    Only for unlabelled transcripts: labelled ones are never passed here."""
+    sentences: list[str] = []
+    current = ""
+    for raw in text.splitlines():
+        piece = raw.strip()
+        if not piece:
+            continue
+        if _DASH_START.match(piece):
+            # A change of speaker starts a new line, even mid-sentence: what follows is someone else.
+            if current:
+                sentences.append(current)
+            current = _DASH_START.sub("", piece)
+        else:
+            current = f"{current} {piece}".strip()
+        # Split off every finished sentence; keep the unfinished tail for the next piece.
+        while True:
+            match = next((m for m in re.finditer(r"[.?!]['\"’”)]?\s+(?=[A-Z\"'“‘(])", current)
+                          if not _ABBREVIATION.search(current[:m.start() + 1])), None)
+            if not match:
+                break
+            sentences.append(current[:match.end()].strip())
+            current = current[match.end():]
+    if current.strip():
+        sentences.append(current.strip())
+    return "\n".join(sentences)
+
+
+def looks_like_label(text: str) -> bool:
+    """Could these words before a colon be a speaker label ('Maria Lopez', 'Speaker 2')?"""
+    return bool(_label_shape(text))
