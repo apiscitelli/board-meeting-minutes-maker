@@ -166,3 +166,33 @@ def test_close_spelling_of_a_said_name_counts():
 
 def test_checking_note_explains_name_unknown():
     assert "[name?] means the transcript didn't say who it was." in messages.CHECKING_NOTE
+
+
+def test_the_chair_is_kept_only_when_the_transcript_says_who_chairs():
+    from minutes.checks import chair_stated
+    assert chair_stated("Marta Lindqvist", "Marta will chair tonight, and Lena takes notes.")
+    assert chair_stated("Marta", "This meeting is chaired by Marta.")
+    assert chair_stated("Helen Park", "Thanks, Helen, our chair, for the update.")
+    garden = "Okay, it's seven o'clock. We have myself, Theo, Farida, Gus and Lena. I'll chair."
+    assert not chair_stated("Theo", garden)
+    assert not chair_stated("Theo Brandt", "Theo said the chair was broken.")
+
+
+def test_without_speaker_names_an_unstated_chair_becomes_unknown():
+    from minutes.checks import require_said_names
+    from minutes.pipeline import MeetingInfo
+
+    garden = "Okay, it's seven o'clock. We have myself, Theo, Farida, Gus and Lena. I'll chair."
+    info = MeetingInfo(chair="Theo")
+    require_said_names([], info, garden)
+    assert info.chair == "[name?]"
+    info = MeetingInfo(chair="Marta")
+    require_said_names([], info, "Marta will chair. Theo, Farida and Gus are here.")
+    assert info.chair == "Marta"
+    # A chair typed for a speaker label, or a Speaker N label, is kept.
+    info = MeetingInfo(chair="Marta Lindqvist")
+    require_said_names([], info, "Marta Lindqvist: Let's start.", allowed=["Marta Lindqvist"])
+    assert info.chair == "Marta Lindqvist"
+    info = MeetingInfo(chair="Speaker 1")
+    require_said_names([], info, "Speaker 1: Let's start.")
+    assert info.chair == "Speaker 1"

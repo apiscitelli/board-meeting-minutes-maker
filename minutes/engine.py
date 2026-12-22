@@ -136,7 +136,10 @@ class LlamaServerEngine:
         cmd = [str(server_path(self.backend)), "-m", str(self.model_path),
                "--host", "127.0.0.1", "--port", str(self.port),
                "-c", str(self.context), "-np", "1",
-               "--jinja", "--no-webui", "--offline"]
+               "--jinja", "--no-webui", "--offline",
+               # The engine's extra prompt cache can use up to 8 GB of memory by default. The app
+               # sends one request at a time, so reusing the last prompt (always on) is enough.
+               "--cache-ram", "0"]
         if self.threads:
             cmd += ["-t", str(self.threads)]
         if self.backend == "cpu":

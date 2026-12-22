@@ -168,6 +168,21 @@ def name_said(name: str, transcript: str) -> bool:
     return False
 
 
+def chair_stated(name: str, transcript: str) -> bool:
+    """True if the transcript says this person chairs ("Marta will chair", "chaired by Marta",
+    "Marta, our chair"). Being named early is not enough: "I'll chair" doesn't say who "I" is."""
+    for word in _name_words(name):
+        w = re.escape(word)
+        if re.search(rf"\b{w}\b[^.?!]{{0,40}}?\b(?:will|'ll|is going to|is|has agreed to|agreed to)\s+"
+                     rf"(?:be\s+)?(?:chair(?:ing)?|the chair)\b"
+                     rf"|\bchair(?:ed)?\s+by\s+(?:\w+\s+)?{w}\b"
+                     rf"|\b{w}\b,?\s+(?:our|the|as)\s+chair\b"
+                     rf"|\b(?:our|the)\s+chair,?\s+{w}\b"
+                     rf"|\bchair,\s+{w}\b", transcript):
+            return True
+    return False
+
+
 def require_said_names(sections, info, transcript: str, allowed: list[str] | None = None,
                        listed: list[str] | None = None) -> int:
     """For transcripts that don't say who is speaking: keep a mover, seconder, action-item owner,
@@ -200,6 +215,12 @@ def require_said_names(sections, info, transcript: str, allowed: list[str] | Non
         return NAME_UNKNOWN
 
     info.chair, info.recorder = keep(info.chair), keep(info.recorder)
+    # Without speaker names the model tends to pick whoever is named first as the chair.
+    if (info.chair != NAME_UNKNOWN and not numbered_speaker(info.chair)
+            and not any(_same_person(info.chair, a) for a in allowed or [])
+            and not chair_stated(info.chair, transcript)):
+        info.chair = NAME_UNKNOWN
+        replaced += 1
     for section in sections:
         for motion in section.motions:
             motion.moved_by, motion.seconded_by = keep(motion.moved_by), keep(motion.seconded_by)

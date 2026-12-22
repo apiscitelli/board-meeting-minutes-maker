@@ -44,6 +44,7 @@ def test_engine_starts_on_localhost_with_a_private_key_and_stops(fake_engine):
         args = json.loads(args_file.read_text().splitlines()[-1])
         assert args[args.index("--host") + 1] == "127.0.0.1"
         assert "--device" in args and "--jinja" in args and "--no-webui" in args
+        assert args[args.index("--cache-ram") + 1] == "0"  # no extra gigabytes of prompt cache
         assert eng.api_key not in " ".join(args)  # the key is not on the command line
         assert eng.client().chat("s", "u", max_tokens=5) == "xxxxx"
         with pytest.raises(EngineError, match="401"):
