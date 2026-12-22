@@ -14,6 +14,10 @@ CHECKING_NOTE = ("Please check attendance, motions, votes and names before circu
                  "[name?] means the transcript didn't say who it was. "
                  "The minutes are a draft until the board approves them.")
 
+# Added to the "Minutes ready" message when an in-camera session was found (spec section 8).
+IN_CAMERA_WARNING = ("This meeting had an in-camera (confidential) part. Your transcript and recording hold that "
+                     "discussion word for word: keep them private and don't send them out with the open minutes.")
+
 # The "Have a recording?" window (spec section 1). A test checks the links and the
 # "only a suggestion" line are here. Each paragraph is a list of (text, style) pieces:
 # style is "" for plain text, "bold", or a web address to show as a link.

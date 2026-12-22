@@ -135,7 +135,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `minutes_app.py`, `minutes/messages.py`, `tests/test_app_transcript_options.py`
   - Depends on: T7a
 
-- [ ] **T7c: Done message: in-camera warning** (S)
+- [x] **T7c: Done message: in-camera warning** (S)
   - Acceptance:
     - `generate_minutes` reports whether an in-camera session was found.
     - The "Minutes ready" message adds the spec's warning only then.

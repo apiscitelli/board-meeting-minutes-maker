@@ -207,3 +207,26 @@ def test_have_a_recording_window_has_the_links_and_opens_the_web_only_on_click(a
     find(win, "Full privacy steps (website)").invoke()
     assert opened[-1] == RECORDINGS_URL
     assert RECORDINGS_URL.startswith("https://apiscitelli.github.io/board-meeting-minutes-maker/")
+
+
+@pytest.mark.parametrize("had_in_camera", [True, False])
+def test_minutes_ready_warns_about_the_transcript_only_after_an_in_camera_part(app, monkeypatch, tmp_path,
+                                                                                   had_in_camera):
+    import time
+
+    import minutes_app
+    from minutes import messages
+    shown = []
+    monkeypatch.setattr(minutes_app.messagebox, "askyesno", lambda title, text, **k: shown.append(text) or False)
+    monkeypatch.setattr(app, "_tell_done", lambda *a: None)
+    app.run_id = 7
+    app.active_client = object()
+    app.run_started = time.monotonic()
+    app.run_setup = 0.0
+    app.run_words = 0
+    app.run_model = "test model"
+    app.messages.put((7, "done", str(tmp_path / "Minutes - x.docx"), "", had_in_camera))
+    app._poll()
+    assert len(shown) == 1
+    assert (messages.IN_CAMERA_WARNING in shown[0]) is had_in_camera
+    assert messages.CHECKING_NOTE in shown[0]

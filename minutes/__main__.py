@@ -84,6 +84,8 @@ def main(argv=None) -> int:
     confidential = write_in_camera_docx(minutes, in_camera_path(output))
     if confidential:
         print(f"Saved the in-camera minutes (confidential): {confidential}")
+    if minutes.had_in_camera:
+        print(messages.IN_CAMERA_WARNING)
     print(messages.CHECKING_NOTE)
     return 0
 

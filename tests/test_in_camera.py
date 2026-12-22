@@ -406,3 +406,13 @@ def test_spoken_numbers_that_are_not_times():
     for line in ["Wen: It's two hundred dollars for the afternoon.", "Al: That's ten people.",
                  "Al: We are at twelve members now."]:
         assert _time_near([line], 0) == ""
+
+
+def test_minutes_say_whether_an_in_camera_session_was_found():
+    for level in ("normal", "brief"):
+        minutes = generate_minutes(FakeClient(), TRANSCRIPT, None, Settings(in_camera=level))
+        assert minutes.had_in_camera is True
+    open_only = "\n".join(line for line in TRANSCRIPT.splitlines()
+                          if "camera" not in line.lower() and "open session" not in line.lower())
+    minutes = generate_minutes(FakeClient(), open_only, None, Settings())
+    assert minutes.had_in_camera is False

@@ -998,7 +998,7 @@ class App:
             applog.info(f"Minutes: made from about {len(transcript.split()):,} words"
                         f"{' with an agenda' if agenda else ''}; {len(minutes.sections)} headings"
                         f"{'; separate in-camera document' if confidential else ''}")
-            post(("done", str(path), str(confidential or "")))
+            post(("done", str(path), str(confidential or ""), minutes.had_in_camera))
         except (Cancelled, RequestAborted):
             applog.info("Minutes: cancelled")
             post(("error", None))
@@ -1061,8 +1061,9 @@ class App:
                     if len(message) > 2 and message[2]:
                         extra = (f"\n\nThe in-camera minutes are in a separate, confidential document:\n"
                                  f"{message[2]}")
+                    warning = f"\n\n{messages.IN_CAMERA_WARNING}" if len(message) > 3 and message[3] else ""
                     if messagebox.askyesno("Minutes ready",
-                                           f"The draft minutes were saved to:\n{message[1]}{extra}\n\n"
+                                           f"The draft minutes were saved to:\n{message[1]}{extra}{warning}\n\n"
                                            f"{CHECKING_NOTE}\n\nOpen them now?"):
                         _open_file(message[1])
                         if extra:

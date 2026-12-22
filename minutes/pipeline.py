@@ -120,6 +120,9 @@ class Minutes:
     # The board never clearly returned to open session, so the meeting ended in camera: the regular
     # minutes get no Adjournment item of their own (it is in the in-camera write-up).
     ended_in_camera: bool = False
+    # An in-camera session was found in the transcript (whatever the in-camera setting): the
+    # "Minutes ready" message warns that the transcript holds that discussion word for word.
+    had_in_camera: bool = False
 
     def all_action_items(self) -> list[ActionItem]:
         return [a for s in self.sections for a in s.action_items]
@@ -428,6 +431,7 @@ def generate_minutes(
         model=getattr(client, "model", ""),
         in_camera_sections=in_camera_sections,
         ended_in_camera=ended_in_camera,
+        had_in_camera=bool(detection.sessions),
     )
 
 
