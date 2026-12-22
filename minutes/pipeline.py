@@ -99,6 +99,8 @@ class MeetingInfo:
     guests: list[str] = field(default_factory=list)
     # Present was not typed and the transcript doesn't name its speakers, so the list may be incomplete.
     present_to_confirm: bool = False
+    # "Speaker 1", "Speaker 2"... labels left unnamed in the transcript (noted under attendance).
+    unnamed_speakers: list[str] = field(default_factory=list)
     # Declared conflicts of interest, and whether the chair asked for declarations at all.
     conflicts: list[Conflict] = field(default_factory=list)
     conflicts_asked: bool = False
@@ -140,6 +142,8 @@ class Settings:
     unlabelled: bool | None = None
     # Who attended, typed for this meeting only (never saved). It sets Present and fixes spellings.
     attendees: list[str] = field(default_factory=list)
+    # Names typed for "Speaker 1", "Speaker 2"... ({"Speaker 1": "Maria Lopez"}), for this meeting only.
+    speaker_names: dict[str, str] = field(default_factory=dict)
 
 
 # ------------------------------------------------------------------ pipeline
@@ -157,6 +161,7 @@ def generate_minutes(
         if cancel is not None and cancel.is_set():
             raise Cancelled()
 
+    transcript = name_speakers(transcript, settings.speaker_names)
     kind = transcripts.label_kind(transcript)
     unlabelled = kind == "none" if settings.unlabelled is None else settings.unlabelled
     # Names are used only when said aloud if nobody is named as a speaker: no labels at all, or
@@ -287,6 +292,8 @@ def generate_minutes(
         _use_attendees(info, attendees, speakers)
     elif names_said_only:
         info.present_to_confirm = True
+    info.present = [p for p in info.present if not checks.is_generic(p)]  # "Speaker 2" is never an attendee
+    info.unnamed_speakers = [row["label"] for row in speaker_label_summary(transcript)]
     if agenda_date:
         info.date = agenda_date  # the agenda's date beats one guessed from a transcript title
 
@@ -410,6 +417,40 @@ def generate_minutes(
         in_camera_sections=in_camera_sections,
         ended_in_camera=ended_in_camera,
     )
+
+
+_SPEAKER_LABEL = re.compile(r"^(\s*)(speaker\s*\d+)(\s*:)", re.I | re.M)
+
+
+def name_speakers(transcript: str, speaker_names: dict[str, str]) -> str:
+    """Replace each "Speaker N:" label that has a typed name. A blank name keeps the label."""
+    typed = {checks.numbered_speaker(k): v.strip() for k, v in (speaker_names or {}).items()
+             if checks.numbered_speaker(k) and v and v.strip()}
+    if not typed:
+        return transcript
+    return _SPEAKER_LABEL.sub(lambda m: m.group(1) + typed.get(checks.numbered_speaker(m.group(2)), m.group(2))
+                              + m.group(3), transcript)
+
+
+def speaker_label_summary(transcript: str) -> list[dict]:
+    """For each "Speaker N" label, in the order they first speak: how often they spoke, the first
+    words of their first line (to help recognise them), and a name the transcript suggests
+    ("Thanks, Sam." right after they spoke), or ''. Transcript options shows this (T7a)."""
+    _, suggested = checks.resolve_speaker_labels(transcript)
+    suggested = {checks.numbered_speaker(k): v for k, v in suggested.items() if checks.numbered_speaker(k)}
+    rows: dict[str, dict] = {}
+    for line in transcript.splitlines():
+        m = _SPEAKER_LABEL.match(line)
+        if not m:
+            continue
+        label = checks.numbered_speaker(m.group(2))
+        row = rows.setdefault(label, {"label": label, "turns": 0, "first_words": "",
+                                      "suggested": suggested.get(label, "")})
+        row["turns"] += 1
+        if not row["first_words"]:
+            words = line[m.end():].split()
+            row["first_words"] = " ".join(words[:8]) + (" ..." if len(words) > 8 else "")
+    return list(rows.values())
 
 
 def _use_attendees(info: MeetingInfo, attendees: list[str], speakers: list[str]) -> None:

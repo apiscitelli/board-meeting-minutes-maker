@@ -107,7 +107,8 @@ def test_speaker_labels_alone_do_not_count_as_names():
             "members by Friday?\nSpeaker 3: Omar, can you send the budget to the members by Friday? Yes.\n")
     client = ScriptedClient(motions=[("That the budget be approved.", "Speaker 2", "Priya Shah")])
     motion = _motion(_minutes(client, text), "budget")
-    assert (motion.moved_by, motion.seconded_by) == (NAME_UNKNOWN, NAME_UNKNOWN)
+    # "Speaker 2" is kept where the transcript shows them moving it (T6); the invented seconder is not.
+    assert (motion.moved_by, motion.seconded_by) == ("Speaker 2", NAME_UNKNOWN)
     assert prompts.NAMES_SAID_ONLY_NOTE in client.users[0]
 
 

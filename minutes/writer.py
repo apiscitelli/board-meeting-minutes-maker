@@ -128,6 +128,9 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
         present = f"{present} {TBC}".strip()
     _labelled(doc, "Present", present or TBC)
     _labelled(doc, "Regrets", ", ".join(info.regrets) or "None recorded")
+    if info.unnamed_speakers:
+        p = doc.add_paragraph(f"Some speakers were not named in the transcript ({speaker_range(info.unnamed_speakers)}).")
+        p.paragraph_format.space_after = Pt(2)
     if info.guests:
         _labelled(doc, "Also present", ", ".join(info.guests))
     _labelled(doc, "Chair", info.chair or TBC)
@@ -262,6 +265,18 @@ def _add_text(paragraph, text: str, bold: bool = False):
         if part.startswith("[") and part.endswith("]"):
             run.font.highlight_color = WD_COLOR_INDEX.YELLOW
     return paragraph
+
+
+def speaker_range(labels: list[str]) -> str:
+    """["Speaker 1", "Speaker 2", "Speaker 3"] -> "Speaker 1–3"; ["Speaker 1", "Speaker 3"] -> "Speaker 1 and 3"."""
+    numbers = sorted({int(n) for label in labels for n in re.findall(r"\d+", label)})
+    if not numbers:
+        return ""
+    if len(numbers) > 1 and numbers == list(range(numbers[0], numbers[-1] + 1)):
+        return f"Speaker {numbers[0]}–{numbers[-1]}"
+    if len(numbers) == 1:
+        return f"Speaker {numbers[0]}"
+    return "Speaker " + ", ".join(map(str, numbers[:-1])) + f" and {numbers[-1]}"
 
 
 def _labelled(doc: Document, label: str, value: str) -> None:

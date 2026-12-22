@@ -99,7 +99,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `minutes/pipeline.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/writer.py`, `minutes/__main__.py`, `tools/baseline.py`, `tests/test_attendees.py`, `tests/test_baseline.py`
   - Depends on: T1
 
-- [ ] **T6: "Speaker 1" naming, and unnamed speakers kept as "Speaker N"** (S)
+- [x] **T6: "Speaker 1" naming, and unnamed speakers kept as "Speaker N"** (S)
   - Acceptance:
     - `Settings.speaker_names` is applied as a label replacement before `resolve_speaker_labels`.
     - `pipeline.speaker_label_summary(transcript)` returns, for each `Speaker N`: how often it spoke, the first words of its first line, and the suggested name from `resolve_speaker_labels`. The app (T7a) uses it.

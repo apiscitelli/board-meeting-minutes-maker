@@ -46,6 +46,15 @@ _ROLE_WORDS = {
 _THANKS = re.compile(r"^\s*(?i:thanks|thank you|okay,? thanks|great,? thanks),?\s+([A-Z][a-z'’\-]+)\b(?!,?\s+(?:and|&)\b)")
 
 
+_NUMBERED = re.compile(r"^\s*speaker\s*(\d+)\s*$", re.I)
+
+
+def numbered_speaker(value: str) -> str:
+    """'speaker 2' or 'SPEAKER2' -> 'Speaker 2'; '' for anything else (including 'Unknown Speaker')."""
+    m = _NUMBERED.match(value or "")
+    return f"Speaker {int(m.group(1))}" if m else ""
+
+
 def _label(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip()).title()
 
@@ -167,6 +176,9 @@ def require_said_names(sections, info, transcript: str) -> int:
             return value
         if value and name_said(value, transcript):
             return value
+        label = numbered_speaker(value)
+        if label and re.search(rf"^\s*{label}\s*:", transcript, re.I | re.M):
+            return label  # an unnamed speaker's label, from the transcript itself
         replaced += bool(value)
         return NAME_UNKNOWN
 
@@ -224,6 +236,8 @@ class _Lines:
                     names.append(own.group(1))
                 elif speaker and not is_generic(speaker):
                     names.append(speaker)
+                elif numbered_speaker(speaker):  # an unnamed "Speaker 2" is kept as such
+                    names.append(numbered_speaker(speaker))
         return names
 
     def anchors(self, motion_text: str) -> list[int]:
@@ -257,6 +271,9 @@ class _Lines:
         turns = self.near(motion_text)
         if turns is None:
             turns = range(len(self.texts))
+        label = numbered_speaker(name)
+        if label:
+            return any(numbered_speaker(c) == label for i in turns for c in self.credited(i, kind))
         return any(any(_word_in(w, c) for w in words) for i in turns for c in self.credited(i, kind))
 
     def find_mover(self, motion_text: str, not_name: str = "") -> tuple[str, int]:
@@ -305,7 +322,8 @@ class _Lines:
     def speaker_of(self, quote: str) -> str:
         """Who said these words, if one named speaker's turn contains them."""
         found = {self.speakers[i] for i, t in enumerate(self.texts)
-                 if self.speakers[i] and not is_generic(self.speakers[i]) and quote_supported(quote, t, 0.8)}
+                 if self.speakers[i] and (not is_generic(self.speakers[i]) or numbered_speaker(self.speakers[i]))
+                 and quote_supported(quote, t, 0.8)}
         return found.pop() if len(found) == 1 else ""
 
 
@@ -352,6 +370,8 @@ def _subject_stems(text: str) -> set[str]:
 def _same_person(a: str, b: str) -> bool:
     if not a or not b:
         return False
+    if numbered_speaker(a) or numbered_speaker(b):  # "Speaker 2" and "Speaker 3" are different people
+        return numbered_speaker(a) == numbered_speaker(b)
     wa, wb = {w.lower() for w in _name_words(a)}, {w.lower() for w in _name_words(b)}
     return bool(wa & wb)
 
@@ -846,6 +866,12 @@ def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
     def keep_motion_name(value: str, kind: str, motion_text: str) -> str:
         if not value:
             return value
+        label = numbered_speaker(value)
+        if label:  # an unnamed "Speaker 2" stays only where the transcript shows them moving/seconding it
+            if lines.supports_near(label, kind, motion_text):
+                return label
+            counts["names_removed"] += 1
+            return ""
         if is_generic(value) or not name_in_text(value, source) or not lines.supports_near(value, kind, motion_text):
             counts["names_removed"] += 1
             return ""
@@ -878,7 +904,11 @@ def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
                 setattr(motion, attr, value)
                 counts["figures_flagged"] += flagged
         for item in section.action_items:
-            item.owner = keep_name(item.owner)
+            if numbered_speaker(item.owner):  # "Speaker 2" only if those are their own words
+                label = numbered_speaker(item.owner)
+                item.owner = label if lines.speaker_of(item.quote) == label else ""
+                counts["names_removed"] += not item.owner
+            item.owner = keep_name(item.owner) if not numbered_speaker(item.owner) else item.owner
             if item.quote and _COMMITMENT.search(item.quote) and not _ASSIGNS.search(item.quote):
                 # "I'll bring that to the board" says who will do it, whatever name the model gave.
                 speaker = lines.speaker_of(item.quote)

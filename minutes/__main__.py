@@ -48,6 +48,8 @@ def main(argv=None) -> int:
                         help="Acronyms, separated by commas, optionally with meanings: \"MLS = Maplewood Literacy Society\"")
     parser.add_argument("--attendees", default="",
                         help="Who attended this meeting, separated by commas or semicolons: \"Maria Lopez, Omar Haddad\"")
+    parser.add_argument("--speaker", action="append", default=[], metavar="\"Speaker 1=Name\"",
+                        help="A name for an unnamed speaker label (can be given more than once)")
     names = parser.add_mutually_exclusive_group()
     names.add_argument("--unlabelled", action="store_true",
                        help="Treat the transcript as having no speaker labels (normally detected by itself)")
@@ -67,7 +69,8 @@ def main(argv=None) -> int:
                         acronyms=args.acronyms, in_camera=args.in_camera,
                         in_camera_separate=args.in_camera_separate,
                         unlabelled=True if args.unlabelled else (False if args.labelled else None),
-                        attendees=split_names(args.attendees))
+                        attendees=split_names(args.attendees),
+                        speaker_names=dict(pair.split("=", 1) for pair in args.speaker if "=" in pair))
     output = Path(args.output) if args.output else Path(args.transcript).with_name(
         f"Minutes - {Path(args.transcript).stem}.docx")
     engine = None
