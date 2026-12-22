@@ -144,14 +144,19 @@ def name_said(name: str, transcript: str) -> bool:
     words = _NAME_TOKEN.findall(re.sub(r"^\s*the\s+", "", name or "", flags=re.I))
     if not words or is_generic(name):
         return False
+    first, last = words[0].lower(), words[-1].lower()
+    close = lambda a, b: SequenceMatcher(None, a, b).ratio() >= 0.75  # noqa: E731
+    if len(words) < 2:
+        # One word must be said as a name: capitalised ("a grace period" is not Grace). A close
+        # spelling ("Marie" for "Maria") counts only mid-sentence, where a capital means a name.
+        if re.search(rf"(?<!\w){re.escape(words[0])}(?!\w)", transcript):
+            return True
+        mid_sentence = re.findall(r"(?<=[a-z,;]\s)[A-Z][\w'’\-]*", transcript)
+        from .names import close_spelling
+        return any(close_spelling(w, first) for w in mid_sentence)
     together = r"[\s,]+".join(re.escape(w) for w in words)
     if re.search(rf"(?<!\w){together}(?!\w)", transcript, re.I):
         return True
-    first, last = words[0].lower(), words[-1].lower()
-    close = lambda a, b: SequenceMatcher(None, a, b).ratio() >= 0.75  # noqa: E731
-    if len(words) < 2:  # "Marie" for "Maria": same first letter, similar spelling, a capitalised word
-        return any(w[0].lower() == first[0] and SequenceMatcher(None, w.lower(), first).ratio() >= 0.8
-                   for w in re.findall(r"\b[A-Z][\w'’\-]*", transcript))
     for run in _CAPITAL_RUN.finditer(transcript):
         said = run.group(0).split()
         for i in range(len(said) - len(words) + 1):
@@ -163,7 +168,7 @@ def name_said(name: str, transcript: str) -> bool:
     return False
 
 
-def require_said_names(sections, info, transcript: str) -> int:
+def require_said_names(sections, info, transcript: str, allowed: list[str] | None = None) -> int:
     """For transcripts that don't say who is speaking: keep a mover, seconder, action-item owner,
     chair or recorder only if that name is said in the transcript (never just in the agenda).
     Anything else, or blank, becomes [name?]. Returns how many names were replaced."""
@@ -174,7 +179,7 @@ def require_said_names(sections, info, transcript: str) -> int:
         value = (value or "").strip()
         if value == NAME_UNKNOWN:
             return value
-        if value and name_said(value, transcript):
+        if value and (name_said(value, transcript) or any(_same_person(value, a) for a in allowed or [])):
             return value
         label = numbered_speaker(value)
         if label and re.search(rf"^\s*{label}\s*:", transcript, re.I | re.M):
@@ -225,10 +230,14 @@ class _Lines:
         for sentence in re.split(r"(?<=[.!?])\s+", text):
             if sentence.rstrip().endswith("?"):
                 continue
+            named_here = False
             for m in named.finditer(sentence):
                 found = next(g for g in m.groups() if g)
                 if found.split()[0].lower() not in _NOT_NAMES and _name_words(found):
                     names.append(found)
+                    named_here = True
+            if named_here:
+                continue  # "Seconded by Omar Haddad" credits Omar, not the person announcing it
             if first_person.search(sentence):
                 speaker = self.speakers[i]
                 own = _SELF_NAME.search(text.strip()) if len(text.split()) <= 12 else None
@@ -336,7 +345,7 @@ _NAME = r"([A-Z][a-z'’\-]+(?:\s+[A-Z][a-z'’\-]+)?)"
 _NAMED_MOVE = re.compile(rf"\b(?i:moved by)\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?(?:moves|moved)\b(?!\s+by\s+[A-Z])")
 _NAMED_SECOND = re.compile(rf"\b(?i:seconded(?:\s+by)?),?\s+{_NAME}|\b{_NAME}\s+(?:has\s+)?seconded\b(?!,?\s+(?:by\s+)?[A-Z])|"
                            rf"^\W*(?i:second),\s+{_NAME}")
-_NOT_NAMES = {"so", "it", "its", "that", "this", "we", "he", "she", "they", "okay", "ok", "yes", "yeah", "and",
+_NOT_NAMES = {"thank", "thanks", "great", "sorry", "perfect", "good", "excellent", "wonderful", "sure", "so", "it", "its", "that", "this", "we", "he", "she", "they", "okay", "ok", "yes", "yeah", "and",
               "but", "then", "who", "motion", "moved", "seconded", "second", "already", "also", "just", "has",
               "have", "all", "everyone", "someone", "somebody", "nobody", "chair", "member", "director",
               # "That's moved by Maria Lopez": contractions are never the mover.

@@ -142,44 +142,62 @@ def _login_match(word: str, full_names: list[str]) -> str | None:
     return hits[0] if len(set(hits)) == 1 else None
 
 
+_GROUP_WORDS = {"committee", "board", "council", "staff", "team", "office", "members", "everyone", "group"}
+
+
+def _skeleton(word: str) -> str:
+    """The consonants of a name as they sound: 'Marie'/'Maria' -> 'mr', 'Jon'/'John' -> 'jn',
+    'Lopes'/'Lopez' -> 'lps'. 'Marta' -> 'mrt' stays different."""
+    w = word.lower().replace("ph", "f").replace("z", "s").replace("c", "k").replace("q", "k")
+    w = re.sub(r"[aeiouyh'’\-]", "", w)
+    return re.sub(r"(.)\1+", r"\1", w)
+
+
+def close_spelling(a: str, b: str) -> bool:
+    """Is one word a likely speech-recognition spelling of the other? The same word, or the same
+    consonant sounds and at least 80% alike (Marie/Maria, Jon/John, but not Marta/Maria)."""
+    a, b = a.lower(), b.lower()
+    return a == b or (bool(_skeleton(a)) and _skeleton(a) == _skeleton(b) and _similar(a, b) >= 0.8)
+
+
+def _unique(found: list[str]) -> str | None:
+    found = list(dict.fromkeys(found))
+    return found[0] if len(found) == 1 else None
+
+
 def match_one_word(word: str, listed: list[str]) -> str | None:
-    """The listed person a one-word name most likely is, allowing a close spelling ("Marie" for
-    Maria Lopez, "Jon" for John): same first letter, similar spelling, and exactly one match."""
+    """The listed person a one-word name most likely is: the only one with that first name or
+    surname, or else the only one with a close spelling of it ("Marie" for Maria Lopez, "Jon" for
+    John Park: same first letter, at least 80% alike)."""
     word = (word or "").strip()
     if not word or " " in word:
         return None
-    exact = match_known(word, listed)
-    if exact:
-        return exact
     lower = word.lower()
-    scored = []
-    for person in listed:
-        best = max((_similar(lower, part) for part in (_first(person), _last(person)) if part[0] == lower[0]),
-                   default=0.0)
-        if best >= 0.75:
-            scored.append((best, person))
-    if not scored:
-        return None
-    top = max(score for score, _ in scored)
-    winners = [person for score, person in scored if score == top]
-    return winners[0] if len(winners) == 1 else None
+    exact = [p for p in listed if p.lower() == lower] or [p for p in listed if lower in (_first(p), _last(p))]
+    if exact:
+        return _unique(exact)
+    return _unique([p for p in listed if any(close_spelling(lower, part) for part in (_first(p), _last(p)))])
 
 
 def to_listed(name: str, listed: list[str]) -> str:
     """A name in the minutes, spelled as in the typed Who attended list when it is clearly the
-    same person. Otherwise the name is returned unchanged."""
-    cleaned = clean_name(name or "") or ""
-    if not cleaned or not listed:
+    same person. Otherwise (including committees, and anyone the list could confuse with another
+    person, such as Mark Chen for Mary Chen) the name is returned unchanged."""
+    value = (name or "").strip()
+    if not value or not listed or value.startswith("["):
         return name
-    found = match_known(cleaned, listed)
-    if not found and len(cleaned.split()) == 1:
-        found = match_one_word(cleaned, listed)
-    if not found and len(cleaned.split()) >= 2:
-        # Both words a close spelling of one listed person's ("Marie Lopes" / "Maria Lopez").
-        close = [p for p in listed if len(p.split()) >= 2 and _similar(_first(p), cleaned.split()[0]) >= 0.75
-                 and _similar(_last(p), cleaned.split()[-1]) >= 0.75]
-        found = close[0] if len(close) == 1 else None
-    return found or name
+    if any(w.lower() in _GROUP_WORDS for w in value.split()):
+        return name
+    words = value.split()
+    if len(words) == 1:
+        return match_one_word(value, listed) or name
+    exact = [p for p in listed if p.lower() == value.lower()]
+    if exact:
+        return exact[0]
+    first, last = words[0].lower(), words[-1].lower()
+    close = [p for p in listed if len(p.split()) >= 2
+             and close_spelling(_first(p), first) and close_spelling(_last(p), last)]
+    return _unique(close) or name
 
 
 def canonical(name: str, known: list[str]) -> str:

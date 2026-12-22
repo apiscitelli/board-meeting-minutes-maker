@@ -185,3 +185,34 @@ def test_baseline_reads_each_meeting_s_attendees():
     assert meetings["garden_board.unlabelled"]["attendees"] == [
         "Marta Lindqvist", "Theo Brandt", "Farida Haddad", "Gus Okonkwo", "Lena Petrova"]
     assert not any(name.endswith(".attendees") for name in meetings)
+
+
+# ------------------------------------------------------------------ found in review
+@pytest.mark.parametrize("name, listed", [
+    ("Mark Chen", ["Mary Chen", "Omar Haddad"]),      # same surname and initial: a different person
+    ("Dan", ["Diane Smith"]),
+    ("Marta", ["Maria Lopez"]),
+    ("Jon Park", ["John Parker"]),
+    ("Finance Committee", ["Finance Wong"]),
+])
+def test_never_changed_into_a_different_person(name, listed):
+    assert names.to_listed(name, listed) == name
+
+
+def test_a_speaker_sharing_a_surname_stays_themselves():
+    text = LABELLED.replace("John Park", "Mark Chen")
+    minutes = _minutes(Client(chair="Maria Lopez", mover="Mark Chen", seconder="Omar Haddad", owner="Omar Haddad"),
+                       text, ["Maria Lopez", "Mary Chen", "Omar Haddad"])
+    assert minutes.sections[0].motions[0].moved_by == "Mark Chen"
+    assert "Mark Chen [to be confirmed]" in minutes.info.present and "Mary Chen" in minutes.info.present
+
+
+def test_a_common_word_is_not_a_name_said():
+    text = "Okay, let's call the meeting to order.\n\nThere is a grace period on the lease.\n\nCarried.\n"
+    minutes = _minutes(Client(chair="Grace", mover="", seconder="", owner=""), text, ["Grace Liu"])
+    assert minutes.info.chair == NAME_UNKNOWN
+
+
+def test_regrets_spelled_as_listed():
+    minutes = _minutes(Client(regrets=["Pria"]), UNLABELLED.replace("Priya sent", "Pria sent"), LISTED)
+    assert minutes.info.regrets == ["Priya Shah"] and "Priya Shah" not in minutes.info.present

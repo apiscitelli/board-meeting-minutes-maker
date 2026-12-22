@@ -163,3 +163,37 @@ def test_command_line_speaker_option(monkeypatch, tmp_path):
     with pytest.raises(SystemExit):
         main([str(path), "--speaker", "Speaker 1=Ana Reyes", "--speaker", "Speaker 2=Maria Lopez"])
     assert seen["names"] == {"Speaker 1": "Ana Reyes", "Speaker 2": "Maria Lopez"}
+
+
+# ------------------------------------------------------------------ found in review
+def test_naming_one_speaker_keeps_the_rule_for_the_others():
+    agenda = "1. Budget (Priya Shah)\n2. Adjournment"
+
+    class AgendaNames(Client):
+        def chat_json(self, system, user, schema):
+            reply = super().chat_json(system, user, schema)
+            if reply:
+                reply["meeting_info"]["chair"] = "Priya Shah"
+            return reply
+
+    minutes = generate_minutes(AgendaNames(owner="Priya Shah"), normalize_transcript(MEETING), agenda,
+                               Settings(speaker_names={"Speaker 1": "Maria Lopez"}))
+    assert minutes.info.chair == NAME_UNKNOWN
+    assert minutes.sections[0].action_items[0].owner in ("Speaker 2", NAME_UNKNOWN)
+
+
+def test_announcing_someone_else_s_motion_is_not_making_it():
+    lines = _Lines("Speaker 1: Seconded by Omar Haddad.\nMaria Lopez: Moved by Grace Liu.")
+    assert lines.credited(0, "second") == ["Omar Haddad"]
+    assert lines.credited(1, "move") == ["Grace Liu"]
+
+
+@pytest.mark.parametrize("line", ["Seconded, Thank you all.", "Second, Thanks.", "Seconded, Great."])
+def test_thanks_is_not_a_seconder(line):
+    assert _Lines(f"Maria Lopez: {line}").credited(0, "second") == ["Maria Lopez"]
+
+
+def test_unknown_speaker_is_never_kept():
+    text = MEETING.replace("Speaker 2: I move", "Unknown Speaker: I move")
+    motion = _minutes(Client(mover="Unknown Speaker"), text=text).sections[0].motions[0]
+    assert motion.moved_by in (NAME_UNKNOWN, "")

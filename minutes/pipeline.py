@@ -161,12 +161,17 @@ def generate_minutes(
         if cancel is not None and cancel.is_set():
             raise Cancelled()
 
+    kind_before = transcripts.label_kind(transcript)
+    typed_labels = {checks.numbered_speaker(k) for k, v in settings.speaker_names.items() if v.strip()}
     transcript = name_speakers(transcript, settings.speaker_names)
+    typed_names = [v.strip() for v in settings.speaker_names.values() if v.strip()]
     kind = transcripts.label_kind(transcript)
     unlabelled = kind == "none" if settings.unlabelled is None else settings.unlabelled
     # Names are used only when said aloud if nobody is named as a speaker: no labels at all, or
-    # only "Speaker 1", "Speaker 2"... (forcing --labelled turns this off).
-    names_said_only = unlabelled or (kind == "speakers" and settings.unlabelled is None)
+    # only "Speaker 1", "Speaker 2"... (forcing --labelled turns this off). Naming some of the
+    # speakers keeps the rule for the rest; naming them all makes it a labelled transcript.
+    all_typed = bool(typed_labels) and not speaker_label_summary(transcript)
+    names_said_only = unlabelled or (kind_before == "speakers" and settings.unlabelled is None and not all_typed)
     # Carried in this run's own copy of the settings, so every later step uses the same decision
     # (the caller's settings are not changed: the next meeting is decided afresh).
     settings = replace(settings, unlabelled=unlabelled)
@@ -361,11 +366,11 @@ def generate_minutes(
             progress(0.99, f"  Used the exact read-out wording for {exact} motion(s).")
     counts = checks.verify(sections + in_camera_sections, info, transcript, agenda or "", unlabelled=settings.unlabelled)
     if names_said_only:
-        unsaid = checks.require_said_names(sections + in_camera_sections, info, transcript)
+        unsaid = checks.require_said_names(sections + in_camera_sections, info, transcript, typed_names)
         if unsaid:
             progress(0.99, f"  Replaced {unsaid} name(s) that the transcript didn't say with {checks.NAME_UNKNOWN}.")
     if attendees:
-        _spell_as_listed(sections + in_camera_sections, info, attendees)
+        _spell_as_listed(sections + in_camera_sections, info, attendees, speakers)
     # Conflicts come from the open session only (in-camera parts are never sent to the model as open text).
     info.conflicts_asked = checks.conflicts_asked(open_transcript)
     dropped = checks.check_conflicts(info, open_transcript)
@@ -460,17 +465,22 @@ def _use_attendees(info: MeetingInfo, attendees: list[str], speakers: list[str])
     info.regrets = names.dedupe_names(regrets, attendees)
     present = [a for a in attendees if not _name_in(a, info.regrets)]
     for speaker in speakers:
-        if (not checks.is_generic(speaker) and names.to_listed(speaker, attendees) not in attendees
+        if (not checks.is_generic(speaker) and speaker not in attendees
+                and names.to_listed(speaker, attendees) not in attendees
                 and not _name_in(speaker, info.regrets) and not _name_in(speaker, info.guests)):
             present.append(f"{speaker} [to be confirmed]")
     info.present = present
     info.guests = [g for g in (names.to_listed(g, attendees) for g in info.guests) if g not in present]
 
 
-def _spell_as_listed(sections: list[Section], info: MeetingInfo, attendees: list[str]) -> None:
+def _spell_as_listed(sections: list[Section], info: MeetingInfo, attendees: list[str],
+                     speakers: list[str]) -> None:
     """Spell names as in the typed list when they are clearly the same person. Only spellings
-    change: a [name?] stays, so a typed name never stands in for one that wasn't said."""
-    fix = lambda name: names.to_listed(name, attendees) if name and not name.startswith("[") else name  # noqa: E731
+    change: a [name?] stays, so a typed name never stands in for one that wasn't said, and a
+    name the transcript gives as a speaker label is left as it is."""
+    labels = {s.lower() for s in speakers}
+    fix = lambda name: (names.to_listed(name, attendees)  # noqa: E731
+                        if name and not name.startswith("[") and name.lower() not in labels else name)
     info.chair, info.recorder = fix(info.chair), fix(info.recorder)
     for section in sections:
         for motion in section.motions:
