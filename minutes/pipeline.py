@@ -1124,6 +1124,24 @@ def _repeats(sentence: str, earlier: list[set[str]]) -> bool:
     return len(words) >= 3 and any(len(words & e) / len(words | e) >= 0.6 for e in earlier)
 
 
+def _paragraph_terms(text: str) -> set[str]:
+    return {w[:5] for w in _meaning_words(text)} | set(re.findall(r"\d[\d,:.]*\d|\d", text))
+
+
+def _drop_restated(paragraphs: list[str]) -> list[str]:
+    """Drop a paragraph whose words (stems and numbers) mostly appeared in the paragraphs before it:
+    the model sometimes writes the same summary two or three times in other words."""
+    kept: list[str] = []
+    seen: set[str] = set()
+    for paragraph in paragraphs:
+        terms = _paragraph_terms(paragraph)
+        if kept and terms and len(terms & seen) / len(terms) >= 0.35:
+            continue
+        kept.append(paragraph)
+        seen |= terms
+    return kept
+
+
 def tidy_summary(paragraphs: list[str], section: Section, source: set[str] | None = None) -> list[str]:
     """Remove padding from a section's discussion summary (any organization, any meeting):
     statements of what was not discussed, sentences that only repeat the heading or describe the
@@ -1168,6 +1186,7 @@ def tidy_summary(paragraphs: list[str], section: Section, source: set[str] | Non
             kept = kept[:3]
         if kept:
             out.append(" ".join(kept))
+    out = _drop_restated(out)
     if is_routine(section.title) and len(out) > 1:
         out = [" ".join(out)[:600]] if len(" ".join(out)) <= 600 else out[:1]
     return out
