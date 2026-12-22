@@ -406,6 +406,8 @@ def generate_minutes(
     if counts["names_removed"] or counts["figures_flagged"] or counts["date_removed"]:
         progress(0.99, f"  Left {counts['names_removed'] + counts['date_removed']} unsupported name(s) or date(s) "
                        f"as [to be confirmed]; marked {counts['figures_flagged']} figure(s) to check.")
+    if counts.get("times_removed"):
+        progress(0.99, f"  Left out {counts['times_removed']} meeting time(s) that nobody said in the transcript.")
     if settings.meeting_date.strip():
         info.date = settings.meeting_date.strip()
     if settings.location.strip():

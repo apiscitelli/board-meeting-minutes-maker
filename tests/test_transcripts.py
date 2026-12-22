@@ -107,3 +107,26 @@ def test_vibe_timestamped_text_keeps_its_words():
 def test_transcripts_without_timestamps_are_unchanged(path):
     raw = read_document(path)
     assert strip_timestamps(raw) == raw
+
+
+def test_meeting_times_nobody_said_are_left_out():
+    from minutes.checks import drop_unsaid_times, times_said
+    from minutes.pipeline import MeetingInfo
+
+    transcript = ("Marta: Okay, it's seven o'clock, let's get going.\n"
+                  "Gus: I move we adjourn.\nMarta: Thank you, Gus. We're adjourned at seven twenty.")
+    assert times_said(transcript) == {"7:00", "7:20"}
+    info = MeetingInfo(called_to_order_time="7:00 p.m.", adjourned_time="7:22 p.m.")
+    assert drop_unsaid_times(info, transcript) == 1
+    assert (info.called_to_order_time, info.adjourned_time) == ("7:00 p.m.", "")
+    # Digits count, and so do 24-hour times for the same clock time.
+    info = MeetingInfo(called_to_order_time="19:05", adjourned_time="7:50")
+    assert drop_unsaid_times(info, "It's 7:05, let's start. ... Meeting adjourned at 7:50.") == 0
+    # Text that isn't a clock time is left alone.
+    info = MeetingInfo(adjourned_time="after the vote")
+    assert drop_unsaid_times(info, "We adjourned after the vote.") == 0
+
+
+def test_lets_get_going_starts_the_meeting():
+    from minutes.checks import _START
+    assert _START.search("Okay, it's seven o'clock, let's get going.")

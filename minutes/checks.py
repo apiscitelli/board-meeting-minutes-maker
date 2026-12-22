@@ -584,7 +584,7 @@ _RECORDER_SELF = re.compile(r"\bI(?:'?ll| will|'?m| am)\s+(?:also\s+)?(?:be\s+)?
                             r"(?:notes|minutes)\b", re.I)
 _RECORDER_OTHER = re.compile(rf"\b{_NAME}(?:,\s*(?:our|the)\s+[a-z ]+,)?\s+(?:is|will be)\s+(?:taking|recording|"
                              r"writing|doing|keeping)\s+(?:the\s+)?(?:notes|minutes)\b")
-_START = re.compile(r"\b(?:let'?s (?:start|begin|get started)|call (?:this|the) meeting to order|"
+_START = re.compile(r"\b(?:let'?s (?:start|begin|get started|get going|get underway)|call (?:this|the) meeting to order|"
                     r"call (?:this|the) [\w ]{0,40}? to order|(?:meeting|we) (?:is|are) (?:now )?(?:called )?to order)\b", re.I)
 _CLOCK_WORDS = ("twelve one two three four five six seven eight nine ten eleven").split()
 
@@ -617,6 +617,35 @@ def _spoken_time(text: str) -> str:
     if m:
         return f"{hours[m.group(1).lower()]}:00"
     return ""
+
+
+def _clock(value: str) -> str:
+    """'7:22 p.m.' -> '7:22'; '19:22' -> '7:22'; '' if there is no clock time."""
+    m = re.search(r"\b(\d{1,2}):(\d{2})\b", value or "")
+    return f"{int(m.group(1)) % 12 or 12}:{m.group(2)}" if m else ""
+
+
+def times_said(transcript: str) -> set[str]:
+    """Every clock time said in the transcript, in digits or words, as '7:20'."""
+    said = set()
+    for piece in re.split(r"(?<=[.!?,;])\s+|\n", transcript):
+        said.update(_clock(m.group(0)) for m in re.finditer(r"\b\d{1,2}:\d{2}\b", piece))
+        said.add(_clock(_spoken_time(piece)))
+    said.discard("")
+    return said
+
+
+def drop_unsaid_times(info, transcript: str) -> int:
+    """Clear a call-to-order or adjournment time that nobody said: the model sometimes writes a
+    nearby time (7:22 for "seven twenty"). A cleared time is left out of the minutes."""
+    said = times_said(transcript)
+    dropped = 0
+    for attr in ("called_to_order_time", "adjourned_time"):
+        value = getattr(info, attr, "")
+        if value and _clock(value) and _clock(value) not in said:
+            setattr(info, attr, "")
+            dropped += 1
+    return dropped
 
 
 def fill_recorder_and_start(info, lines: "_Lines") -> int:
@@ -859,7 +888,8 @@ def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
     """Apply all checks in place. Returns counts of what was changed, for logging.
 
     unlabelled: the transcript has no speaker labels (see transcripts.is_unlabelled)."""
-    counts = {"names_removed": 0, "figures_flagged": 0, "date_removed": 0, "present_removed": 0}
+    counts = {"names_removed": 0, "figures_flagged": 0, "date_removed": 0, "present_removed": 0,
+              "times_removed": 0}
     lines = _Lines(transcript, unlabelled)
     source = transcript + "\n" + (agenda_text or "")
     known = known_numbers(source)
@@ -938,6 +968,7 @@ def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
 
     info.chair = keep_name(info.chair)
     info.recorder = keep_name(info.recorder)
+    counts["times_removed"] += drop_unsaid_times(info, transcript)
     counts["filled"] += fill_recorder_and_start(info, lines)
     if info.date and not date_supported(info.date, source, known):
         info.date = ""
