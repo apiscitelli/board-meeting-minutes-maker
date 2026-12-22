@@ -1278,6 +1278,8 @@ class App:
             "The AI runs on this computer, not in the cloud. Your transcripts, agendas\n"
             "and minutes never leave it. No account, no tracking: the app collects and\n"
             "sends nothing. It goes online only once, to download the AI model.\n\n"
+            "Have a recording? Turn it into a transcript on your own computer (for example\n"
+            "with the free Vibe app), then load it here.\n\n"
             f"{COPYRIGHT}\n"
             "Built with the help of Claude (Anthropic's AI coding assistant), which wrote\n"
             "much of the code. Claude is not part of this app and never sees your meetings.\n\n"

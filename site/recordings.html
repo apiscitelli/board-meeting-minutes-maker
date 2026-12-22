@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turning a recording into a transcript, privately – Board Meeting Minutes Maker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><img src="logo.png" alt=""><h1>Turning a recording into a transcript, privately</h1></header>
+
+<p>Board Meeting Minutes Maker makes minutes from a <strong>transcript</strong> (the meeting's words as text).
+If you have a <strong>recording</strong> instead, from a phone or a handheld recorder, you first need to turn it into text.</p>
+
+<div class="promise"><strong>Do it on your own computer, with an app that works offline.</strong>
+Online transcription services upload your recording to someone else's servers, which breaks the
+promise this app makes.</div>
+
+<p><strong>One free option is Vibe.</strong> It is free and open source, and it turns recordings into text on your computer.</p>
+<ul>
+<li>Download page: <a href="https://thewh1teagle.github.io/vibe/">https://thewh1teagle.github.io/vibe/</a>
+(this address may change; if it doesn't work, go to the GitHub page)</li>
+<li>GitHub page (also has the downloads, under "Releases"):
+<a href="https://github.com/thewh1teagle/vibe">https://github.com/thewh1teagle/vibe</a></li>
+</ul>
+<p>Vibe is <strong>only a suggestion</strong>. It is made by someone else, not by us, and we can't control its
+updates or support it. Any transcription app that runs on your computer will work.</p>
+
+<p><em>These steps come from Vibe's published privacy policy and source code, not from an independent
+audit. Vibe's settings can change in later versions: check them again after Vibe updates.
+Last checked: 21 December 2026, Vibe 3.4.0 on Windows.</em></p>
+
+<h2>Step 1: Install Vibe safely</h2>
+<ul>
+<li>Download it only from the two links above. Never from download sites or lookalike pages.</li>
+<li>Windows may show a blue "Windows protected your PC" warning. This is common for free software from a
+single developer. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+</ul>
+
+<h2>Step 2: Download the speech model once</h2>
+<ul>
+<li>The first time Vibe opens, choose <strong>Whisper Large v3 Turbo</strong> (recommended, about 1.6 GB).
+This needs the internet and sends nothing about your meetings.</li>
+<li>After that, Vibe works with the internet off.</li>
+<li>Leave speaker detection off. (In our test it didn't add speaker names. If a transcript does say
+"Speaker 1", "Speaker 2", you can name them in Board Meeting Minutes Maker under
+<strong>Transcript options</strong>.)</li>
+</ul>
+
+<h2>Step 3: Turn these off in Vibe's Settings</h2>
+<p>If a setting has moved, search the Settings screen for its name. Vibe changes between versions, so you
+may see more or fewer settings than these.</p>
+<ol>
+<li><strong>Anonymous analytics</strong>: OFF (ignore the "Recommended" note). By default Vibe sends anonymous
+usage statistics. It says it never sends file names, audio or transcript text, but turning it off is safest.</li>
+<li><strong>Claude API key</strong>: leave it <strong>blank</strong>. Never use any summary or AI feature in Vibe
+(for example a <strong>Summarize</strong> button): it sends the whole transcript to an online AI. If you see
+boxes for an <strong>Ollama URL</strong> or <strong>Base URL</strong>, leave them blank too.</li>
+<li><strong>Allow phone recordings</strong>: OFF, and remove any paired phones (it sends audio from a phone over
+the internet).</li>
+<li><strong>Launch at startup</strong>: OFF. <strong>Keep running in the tray</strong>: OFF. If you see
+<strong>Meeting detection</strong>, <strong>Global Dictation</strong>, <strong>Beta updates</strong> or an API
+server setting, turn them off as well.</li>
+<li><strong>Download updates automatically</strong>: your choice. Updates send nothing about meetings but do
+contact GitHub, and skipping them means missing security fixes. Stricter option: turn it off and update by
+hand from the GitHub "Releases" page every few months.</li>
+<li><strong>Save projects</strong>: OFF, so Vibe doesn't keep its own copy of the recording and transcript.</li>
+</ol>
+
+<h2>Step 4: Don't use these Vibe features</h2>
+<ul>
+<li>Any option to transcribe <strong>from a web link</strong> (it downloads from the internet).</li>
+<li><strong>Report Issue</strong> (opens GitHub). If you report a problem, never attach real recordings or transcripts.</li>
+</ul>
+
+<h2>Step 5: Save the transcript the right way</h2>
+<ul>
+<li>Save as <strong>plain text (.txt)</strong>, with <strong>timestamps off</strong>. (Board Meeting Minutes Maker
+ignores timestamps anyway, but plain text gives the best minutes.)</li>
+<li>Save it in a folder that is <strong>not synced to the cloud</strong>. On many PCs, Documents, Desktop and
+Pictures sync to OneDrive automatically: look for the OneDrive cloud icon and choose a local-only folder,
+for example <code>C:\BoardMinutes</code>.</li>
+<li>Check where Vibe saves files, so no copies end up somewhere unexpected.</li>
+<li>Then open Board Meeting Minutes Maker and pick that .txt file as the transcript. Type <strong>who
+attended</strong> under <strong>Transcript options</strong>: it helps the app get names right.</li>
+<li>Vibe can mishear numbers, times and names (in our test, "seven forty" became "7:00-4:00-4:00").
+Check them in the draft minutes. Where the transcript doesn't say who moved a motion or took on a task,
+the minutes say <em>[name?]</em>.</li>
+</ul>
+
+<h2>Step 6: Protect the laptop</h2>
+<ul>
+<li>To remove everything Vibe has stored (including its speech model), Vibe's Settings has <strong>Reset Vibe</strong>.</li>
+<li>Vibe doesn't encrypt files. Make sure <strong>Device encryption</strong> or <strong>BitLocker</strong> is on
+(Settings → Privacy &amp; security → Device encryption, or search for "BitLocker"), and that the laptop has a
+password or PIN.</li>
+<li>When the minutes are approved, delete the recording and the transcript according to your organization's
+records policy. Take extra care with recordings of <strong>in-camera</strong> sessions: the recording and
+transcript hold that discussion word for word.</li>
+</ul>
+
+<h2>Step 7 (optional): the strongest option</h2>
+<ul>
+<li>Turn off Wi-Fi or unplug the network cable while transcribing, then turn it back on afterwards.</li>
+<li>Advanced users can block Vibe in Windows Defender Firewall after the model is downloaded. Updates and new
+model downloads then stop working until the rule is removed.</li>
+</ul>
+
+<h2>Step 8: Check it worked</h2>
+<ul>
+<li>In Vibe's Settings: Anonymous analytics off, no Claude API key, Allow phone recordings off, Save projects off.</li>
+<li>Transcribe a short test recording with the internet off, to prove it works offline.</li>
+</ul>
+
+<h2>Questions about Vibe</h2>
+<p>Questions about installing or using Vibe belong on
+<a href="https://github.com/thewh1teagle/vibe">Vibe's GitHub page</a>. Questions about making minutes belong
+<a href="https://github.com/apiscitelli/board-meeting-minutes-maker/issues">here</a>.</p>
+
+<footer><a href="index.html">Home</a> · <a href="privacy.html">Privacy policy</a>
+· <a href="https://github.com/apiscitelli/board-meeting-minutes-maker">Source code</a></footer>
+</body>
+</html>

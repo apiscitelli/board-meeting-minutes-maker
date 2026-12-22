@@ -12,12 +12,16 @@ Board discussions are often confidential: personnel matters, finances, legal adv
 It turns a meeting transcript into **formal non-profit board minutes** in Word (.docx).
 
 - **Input:** a transcript (.txt, .docx or .pdf, including the Microsoft Teams Word download, or a Zoom/Teams/Google Meet caption file, .vtt or .srt) and, optionally, the agenda (.txt, .docx or .pdf).
+- **Have a recording?** Turn it into a transcript on your own computer (for example with the free [Vibe](https://github.com/thewh1teagle/vibe) app), then load it here. The **Have a recording, not a transcript?** link in the app, and the [recordings page](https://apiscitelli.github.io/board-meeting-minutes-maker/recordings.html) on the website, explain how to do it privately. Vibe is only a suggestion: any transcription app that runs on your computer works. Online transcription services upload your recording, so avoid them.
+- **Transcript options (optional, for this meeting only):** type **Who attended** (full names, separated by commas or semicolons). If the transcript calls people "Speaker 1", "Speaker 2", you can say who each one is; the window shows how often each spoke and their first words. These are never saved: they're emptied once the minutes are saved. In a transcript that doesn't say who is speaking, a mover, seconder, owner, chair or recording secretary is named only when the transcript says the name out loud; otherwise the minutes say **[name?]**.
 - **Names and Acronyms (optional, under More options...):** type a name the transcript tends to get wrong (people, your organization, partners, places) in **Names** and press **Enter** (or click **Add**); it appears in the blue **Saved** line underneath. Do the same in **Acronyms**, with the meaning if you like (`MLS = Maplewood Literacy Society`). The model uses these spellings. Both lists are kept for all future meetings until you change them; they are stored only on your computer. Click **Edit list...** to see the whole list one per line, remove entries, or clear it.
 - **With an agenda:** the agenda items (including sub-items like 4.1, 4.2) become the headings, and everything discussed is filed under the right item. Items that weren't discussed are marked as such, and anything off-agenda goes under *Other Business*.
 - **Without an agenda:** the program picks out the topics and gives them formal headings (e.g. *Approval of the Agenda*, *Treasurer's Report*).
 - **Output:** a Word document with attendance (present, regrets, guests, chair, recording secretary, quorum), call to order, a short discussion summary per item, each **motion** (mover, seconder, CARRIED/DEFEATED, vote counts), action items, adjournment, a summary table of action items, and signature lines for approval.
 
-Anything the transcript doesn't make clear (e.g. who seconded a motion) is written as **[to be confirmed]** and highlighted in yellow, so you can fill it in before the minutes are approved.
+Anything the transcript doesn't make clear (e.g. who seconded a motion) is written as **[to be confirmed]** and highlighted in yellow, so you can fill it in before the minutes are approved. **[name?]** means the transcript didn't say who it was.
+
+If the meeting had an in-camera part, the **Minutes ready** message reminds you that the transcript and the recording hold that discussion word for word: keep them private and don't send them out with the open minutes.
 
 An action item where it isn't clear that anyone firmly took the task on (for example "maybe I'll look into it") is kept, not dropped, and marked **[confirm action item]** in yellow. Check it with the chair, then delete the mark or the item. Ideas that nobody took on ("we should…", "it would be good to…") are left out.
 
@@ -131,7 +135,7 @@ Tick **Put them in a separate, confidential document** to get a second Word file
 
 ## Tips for best results
 
-- Transcripts with **speaker names** (e.g. `Maria Lopez: I move that…`) give much better results: the program can tell who moved and seconded motions, and who was present.
+- Transcripts with **speaker names** (e.g. `Maria Lopez: I move that…`) give much better results: the program can tell who moved and seconded motions, and who was present. For a transcript without names (for example from a recording), type **Who attended** under **Transcript options**, and name "Speaker 1", "Speaker 2" there if the transcript uses them.
 - If the chair says the time ("we're starting at 7:03"), quorum, regrets and the adjournment time out loud, those will be picked up.
 - The minutes are always a **draft**: every page says *DRAFT – subject to approval* at the top. Review them, especially motions and names, before circulating, and remove the header (Insert → Header → Remove Header in Word) once they are approved.
 
