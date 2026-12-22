@@ -42,6 +42,8 @@ computer: nothing is uploaded, there is no account, and no meeting ever goes to 
 
 ### Description
 
+(Matches Partner Center as submitted 22 Dec 2026. Partner Center is the master copy.)
+
 Your meetings never leave your computer.
 
 Board Meeting Minutes Maker turns a meeting transcript into formal draft minutes, using an AI model
@@ -84,17 +86,17 @@ PRIVATE BY DESIGN
 - The app collects nothing. The only internet use is downloading the AI model once.
 - Free and open source.
 
+Always review AI-drafted minutes before approval. The app saves you the first draft; your board
+secretary stays in charge of the record.
+
 HOW IT WAS MADE
 Designed and tested by Anthony Piscitelli, with much of the code written by Claude, Anthropic's AI
 coding assistant. Claude is not part of the app and never sees your meetings: the AI that writes your
 minutes runs on your computer.
 
-Always review AI-drafted minutes before approval. The app saves you the first draft; your board
-secretary stays in charge of the record.
-
 ### What's new in this version
 
-**Version 1.1 (paste this into Partner Center; approved by Anthony 22 Dec 2026):**
+**Version 1.1.110.0 (approved by Anthony and submitted 22 Dec 2026):**
 
 - Better minutes from transcripts that don't say who is speaking, such as those made from a recording.
 - Transcript options: type who attended. If the transcript calls people "Speaker 1", "Speaker 2", you can say who they are. Used for this meeting only, never saved.
@@ -173,7 +175,10 @@ The Qwen3 4B model is by the Qwen team, under the Apache 2.0 licence.
   model from huggingface.co and tests the computer for about a minute), then drag
   the sample files from https://github.com/apiscitelli/board-meeting-minutes-maker/tree/main/examples
   into the window and click Generate minutes. Without a graphics card, the example takes about
-  5 to 15 minutes. To test a transcript made from a recording: examples/sample-recording.mp3 is a
-  made-up 2-minute meeting, and tests/fixtures/vibe/default.txt is its transcript from the free
-  offline Vibe app. Load that .txt, open Transcript options and type: Tom, Priya, James, Laura,
+  5 to 15 minutes.
+  To test a transcript made from a recording:
+  https://github.com/apiscitelli/board-meeting-minutes-maker/blob/main/examples/sample-recording.mp3 is
+  a made-up 2-minute meeting, and
+  https://github.com/apiscitelli/board-meeting-minutes-maker/blob/main/tests/fixtures/vibe/default.txt
+  is its transcript from the free offline Vibe app. Load that .txt, open Transcript options and type: Tom, Priya, James, Laura,
   Grace. The app itself never reads recordings."

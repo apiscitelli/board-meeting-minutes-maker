@@ -177,7 +177,7 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `docs/store-listing.md`, `tools/store_screenshots.py`, `examples/`
   - Depends on: T8
 
-- [ ] **T10: Version 1.1 and release** (S)
+- [x] **T10: Version 1.1 and release** (S)
   - Acceptance:
     - Version bumped to 1.1 in `minutes/__init__.py`. Store versions become `1.1.<run number>.0`; `docs/release.md` says so.
     - The spec is folded into `MVP_SPEC.md` (the "Recordings and speech-to-text" deferred item is updated: handled through an outside app), and the delta is marked implemented.
@@ -188,4 +188,4 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
 
 ### Checkpoint C: release
 - [ ] Every success criterion in the spec checked off.
-- [ ] Anthony uploads the package to Partner Center.
+- [x] Anthony uploads the package to Partner Center. (1.1.110.0, submitted 22 Dec 2026.)
