@@ -65,17 +65,24 @@ def test_rows_appear_only_for_speaker_n_transcripts(app, tmp_path):
     _open(app)
     boxes = app.options_speaker_boxes
     assert list(boxes) == ["Speaker 1", "Speaker 2", "Speaker 3"]
-    assert boxes["Speaker 2"].get() == "Sam"  # "Thanks, Sam." right after Speaker 2 spoke: a suggestion
+    # "Thanks, Sam." right after Speaker 2 spoke is only a hint: the box starts empty.
+    assert all(v.get() == "" for v in boxes.values())
+    frame = app.options_win.winfo_children()[0]
+    texts = [w.cget("text") for w in frame.winfo_children() if w.winfo_class() == "TLabel"]
+    assert any("maybe Sam?" in t for t in texts)
+    combos = [w for w in frame.winfo_children() if w.winfo_class() == "TCombobox"]
+    assert list(combos[1].cget("values")) == ["Sam"]  # the guess is first in Speaker 2's list
     app.options_close()
     app.root.update()
-
-    # Closing keeps the suggestion as the name (the user saw it and left it).
-    assert app.speaker_names == {"Speaker 2": "Sam"}
-    # With Who attended typed, the suggestion uses the full name from it.
-    app.speaker_names = {}
+    # Closing without choosing names nobody.
+    assert app.speaker_names == {}
+    # With Who attended typed, the hint uses the full name from it, still without filling the box.
     app.vars["attendees"].set("Maria Lopez, Sam Okafor")
     _open(app)
-    assert app.options_speaker_boxes["Speaker 2"].get() == "Sam Okafor"
+    assert app.options_speaker_boxes["Speaker 2"].get() == ""
+    frame = app.options_win.winfo_children()[0]
+    texts = [w.cget("text") for w in frame.winfo_children() if w.winfo_class() == "TLabel"]
+    assert any("maybe Sam Okafor?" in t for t in texts)
 
 
 def test_typed_names_go_to_the_settings_and_the_summary(app, tmp_path, monkeypatch):

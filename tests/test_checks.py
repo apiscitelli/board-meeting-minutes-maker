@@ -216,3 +216,12 @@ def test_first_person_quote_beats_the_models_owner():
                                  quote="I'll ask Dev to review the fence quote")]
     checks.verify([s], MeetingInfo(), MEETING + "Ana Ruiz: I'll ask Dev to review the fence quote.\n")
     assert s.action_items[0].owner == "Dev Shah"
+
+
+def test_a_thank_you_to_two_people_suggests_neither():
+    from minutes.checks import resolve_speaker_labels
+    text = ("Speaker 1: Could I have a mover?\nSpeaker 4: So moved.\nSpeaker 5: Seconded.\n"
+            "Speaker 1: Thanks Robert, thanks Nadia. Any discussion?\n"
+            "Speaker 2: Yes, I can hear you.\nSpeaker 1: Thanks, Sam. Next item.\n")
+    _, names = resolve_speaker_labels(text, suggest=True)
+    assert "Speaker 5" not in names and names.get("Speaker 2") == "Sam"

@@ -93,7 +93,10 @@ def resolve_speaker_labels(transcript: str, suggest: bool = False) -> tuple[str,
                     names.setdefault(label, set()).add(thanks.group(1))
             elif suggest and rows[j][0] is not None and _label(rows[j][0]) != label:
                 thanks = _THANKS.match(next_text)
-                if thanks and thanks.group(1).lower() not in _NOT_NAMES:
+                # "Thanks Robert, thanks Nadia." thanks two people: no clue which one just spoke.
+                first = re.split(r"[.?!]", next_text, maxsplit=1)[0]
+                several = len(re.findall(r"\b(?i:thanks?|thank you|and)\s*,?\s+[A-Z][a-z]+", first)) > 1
+                if thanks and not several and thanks.group(1).lower() not in _NOT_NAMES:
                     names.setdefault(label, set()).add(thanks.group(1))
             break
 

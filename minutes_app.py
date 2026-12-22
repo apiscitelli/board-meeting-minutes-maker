@@ -441,8 +441,9 @@ class App:
             ttk.Separator(frame).grid(row=3, column=0, columnspan=3, sticky="ew", pady=8)
             ttk.Label(frame, text="Who is who? (optional)", font=("TkDefaultFont", 10, "bold")).grid(
                 row=4, column=0, columnspan=3, sticky="w", **pad)
-            ttk.Label(frame, text="The transcript calls people \"Speaker 1\", \"Speaker 2\"... Type a name to use it "
-                                  "everywhere in the minutes.\nLeave a box blank to keep \"Speaker N\".",
+            ttk.Label(frame, text="The transcript calls people \"Speaker 1\", \"Speaker 2\"... Type or pick a name to use "
+                                  "it everywhere in the minutes.\nA \"maybe\" is only a guess from the transcript: check "
+                                  "it first. Leave a box blank to keep \"Speaker N\".",
                       foreground="#666").grid(row=5, column=0, columnspan=3, sticky="w", padx=8)
             listed = split_names(self.vars["attendees"].get())
             for i, row in enumerate(rows, start=6):
@@ -451,14 +452,21 @@ class App:
                 suggested = row.get("suggested", "")
                 if suggested and listed:
                     suggested = to_listed(suggested, listed)  # "Gus" -> "Gus Okonkwo" when the list says so
-                var = tk.StringVar(value=self.speaker_names.get(label, suggested))
+                # A guess from the transcript is only a hint: the box starts empty, so no name reaches the
+                # minutes unless the user picks or types it. The guess is first in the box's list.
+                var = tk.StringVar(value=self.speaker_names.get(label, ""))
                 boxes[label] = var
-                box = ttk.Combobox(frame, textvariable=var, values=listed, width=24)
+
+                def choices(guess=suggested):
+                    names = split_names(attendees.get("1.0", "end"))
+                    return ([guess] if guess and guess not in names else []) + names
+                box = ttk.Combobox(frame, textvariable=var, values=choices(), width=24)
                 box.grid(row=i, column=1, sticky="w", **pad)
-                box.bind("<Button-1>", lambda _e, b=box: b.configure(
-                    values=split_names(attendees.get("1.0", "end"))))
+                box.bind("<Button-1>", lambda _e, b=box, c=choices: b.configure(values=c()))
                 turns = row["turns"]
-                ttk.Label(frame, text=f"spoke {turns} time{'s' if turns != 1 else ''}: \u201c{row['first_words']}\u201d",
+                hint = f"   maybe {suggested}?" if suggested else ""
+                ttk.Label(frame, text=f"spoke {turns} time{'s' if turns != 1 else ''}: "
+                                      f"\u201c{row['first_words']}\u201d{hint}",
                           foreground="#555").grid(row=i, column=2, sticky="w", **pad)
             last = 6 + len(rows)
         else:
