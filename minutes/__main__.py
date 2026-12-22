@@ -7,22 +7,17 @@
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
 
 from . import messages
 from .engine import start_engine_for_tools
 from .llm_client import EngineError
+from .names import split_names
 from .pipeline import Settings, generate_minutes
 from .readers import ReadError, read_document
 from .transcripts import normalize_transcript
 from .writer import in_camera_path, write_docx, write_in_camera_docx
-
-
-def split_names(text: str) -> list[str]:
-    """Names typed with commas or semicolons between them."""
-    return [n.strip() for n in re.split(r"[,;]", text or "") if n.strip()]
 
 
 def main(argv=None) -> int:

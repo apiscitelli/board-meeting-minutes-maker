@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Transcript options: Who attended and "Speaker 1" names, for one meeting only.
+
+Skipped when there is no display (the Windows build machine has one)."""
+
+import json
+import os
+
+import pytest
+
+tk = pytest.importorskip("tkinter")
+
+SENTINEL = "Zebulon Quartermaine"  # a typed name that must never reach the log or a report
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEETING_MINUTES_DATA", str(tmp_path))
+    (tmp_path / "settings.json").write_text(json.dumps({"setup_done": True}))
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("no display")
+    import minutes_app
+    application = minutes_app.App(root)
+    root.update()
+    yield application
+    try:
+        root.destroy()
+    except tk.TclError:
+        pass
+    os.environ.pop("MEETING_MINUTES_DATA", None)
+
+
+def _transcript(tmp_path, name, text):
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+SPEAKERS = ("Speaker 1: Okay, it's seven, let's start. I'll chair.\n"
+            "Speaker 2: I move we approve the agenda.\n"
+            "Speaker 1: Thanks, Sam. Any seconder?\n"
+            "Speaker 3: Second.\n"
+            "Speaker 1: Carried.\n")
+NAMED = ("Maria Lopez: Okay, let's start.\nOmar Haddad: I move we approve the agenda.\n"
+         "Maria Lopez: Thank you. Seconder?\nGrace Liu: Second.\n")
+
+
+def _open(app):
+    app._transcript_options()
+    app.root.update()
+    return app.options_win
+
+
+def test_rows_appear_only_for_speaker_n_transcripts(app, tmp_path):
+    app._set_transcript(_transcript(tmp_path, "named.txt", NAMED))
+    win = _open(app)
+    assert app.options_speaker_boxes == {}
+    win.destroy()
+
+    app._set_transcript(_transcript(tmp_path, "speakers.txt", SPEAKERS))
+    _open(app)
+    boxes = app.options_speaker_boxes
+    assert list(boxes) == ["Speaker 1", "Speaker 2", "Speaker 3"]
+    assert boxes["Speaker 2"].get() == "Sam"  # "Thanks, Sam." right after Speaker 2 spoke: a suggestion
+    app.options_close()
+    app.root.update()
+
+    # Closing keeps the suggestion as the name (the user saw it and left it).
+    assert app.speaker_names == {"Speaker 2": "Sam"}
+    # With Who attended typed, the suggestion uses the full name from it.
+    app.speaker_names = {}
+    app.vars["attendees"].set("Maria Lopez, Sam Okafor")
+    _open(app)
+    assert app.options_speaker_boxes["Speaker 2"].get() == "Sam Okafor"
+
+
+def test_typed_names_go_to_the_settings_and_the_summary(app, tmp_path, monkeypatch):
+    import minutes_app
+    app._set_transcript(_transcript(tmp_path, "speakers.txt", SPEAKERS))
+    _open(app)
+    app.options_attendees.insert("1.0", f"Maria Lopez; {SENTINEL}, Grace Liu")
+    app.options_speaker_boxes["Speaker 1"].set("Maria Lopez")
+    app.options_speaker_boxes["Speaker 2"].set("")
+    app.options_close()
+    app.root.update()
+    assert app.vars["attendees"].get() == f"Maria Lopez, {SENTINEL}, Grace Liu"
+    assert app.speaker_names == {"Speaker 1": "Maria Lopez"}
+    assert app.options_summary.get() == "This meeting: 3 attendees, 1 speaker named"
+
+    captured = {}
+
+    class FakeThread:
+        def __init__(self, target=None, daemon=None, args=()):
+            captured["args"] = args
+
+        def start(self):
+            pass
+    monkeypatch.setattr(minutes_app.threading, "Thread", FakeThread)
+    monkeypatch.setattr(app, "_files_look_right", lambda path: True)
+    monkeypatch.setattr(app, "_ensure_model", lambda: True)
+    app._start()
+    settings = captured["args"][5]
+    assert settings.attendees == ["Maria Lopez", SENTINEL, "Grace Liu"]
+    assert settings.speaker_names == {"Speaker 1": "Maria Lopez"}
+
+    # Typed names never reach the app's log, the saved settings or the support report.
+    log_dir = tmp_path / "logs"
+    logged = "".join(p.read_text(encoding="utf-8", errors="replace") for p in log_dir.glob("*")) \
+        if log_dir.exists() else ""
+    assert SENTINEL not in logged
+    assert SENTINEL not in (tmp_path / "settings.json").read_text()
+    assert SENTINEL not in app._report_text()
+
+
+def test_options_are_emptied_after_the_minutes_are_saved_and_not_remembered(app, tmp_path):
+    import minutes_app
+    app._set_transcript(_transcript(tmp_path, "speakers.txt", SPEAKERS))
+    _open(app)
+    app.options_attendees.insert("1.0", SENTINEL)
+    app.options_speaker_boxes["Speaker 3"].set(SENTINEL)
+    app.options_close()
+    app.root.update()
+    app._save_settings()
+    assert SENTINEL not in (tmp_path / "settings.json").read_text()
+
+    app._clear_meeting_fields()
+    assert app.vars["attendees"].get() == ""
+    assert app.speaker_names == {}
+    assert app.options_summary.get() == "This meeting: None set."
+
+    saved = json.loads((tmp_path / "settings.json").read_text())
+    assert "attendees" not in saved and "speaker_names" not in saved
+    # A restart starts empty too.
+    root2 = tk.Tk()
+    try:
+        again = minutes_app.App(root2)
+        assert again.vars["attendees"].get() == "" and again.speaker_names == {}
+    finally:
+        root2.destroy()
+
+
+def test_a_different_transcript_forgets_the_speaker_names_but_not_who_attended(app, tmp_path):
+    app._set_transcript(_transcript(tmp_path, "speakers.txt", SPEAKERS))
+    _open(app)
+    app.options_attendees.insert("1.0", "Maria Lopez")
+    app.options_speaker_boxes["Speaker 1"].set("Maria Lopez")
+    app.options_close()
+    app.root.update()
+    assert app.speaker_names
+    app._set_transcript(_transcript(tmp_path, "other.txt", SPEAKERS))
+    assert app.speaker_names == {}
+    assert app.vars["attendees"].get() == "Maria Lopez"
+    assert app.options_summary.get() == "This meeting: 1 attendee"
+
+
+def test_the_folded_details_summary_mentions_this_meeting(app, tmp_path):
+    app.vars["show_details"].set(False)
+    app.vars["attendees"].set("Maria Lopez, Omar Haddad")
+    app._show_details_state()
+    assert "2 attendees" in app.details_summary.cget("text")

@@ -109,14 +109,14 @@ Draft: 21 Dec 2026, for Anthony's review. The built-in audio task list is archiv
   - Files: `minutes/pipeline.py`, `minutes/checks.py`, `minutes/names.py`, `minutes/writer.py`, `minutes/__main__.py`, `tests/test_speaker_names.py`
   - Depends on: T4, T5
 
-### Checkpoint A: show Anthony
-- [ ] For one made-up meeting: the minutes from the labelled transcript, the unlabelled one (with and without Who attended), and the Speaker N one (with and without names), side by side, plus a short score table against `vibe-before`.
-- [ ] Minutes from T0's real Vibe .txt.
-- [ ] Plain pass/fail lines for spec criteria 1–6.
+### Checkpoint A: show Anthony (shown 22 Dec 2026; Anthony: start Phase 2, chair as [name?] unless stated, cap the engine's memory cache)
+- [x] For one made-up meeting: the minutes from the labelled transcript, the unlabelled one (with and without Who attended), and the Speaker N one (with and without names), side by side, plus a short score table against `vibe-before`.
+- [x] Minutes from T0's real Vibe .txt.
+- [x] Plain pass/fail lines for spec criteria 1–6.
 
 ## Phase 2: The app
 
-- [ ] **T7a: Transcript options button and window** (S)
+- [x] **T7a: Transcript options button and window** (S)
   - Acceptance:
     - A **Transcript options...** button next to More options, with a summary ("5 attendees, 2 speakers named" or "None set").
     - The window has Who attended (comma/semicolon box with the helper note). When the picked transcript has `Speaker N` labels, it shows Who is who? rows (label, times spoken, first words, name box prefilled with suggestions; Who attended names offered in a dropdown).

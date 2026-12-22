@@ -86,6 +86,11 @@ def clean_name(label: str) -> str:
     return name[0].upper() + name[1:] if name else ""
 
 
+def split_names(text: str) -> list[str]:
+    """Names typed with commas or semicolons between them (Who attended)."""
+    return [n.strip() for n in re.split(r"[,;\n]", text or "") if n.strip()]
+
+
 def _first(name: str) -> str:
     return name.split()[0].lower()
 

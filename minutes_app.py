@@ -25,7 +25,8 @@ from minutes import model_files, paths
 from minutes.engine import BACKEND_LABELS, LlamaServerEngine, choose_backend
 from minutes.file_check import check_files
 from minutes.llm_client import EngineError, RequestAborted
-from minutes.pipeline import Cancelled, Settings, generate_minutes
+from minutes.names import split_names, to_listed
+from minutes.pipeline import Cancelled, Settings, generate_minutes, speaker_label_summary
 from minutes.readers import ReadError, read_document
 from minutes.transcripts import normalize_transcript
 from minutes import applog, incamera, messages, winsys
@@ -118,7 +119,10 @@ class App:
             "in_camera": tk.StringVar(value=incamera.LEVEL_LABELS["brief"]),
             "in_camera_separate": tk.BooleanVar(value=False),
             "show_details": tk.BooleanVar(value=False),  # the Meeting details box is unfolded
+            # Transcript options: for this meeting only, never saved, emptied after the minutes are saved.
+            "attendees": tk.StringVar(),
         }
+        self.speaker_names: dict[str, str] = {}  # "Speaker 2" -> a typed name, for this transcript only
         self.typed: dict[str, tk.StringVar] = {}
         self.added_now: dict[str, list[str]] = {}  # entries added since the More options window opened
         self.shown_lines: dict[str, tk.StringVar] = {}  # what is being typed into the names/acronyms boxes
@@ -254,6 +258,16 @@ class App:
         for key in ("terms", "acronyms", "in_camera", "in_camera_separate"):
             self.vars[key].trace_add("write", lambda *_: self._show_more_state())
         self._show_more_state()
+        # Who attended and who is "Speaker 1": for this meeting only.
+        options_row = ttk.Frame(details)
+        options_row.grid(row=6, column=0, columnspan=2, sticky="ew", padx=4, pady=(6, 0))
+        self.options_btn = ttk.Button(options_row, text="Transcript options...", command=self._transcript_options)
+        self.options_btn.pack(side="left")
+        self.options_summary = tk.StringVar()
+        ttk.Label(options_row, textvariable=self.options_summary, foreground="#666").pack(side="left", padx=(8, 0))
+        self.vars["attendees"].trace_add("write", lambda *_: self._show_options_state())
+        self.vars["transcript"].trace_add("write", lambda *_: self._transcript_changed())
+        self._show_options_state()
 
         buttons = ttk.Frame(main)
         buttons.pack(fill="x", pady=(14, 6))
@@ -351,6 +365,110 @@ class App:
             self._save_settings()
             win.destroy()
         ttk.Button(frame, text="Done", command=close).grid(row=11, column=1, sticky="e", pady=(12, 0))
+        win.protocol("WM_DELETE_WINDOW", close)
+        win.bind("<Escape>", lambda _e: close())
+
+    def _options_text(self) -> str:
+        """'5 attendees, 2 speakers named', or '' when nothing is set for this meeting."""
+        if not hasattr(self, "speaker_names"):
+            return ""
+        attendees = len(split_names(self.vars["attendees"].get()))
+        named = sum(1 for v in self.speaker_names.values() if v.strip())
+        parts = []
+        if attendees:
+            parts.append(f"{attendees} attendee{'s' if attendees != 1 else ''}")
+        if named:
+            parts.append(f"{named} speaker{'s' if named != 1 else ''} named")
+        return ", ".join(parts)
+
+    def _transcript_changed(self):
+        """Speaker names belong to one transcript: "Speaker 2" is someone else in another one."""
+        if self.speaker_names and self.vars["transcript"].get() != getattr(self, "names_transcript", None):
+            self.speaker_names = {}
+            self._show_options_state()
+
+    def _show_options_state(self):
+        if not hasattr(self, "options_summary"):
+            return
+        self.options_summary.set("This meeting: " + (self._options_text() or "None set."))
+        self._show_details_state()
+
+    def _speaker_rows(self) -> list[dict]:
+        """The transcript's "Speaker N" labels (empty if it has none or can't be read)."""
+        path = self.vars["transcript"].get().strip()
+        if not path or not Path(path).is_file():
+            return []
+        try:
+            return speaker_label_summary(normalize_transcript(read_document(path)))
+        except Exception:  # noqa: BLE001 - a file that can't be read is reported when Generate is clicked
+            return []
+
+    def _transcript_options(self):
+        """Who attended, and who is "Speaker 1": for this meeting only, never saved."""
+        if getattr(self, "options_win", None) is not None and self.options_win.winfo_exists():
+            self.options_win.lift()
+            return
+        pad = {"padx": 8, "pady": 4}
+        win = tk.Toplevel(self.root)
+        self.options_win = win
+        win.title("Transcript options")
+        make_modal(win, self.root)
+        win.geometry(f"+{self.root.winfo_rootx() + 40}+{max(self.root.winfo_rooty() - 20, 0)}")
+        frame = ttk.Frame(win, padding=12)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(1, weight=1)
+        ttk.Label(frame, text="For this meeting only. These are not remembered, and are emptied after the minutes "
+                              "are saved.", foreground="#666").grid(row=0, column=0, columnspan=3, sticky="w", **pad)
+        ttk.Label(frame, text="Who attended (optional):").grid(row=1, column=0, sticky="nw", **pad)
+        attendees = tk.Text(frame, height=3, width=56, wrap="word", font="TkDefaultFont")
+        attendees.insert("1.0", self.vars["attendees"].get())
+        attendees.grid(row=1, column=1, columnspan=2, sticky="ew", **pad)
+        ttk.Label(frame, text="Full names, separated by commas or semicolons: Maria Lopez, Omar Haddad.\n"
+                              "Today's attendance. For spellings to use at every meeting, use Names in More options.",
+                  foreground="#666").grid(row=2, column=1, columnspan=2, sticky="w", padx=8)
+        self.options_attendees = attendees
+
+        rows = self._speaker_rows()
+        boxes: dict[str, tk.StringVar] = {}
+        self.options_speaker_boxes = boxes
+        if rows:
+            ttk.Separator(frame).grid(row=3, column=0, columnspan=3, sticky="ew", pady=8)
+            ttk.Label(frame, text="Who is who? (optional)", font=("TkDefaultFont", 10, "bold")).grid(
+                row=4, column=0, columnspan=3, sticky="w", **pad)
+            ttk.Label(frame, text="The transcript calls people \"Speaker 1\", \"Speaker 2\"... Type a name to use it "
+                                  "everywhere in the minutes.\nLeave a box blank to keep \"Speaker N\".",
+                      foreground="#666").grid(row=5, column=0, columnspan=3, sticky="w", padx=8)
+            listed = split_names(self.vars["attendees"].get())
+            for i, row in enumerate(rows, start=6):
+                label = row["label"]
+                ttk.Label(frame, text=f"{label}:").grid(row=i, column=0, sticky="w", **pad)
+                suggested = row.get("suggested", "")
+                if suggested and listed:
+                    suggested = to_listed(suggested, listed)  # "Gus" -> "Gus Okonkwo" when the list says so
+                var = tk.StringVar(value=self.speaker_names.get(label, suggested))
+                boxes[label] = var
+                box = ttk.Combobox(frame, textvariable=var, values=listed, width=24)
+                box.grid(row=i, column=1, sticky="w", **pad)
+                box.bind("<Button-1>", lambda _e, b=box: b.configure(
+                    values=split_names(attendees.get("1.0", "end"))))
+                turns = row["turns"]
+                ttk.Label(frame, text=f"spoke {turns} time{'s' if turns != 1 else ''}: \u201c{row['first_words']}\u201d",
+                          foreground="#555").grid(row=i, column=2, sticky="w", **pad)
+            last = 6 + len(rows)
+        else:
+            ttk.Label(frame, text="If the transcript calls people \"Speaker 1\", \"Speaker 2\"..., you can name them "
+                                  "here once it is chosen.", foreground="#666").grid(
+                row=3, column=0, columnspan=3, sticky="w", padx=8, pady=(8, 0))
+            last = 4
+
+        def close():
+            self.vars["attendees"].set(", ".join(split_names(attendees.get("1.0", "end"))))
+            self.speaker_names = {k: v.get().strip() for k, v in boxes.items() if v.get().strip()}
+            self.names_transcript = self.vars["transcript"].get()
+            self._show_options_state()
+            win.destroy()
+        self.options_close = close
+        ttk.Button(frame, text="Done", command=close).grid(row=last, column=2, sticky="e", pady=(12, 0))
         win.protocol("WM_DELETE_WINDOW", close)
         win.bind("<Escape>", lambda _e: close())
 
@@ -482,6 +600,9 @@ class App:
         when = [v for v in (self.vars["date"].get().strip(), self.vars["location"].get().strip()) if v]
         parts = [org, self.vars["meeting_type"].get().strip() or "Meeting",
                  ", ".join(when) if when else "date and location from the transcript"]
+        this_meeting = self._options_text()
+        if this_meeting:
+            parts.append(this_meeting)
         self.details_summary.configure(text="   \u00B7   ".join(parts) + "      (click to change)")
         self.details_summary.pack(fill="x", padx=4)
 
@@ -755,6 +876,8 @@ class App:
             acronyms=self.vars["acronyms"].get(),
             in_camera=_in_camera_level(self.vars["in_camera"].get()),
             in_camera_separate=bool(self.vars["in_camera_separate"].get()),
+            attendees=split_names(self.vars["attendees"].get()),
+            speaker_names=dict(self.speaker_names),
         )
         # Each run gets its own cancel flag and client, so a cancelled run that is
         # still winding down cannot interfere with a new one.
@@ -1004,9 +1127,11 @@ class App:
     def _clear_meeting_fields(self):
         """After minutes are saved, empty everything specific to that meeting so the next
         one starts fresh. Organization name, meeting type and settings are kept."""
-        for key in ("transcript", "agenda", "output", "date", "location"):
+        for key in ("transcript", "agenda", "output", "date", "location", "attendees"):
             self.vars[key].set("")
+        self.speaker_names = {}
         self.output_chosen = False
+        self._show_options_state()
 
     def _list_row(self, parent, row: int, label: str, key: str, title: str, hint: str):
         """One saved list (names or acronyms): type an entry, press Enter or Add, and it is

@@ -59,11 +59,14 @@ def _label(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip()).title()
 
 
-def resolve_speaker_labels(transcript: str) -> tuple[str, dict[str, str]]:
+def resolve_speaker_labels(transcript: str, suggest: bool = False) -> tuple[str, dict[str, str]]:
     """Replace 'Speaker 3:' with that speaker's name, when the transcript makes it unambiguous.
 
     Clues: the speaker gives their own name in a short turn ("Seconded, Diane Roy."), or the next
     person to speak thanks them by name ("Thanks, Sam."). All clues for a label must agree.
+
+    suggest: also count thanks from another numbered speaker ("Speaker 1: Thanks, Sam."). Too loose to
+    apply on its own, but fine as a suggestion the user sees and can change (Transcript options).
     """
     rows = [(m.group(1), m.group(2)) if (m := _LABEL_LINE.match(line)) else (None, line)
             for line in transcript.splitlines()]
@@ -87,6 +90,10 @@ def resolve_speaker_labels(transcript: str) -> tuple[str, dict[str, str]]:
             if speaker and not _GENERIC.search(speaker.group(1)):
                 thanks = _THANKS.match(speaker.group(2))
                 if thanks and not _word_in(thanks.group(1), speaker.group(1)):
+                    names.setdefault(label, set()).add(thanks.group(1))
+            elif suggest and rows[j][0] is not None and _label(rows[j][0]) != label:
+                thanks = _THANKS.match(next_text)
+                if thanks and thanks.group(1).lower() not in _NOT_NAMES:
                     names.setdefault(label, set()).add(thanks.group(1))
             break
 

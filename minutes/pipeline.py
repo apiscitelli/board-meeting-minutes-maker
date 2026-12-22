@@ -448,7 +448,7 @@ def speaker_label_summary(transcript: str) -> list[dict]:
     """For each "Speaker N" label, in the order they first speak: how often they spoke, the first
     words of their first line (to help recognise them), and a name the transcript suggests
     ("Thanks, Sam." right after they spoke), or ''. Transcript options shows this (T7a)."""
-    _, suggested = checks.resolve_speaker_labels(transcript)
+    _, suggested = checks.resolve_speaker_labels(transcript, suggest=True)
     suggested = {checks.numbered_speaker(k): v for k, v in suggested.items() if checks.numbered_speaker(k)}
     rows: dict[str, dict] = {}
     for line in transcript.splitlines():
