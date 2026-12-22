@@ -69,15 +69,9 @@ def test_rows_appear_only_for_speaker_n_transcripts(app, tmp_path):
     assert all(v.get() == "" for v in boxes.values())
     frame = app.options_win.winfo_children()[0]
     texts = [w.cget("text") for w in frame.winfo_children() if w.winfo_class() == "TLabel"]
-    assert any("(guess)" in t and "can be wrong" in t for t in texts)
+    assert any("guesses based on the transcript" in t for t in texts)
     combos = [w for w in frame.winfo_children() if w.winfo_class() == "TCombobox"]
-    assert list(combos[1].cget("values")) == ["Sam (guess)"]  # the guess is first in Speaker 2's list
-    # Choosing it puts the name alone in the box.
-    combos[1].set("Sam (guess)")
-    combos[1].event_generate("<<ComboboxSelected>>")
-    app.root.update()
-    assert boxes["Speaker 2"].get() == "Sam"
-    boxes["Speaker 2"].set("")
+    assert list(combos[1].cget("values")) == ["Sam"]  # the guess is first in Speaker 2's list
     app.options_close()
     app.root.update()
     # Closing without choosing names nobody.
@@ -89,7 +83,7 @@ def test_rows_appear_only_for_speaker_n_transcripts(app, tmp_path):
     assert app.options_speaker_boxes["Speaker 2"].get() == ""
     frame = app.options_win.winfo_children()[0]
     combos = [w for w in frame.winfo_children() if w.winfo_class() == "TCombobox"]
-    assert list(combos[1].cget("values")) == ["Sam Okafor (guess)", "Maria Lopez"]
+    assert list(combos[1].cget("values")) == ["Sam Okafor", "Maria Lopez"]
 
 
 def test_typed_names_go_to_the_settings_and_the_summary(app, tmp_path, monkeypatch):

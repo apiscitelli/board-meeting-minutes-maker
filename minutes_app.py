@@ -98,9 +98,6 @@ class _Run:
         return client.activity() if client is not None else None
 
 
-# Marks a speaker name guessed from the transcript in the "Who is who?" lists.
-GUESS = " (guess)"
-
 
 class App:
     def __init__(self, root: tk.Tk):
@@ -446,9 +443,8 @@ class App:
             ttk.Label(frame, text="Who is who? (optional)", font=("TkDefaultFont", 10, "bold")).grid(
                 row=4, column=0, columnspan=3, sticky="w", **pad)
             ttk.Label(frame, text="The transcript calls people \"Speaker 1\", \"Speaker 2\"... Type or pick a name for each.\n"
-                                  "Names marked (guess) come from the transcript, for example \"Thanks, Helen\" right "
-                                  "after that speaker.\nGuesses can be wrong: check before choosing one. Leave a box "
-                                  "blank to keep \"Speaker N\".",
+                                  "The names in each list are guesses based on the transcript: check before choosing "
+                                  "one.\nLeave a box blank to keep \"Speaker N\".",
                       foreground="#666").grid(row=5, column=0, columnspan=3, sticky="w", padx=8)
             listed = split_names(self.vars["attendees"].get())
             for i, row in enumerate(rows, start=6):
@@ -464,11 +460,10 @@ class App:
 
                 def choices(guess=suggested):
                     names = split_names(attendees.get("1.0", "end"))
-                    return ([f"{guess}{GUESS}"] if guess else []) + [n for n in names if n != guess]
+                    return ([guess] if guess else []) + [n for n in names if n != guess]
                 box = ttk.Combobox(frame, textvariable=var, values=choices(), width=24)
                 box.grid(row=i, column=1, sticky="w", **pad)
                 box.bind("<Button-1>", lambda _e, b=box, c=choices: b.configure(values=c()))
-                box.bind("<<ComboboxSelected>>", lambda _e, v=var: v.set(v.get().removesuffix(GUESS)))
                 turns = row["turns"]
                 ttk.Label(frame, text=f"spoke {turns} time{'s' if turns != 1 else ''}: "
                                       f"\u201c{row['first_words']}\u201d",
@@ -485,8 +480,7 @@ class App:
 
         def close():
             self.vars["attendees"].set(", ".join(split_names(attendees.get("1.0", "end"))))
-            self.speaker_names = {k: v.get().removesuffix(GUESS).strip() for k, v in boxes.items()
-                                  if v.get().removesuffix(GUESS).strip()}
+            self.speaker_names = {k: v.get().strip() for k, v in boxes.items() if v.get().strip()}
             self.names_transcript = self.vars["transcript"].get()
             self._show_options_state()
             win.destroy()
