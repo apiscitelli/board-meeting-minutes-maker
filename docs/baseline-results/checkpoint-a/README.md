@@ -30,6 +30,25 @@ Fix: the app now stops a reply as soon as a long block repeats three times, keep
 (exact repeats dropped), and warns the user to check that part. The rerun on the fixed code scored
 61/68 (90%, `labelled-october-rerun-report.md`).
 
-## Transcripts without names
+## Transcripts without names, with the Who attended list (`variants-with-lists-before-fix-report.md`)
 
-Results to follow (with and without the Who attended lists).
+| Version | Before 1.1 (`vibe-before`) | With the list |
+|---|---|---|
+| No names, short pieces | 59% | 67% |
+| Speaker N labels | 60% | 68% |
+| No names, timestamps | 59% | 69% |
+
+Every one of the 21 versions scored the same or better. Spec criteria checked on these runs:
+1. Motions and action items found: 96% / 88% / 96% against 91% for labelled (one zoom_board.speakers run missed 2 of 7).
+2. No mover, seconder, owner, chair or recorder was a name the transcript didn't say (or the list didn't give).
+4. Every call-to-order and adjournment time came from what was said; no recording timestamp was used.
+5. With speaker names typed (garden_board), the names match the labelled minutes; "Speaker N" never in Present.
+
+Two problems found in these runs, both fixed afterwards (commits 3a2d30b, 17be055):
+- The AI wrote "7:22" for "seven twenty". A meeting time nobody said is now left out (replayed on all
+  saved runs: 4 wrong times removed, all 89 correct ones kept).
+- With the list, the AI copied full names from it ("Lena Petrova" where "Lena" was said) and the
+  [name?] rule removed them, losing the recorder and the action owners. A listed name now counts when
+  part of it is said. garden_board with the list: 61% -> 79% (no names), 68% -> 86% (Speaker N).
+
+All 21 versions are being run again on the fixed code, with and without the list.
