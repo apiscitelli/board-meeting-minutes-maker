@@ -76,7 +76,28 @@ def step1():
 
 def step2():
     app._toggle_details()
-    root.after(800, lambda: (grab(root, "2-details"), app._toggle_details(), root.after(300, step3)))
+    root.after(800, lambda: (grab(root, "2-details"), root.after(300, step2b)))
+
+
+def step2b():
+    """Transcript options, for a transcript that calls people "Speaker 1", "Speaker 2"."""
+    import re
+    labels: dict[str, str] = {}
+
+    def number(m):
+        return labels.setdefault(m.group(1), f"Speaker {len(labels) + 1}") + ":"
+    text = re.sub(r"^([A-Z][a-z]+(?: [A-Z][a-z'-]+)+):", number,
+                  (ROOT / "examples" / "sample_transcript.txt").read_text(encoding="utf-8"), flags=re.M)
+    speakers = FILES / "November board meeting transcript (speakers).txt"
+    speakers.write_text(text, encoding="utf-8")
+    app._set_transcript(str(speakers))
+    app.vars["attendees"].set(", ".join(labels))
+    app._transcript_options()
+    first = next(iter(labels))
+    app.options_speaker_boxes["Speaker 1"].set(first)
+    root.after(1000, lambda: (grab(app.options_win, "5-transcript-options"), app.options_close(),
+                              app._set_transcript(str(TRANSCRIPT)), app.vars["attendees"].set(""),
+                              app._toggle_details(), root.after(300, step3)))
 
 
 def step3():
