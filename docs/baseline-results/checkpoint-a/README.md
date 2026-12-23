@@ -51,4 +51,12 @@ Two problems found in these runs, both fixed afterwards (commits 3a2d30b, 17be05
   [name?] rule removed them, losing the recorder and the action owners. A listed name now counts when
   part of it is said. garden_board with the list: 61% -> 79% (no names), 68% -> 86% (Speaker N).
 
-All 21 versions are being run again on the fixed code, with and without the list.
+The full rerun of all 21 versions was not finished: the cloud machine stops background jobs when the
+session is idle, and Anthony chose (23 Dec 2026) not to keep a session busy for about 20 hours. The
+scores above are the last full measurement.
+
+Quick check after the summary fixes (commits 1c3bc13 and 959d67d, 23 Dec 2026), real AI:
+- board_october.speakers with the Who attended list: 62%; Present had all six full names.
+- seniors_sensitive (labelled, with agenda): 100%.
+- Anthony's 2-minute Vibe file with the list: Present correct; no invented names.
+- No item summary repeated itself in any of the three (it had in 6 of 20 later paragraphs before).
