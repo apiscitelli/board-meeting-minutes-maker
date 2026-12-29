@@ -925,6 +925,38 @@ def date_supported(date: str, source: str, known: set) -> bool:
     return False
 
 
+def drop_unsaid_year(due: str, quote: str) -> str:
+    """"January 2026" -> "January", unless the year was said with the task: models add a year to a
+    due date, and near the end of a year it is often the wrong one."""
+    said = known_numbers(quote or "")
+    return re.sub(r",?\s*\b(20\d\d)\b", lambda m: m.group(0) if int(m.group(1)) in said else "", due or "").strip()
+
+
+_VISITOR = re.compile(r"\b(?:guests?|staff|executive director|coordinator|manager|auditor|accountant|consultant|"
+                      r"presenter|visit\w*|joining us|observer)\b", re.I)
+
+
+def shown_as_guest(name: str, transcript: str) -> bool:
+    """True if a sentence that names this person says they are staff, a presenter or a visitor
+    ("Daniel is here as our executive director"). Two people in one sentence are read apart."""
+    for sentence in re.split(r"(?<=[.!?])\s+|\n|;|\band\b(?=\s+[A-Z]\S+(?: [A-Z]\S+)? (?:is|was|will|has)\b)", transcript):
+        said = re.sub(r"^\s*[^:\n]{1,60}?\s*:\s+", "", sentence)
+        if _VISITOR.search(said) and any(_word_in(w, said) for w in _name_words(name)):
+            return True
+    return False
+
+
+def is_organization(place: str, agenda_text: str, transcript: str) -> bool:
+    """True if a "location" is really the organization's name: the agenda's first line, or
+    "the November board meeting of the Riverside Community Food Network"."""
+    place = re.sub(r"^the\s+", "", (place or "").strip(" ."), flags=re.I)
+    if not place:
+        return False
+    title = next((line.strip(" .") for line in (agenda_text or "").splitlines() if line.strip()), "")
+    return title.lower() == place.lower() or bool(
+        re.search(rf"\b(?:meeting|board) of (?:the )?{re.escape(place)}\b", transcript, re.I))
+
+
 # ------------------------------------------------------------- main check
 def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
            unlabelled: bool = False) -> dict[str, int]:
@@ -997,6 +1029,7 @@ def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
                 if speaker and not _same_person(speaker, item.owner):
                     item.owner = speaker
                     counts["filled"] += 1
+            item.due = drop_unsaid_year(item.due, item.quote)
             for attr in ("task", "due"):
                 value, flagged = flag_figures(getattr(item, attr), known)
                 setattr(item, attr, value)

@@ -298,6 +298,8 @@ def generate_minutes(
         [n for n in info.regrets if not checks.is_generic(n) and checks.name_in_text(n, transcript)], speakers)
     info.guests = names.dedupe_names(
         [n for n in info.guests if not checks.is_generic(n) and checks.name_in_text(n, transcript)], speakers)
+    # Someone who spoke is a guest only if the transcript says so: models sometimes call the whole board guests.
+    info.guests = [g for g in info.guests if g not in speakers or checks.shown_as_guest(g, transcript)]
     info.present = [p for p in info.present
                     if not _name_in(p, info.regrets) and not _name_in(p, info.guests)]
     if attendees:
@@ -414,6 +416,8 @@ def generate_minutes(
         progress(0.99, f"  Left out {counts['times_removed']} meeting time(s) that nobody said in the transcript.")
     if settings.meeting_date.strip():
         info.date = settings.meeting_date.strip()
+    if checks.is_organization(info.location, agenda or "", transcript):
+        info.location = ""
     if settings.location.strip():
         info.location = settings.location.strip()
 
