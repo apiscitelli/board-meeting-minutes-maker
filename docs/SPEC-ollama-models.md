@@ -1,7 +1,19 @@
 # Spec Delta: Use a model already downloaded with Ollama (version 1.2)
 
 Status: approved by Anthony on 29 Dec 2026, with the three changes below. Plan steps 1 to 4 are built on a
-branch and tested with a fake engine only. Not yet tried: the real engine with a real Ollama model, or Windows.
+branch. Next: step 5, Anthony tries it on his PC.
+
+## Tried with real Ollama models (29 Dec 2026, Linux, engine b13304, processor only)
+
+| Model | Result of the app's short test |
+|---|---|
+| `llama3.2:latest`, `qwen3:4b-q4_K_M`, `qwen3.5:4b`, `gemma4:latest`, `mistral:latest` | accepted |
+| `qwen3:4b` | turned down: thinking only |
+| `gemma3:4b` | turned down: with Ollama's file, the engine can't hold replies to a fixed layout |
+
+With `llama3.2:latest`, the whole app was run from setup to a finished Word document for the sample meeting: no
+download, connections only to this computer (127.0.0.1), and Ollama's files unchanged. "Accepted" says
+nothing about the quality of the minutes; no Ollama model has been scored yet.
 
 ## Changes made at approval (29 Dec 2026)
 
