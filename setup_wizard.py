@@ -250,7 +250,9 @@ class SetupWizard:
             self.ollama_text.configure(text="Skips the download. Ollama doesn't need to be running, and its files "
                                             "are not changed.")
             self.ollama_box.pack(anchor="w", before=self.ollama_row)
-            self.ollama_list.selection_set(0)
+            in_use = [i for i, m in enumerate(self.ollama_found) if m.path == self.app.model.path]
+            self.ollama_list.selection_set(in_use[0] if in_use else 0)
+            self.ollama_list.see(in_use[0] if in_use else 0)
         else:
             self.ollama_text.configure(text=messages.OLLAMA_NONE_FOUND)
             self.ollama_box.pack_forget()
@@ -276,6 +278,7 @@ class SetupWizard:
         if system_check.model_too_big(model.size) and not messagebox.askyesno(
                 "This model may be too big", messages.ollama_too_big(model.size), icon="warning", parent=self.win):
             return
+        still_using = self.app.model.name if self.app.model.is_ready() else ""
         self.cancel = cancel = threading.Event()
         self._busy(True)
         self.test_step = f"Trying {model.name}..."
@@ -299,7 +302,7 @@ class SetupWizard:
                 self.messages.put(("ollama_done", model, "cancelled"))
             except (EngineError, OSError) as exc:
                 applog.error("Setup: trying a model from Ollama", exc)
-                self.messages.put(("ollama_done", model, messages.ollama_model(exc)))
+                self.messages.put(("ollama_done", model, messages.ollama_model(exc, model.name, still_using)))
 
         threading.Thread(target=work, daemon=True).start()
 

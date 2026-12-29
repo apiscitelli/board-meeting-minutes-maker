@@ -60,6 +60,12 @@ def test_damaged_entries_never_hide_the_good_ones(tmp_path):
     assert _names(tmp_path) == ["good:latest"]
 
 
+def test_models_that_only_help_with_search_are_not_listed(tmp_path):
+    ollama_folder.add(tmp_path, "library/nomic-embed-text/latest", data=ollama_folder.gguf(None, pooling=True))
+    ollama_folder.add(tmp_path, "library/qwen3/14b")
+    assert _names(tmp_path) == ["qwen3:14b"]
+
+
 def test_looking_changes_nothing(tmp_path):
     ollama_folder.add(tmp_path)
     before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in tmp_path.rglob("*") if p.is_file()}
@@ -140,7 +146,7 @@ def test_a_model_with_a_useless_reply_fails(fake_engine, monkeypatch, reply):  #
     monkeypatch.setenv("FAKE_REPLY", reply)
     with pytest.raises(EngineError) as caught:
         engine.check_model(fake_engine[0])
-    assert messages.ollama_model(caught.value).startswith("This model doesn't work with the app.")
+    assert messages.ollama_model(caught.value, "a:b").startswith("a:b doesn't work with this app. Choose another")
 
 
 @needs_posix
@@ -148,7 +154,7 @@ def test_a_model_that_cannot_stop_thinking_fails(fake_engine, monkeypatch):  # n
     monkeypatch.setenv("FAKE_REPLY", "thinking")
     with pytest.raises(engine.ThinkingModel) as caught:
         engine.check_model(fake_engine[0])
-    assert "thinking" in messages.ollama_model(caught.value)
+    assert "thinking" in messages.ollama_model(caught.value, "a:b")
 
 
 @needs_posix

@@ -99,14 +99,18 @@ OLLAMA_NONE_FOUND = ("No models from Ollama were found on this computer. If you 
                      "folder, choose that folder below.")
 
 
-def ollama_model(exc: BaseException) -> str:
-    """What to tell the user when a model from Ollama can't be used."""
+def ollama_model(exc: BaseException, name: str, still_using: str = "") -> str:
+    """What to tell the user when a model from Ollama can't be used. still_using: the model that stays in use."""
     from .engine import ThinkingModel
 
     if isinstance(exc, ThinkingModel):
-        return ("This model always writes out its thinking first, which is slow and could end up in your minutes, "
-                "so the app can't use it. Choose another, or download the built-in model.")
-    return "This model doesn't work with the app. Choose another, or download the built-in model."
+        text = (f"{name} always writes out its thinking first, which is slow and could end up in your minutes, "
+                "so the app can't use it.")
+    else:
+        text = f"{name} doesn't work with this app."
+    if still_using:
+        return f"{text} Nothing was changed: the app is still using {still_using}."
+    return f"{text} Choose another, or download the built-in model."
 
 
 def ollama_too_big(size: int) -> str:

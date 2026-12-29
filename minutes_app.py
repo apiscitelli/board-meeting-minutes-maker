@@ -285,13 +285,16 @@ class App:
         self.setup_btn = ttk.Button(buttons, text="Setup", command=self._setup)
         self.setup_btn.pack(side="left")
         ttk.Button(buttons, text="About", command=self._about).pack(side="left", padx=(6, 0))
-        # The main action: big, blue, on the right, where the eye ends up.
+        # The main action: big, blue, raised like a button, on the right, where the eye ends up.
         self.generate_btn = tk.Button(buttons, text="Generate minutes  \u25B6", command=self._start,
                                       font=("TkDefaultFont", 12, "bold"), fg="white", bg="#1D4ED8",
                                       activeforeground="white", activebackground="#1E40AF",
-                                      disabledforeground="#F3F4F6", relief="flat", bd=0, padx=22, pady=8,
+                                      disabledforeground="#4B5563", relief="raised", bd=3, padx=20, pady=6,
                                       cursor="hand2")
         self.generate_btn.pack(side="right")
+        for event, color in (("<Enter>", "#2563EB"), ("<Leave>", "#1D4ED8")):  # lighter under the mouse
+            self.generate_btn.bind(event, lambda _e, c=color: self.generate_btn.configure(bg=c) if str(
+                self.generate_btn.cget("state")) != "disabled" else None, add="+")
         self.cancel_btn = ttk.Button(buttons, text="Cancel", command=self._cancel, state="disabled")
 
         # Progress, status and the activity log: hidden until there is something to show.
@@ -697,7 +700,7 @@ class App:
         """The Generate button is blue and clickable once there is a transcript and nothing is running."""
         ready = bool(self.vars["transcript"].get().strip()) and not getattr(self, "busy", False)
         self.generate_btn.configure(state="normal" if ready else "disabled",
-                                    bg="#1D4ED8" if ready else "#9CA3AF", cursor="hand2" if ready else "")
+                                    bg="#1D4ED8" if ready else "#D1D5DB", cursor="hand2" if ready else "")
 
     def _show_work(self, show: bool = True):
         """Show (or hide) the progress bar, status line and activity log."""

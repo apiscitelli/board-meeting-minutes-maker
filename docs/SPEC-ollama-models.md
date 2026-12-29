@@ -1,7 +1,9 @@
 # Spec Delta: Use a model already downloaded with Ollama (version 1.2)
 
 Status: approved by Anthony on 29 Dec 2026, with the three changes below. Plan steps 1 to 4 are built on a
-branch. Next: step 5, Anthony tries it on his PC.
+branch. Step 5, first try on Anthony's Windows PC (29 Dec 2026, build 114): `qwen3:8b` and `qwen3:14b`, downloaded
+by Ollama itself, were accepted; `nomic-embed-text` was turned down. Embedding models like that one are no
+longer listed, and a failed try now names the model and says which one is still in use.
 
 ## Tried with real Ollama models (29 Dec 2026, Linux, engine b13304, processor only)
 

@@ -98,7 +98,7 @@ def test_choosing_a_model_skips_the_download(make_app, tmp_path):
     assert app2.model.name == "llama3.2:latest" and app2._ensure_model()
 
 
-@pytest.mark.parametrize("error, says", [(EngineError("x"), "doesn't work with the app"),
+@pytest.mark.parametrize("error, says", [(EngineError("x"), "llama3.2:latest doesn't work with this app"),
                                          (ThinkingModel("x"), "thinking")])
 def test_a_model_that_fails_leaves_the_choice_alone(make_app, tmp_path, monkeypatch, error, says):
     import setup_wizard
@@ -112,6 +112,24 @@ def test_a_model_that_fails_leaves_the_choice_alone(make_app, tmp_path, monkeypa
     _use(wizard)
     assert not app.model.from_ollama and says in wizard.job_status.cget("text")
     assert _state(wizard.next_btn) == "disabled" and not app.shown
+
+
+def test_a_failed_try_says_which_model_is_still_in_use(make_app, tmp_path, monkeypatch):
+    import setup_wizard
+
+    def fail(path, cancel):
+        raise EngineError("x")
+    monkeypatch.setattr(setup_wizard, "check_model", fail)
+    _blob, saved = _chosen(tmp_path)
+    ollama_folder.add(tmp_path / "ollama", "library/broken/latest")
+    app = make_app(ollama_model=saved)
+    wizard = _page(app)
+    assert wizard.ollama_list.curselection() == (1,)  # the one in use is selected, not the first
+    _use(wizard, 0)
+    said = wizard.job_status.cget("text")
+    assert said == ("broken:latest doesn't work with this app. Nothing was changed: the app is still using "
+                    "llama3.2:latest.")
+    assert _state(wizard.next_btn) == "normal"
 
 
 def test_a_model_that_is_too_big_is_only_tried_if_asked(make_app, tmp_path, monkeypatch):

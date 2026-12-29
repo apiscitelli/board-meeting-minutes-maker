@@ -6,7 +6,7 @@ import json
 import struct
 
 
-def gguf(template="{{ messages }}", finetune=None, filler=b"") -> bytes:
+def gguf(template="{{ messages }}", finetune=None, filler=b"", pooling=False) -> bytes:
     def text(value):
         value = value.encode()
         return struct.pack("<Q", len(value)) + value
@@ -15,6 +15,8 @@ def gguf(template="{{ messages }}", finetune=None, filler=b"") -> bytes:
                text("some.number") + struct.pack("<II", 4, 7),
                text("some.scores") + struct.pack("<IIQ", 9, 6, 3) + struct.pack("<3f", 1, 2, 3),
                text("tokenizer.ggml.tokens") + struct.pack("<IIQ", 9, 8, 2) + text("a") + text("b")]
+    if pooling:  # an embedding model, for search only
+        entries.insert(1, text("nomic-bert.pooling_type") + struct.pack("<II", 4, 1))
     if finetune:
         entries.append(text("general.finetune") + struct.pack("<I", 8) + text(finetune))
     if template is not None:

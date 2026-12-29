@@ -56,7 +56,7 @@ def find(folder: Path | None = None) -> list[OllamaModel]:
                 model = _read_list_file(path, path.relative_to(manifests).parts, folder / "blobs")
             except (OSError, ValueError, RecursionError):
                 continue  # one bad list file never hides the others
-            if model:
+            if model and not _only_for_search(model.path):
                 found.append(model)
     return sorted(found, key=lambda m: m.name.lower())
 
@@ -104,10 +104,21 @@ _TEXT, _LIST = 8, 9
 _LONGEST_TEXT = 16 * 1024 * 1024
 
 
-def describe(path: Path) -> dict[str, str]:
+def _only_for_search(path: Path) -> bool:
+    """True for "embedding" models (e.g. nomic-embed-text): search helpers that can't write text.
+
+    They say so near the start of the file, before the long word list, so this is quick."""
+    try:
+        return any(key.endswith(".pooling_type") for key in describe(path, stop_before="tokenizer."))
+    except (OSError, ValueError):
+        return False  # listed anyway; trying it gives a clear message
+
+
+def describe(path: Path, stop_before: str | None = None) -> dict[str, str]:
     """The text entries at the start of a model file (its name, its chat instructions...).
 
-    Raises ValueError if they can't be read. Reads only the description, not the whole file."""
+    Other entries are given as "". Raises ValueError if they can't be read. Reads only the
+    description, not the whole file, and only up to the first name starting with `stop_before`."""
     result = {}
     with open(path, "rb") as handle:
         def number(kind: str):
@@ -152,10 +163,13 @@ def describe(path: Path) -> dict[str, str]:
         number("Q")  # how many tensors
         for _ in range(number("Q")):
             key, kind = text().decode("utf-8", "replace"), number("I")
+            if stop_before and key.startswith(stop_before):
+                break
             if kind == _TEXT:
                 result[key] = text().decode("utf-8", "replace")
             else:
                 skip(kind)
+                result[key] = ""
     return result
 
 
