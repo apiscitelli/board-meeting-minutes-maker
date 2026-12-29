@@ -2,6 +2,13 @@
 
 Every statement here was true on 21 Dec 2026. Check GitHub Actions, Partner Center (ask Anthony) and the repo before acting on it.
 
+## Version 1.2 (29 Dec 2026; newer than everything below)
+- **1.1.110.0 was accepted by Microsoft** (Anthony, 29 Dec 2026).
+- **1.2 lets people use a model they already have from Ollama** (`docs/SPEC-ollama-models.md`: design, what was
+  tried, scores). Anthony tried it on his PC with `qwen3:8b` and `qwen3:14b`. He approved the wording.
+- **Next:** he uploads the 1.2 package to Partner Center. He may have edited the Store text there
+  since 1.1 (not confirmed), so `docs/store-listing.md` may be behind: ask before changing the description.
+
 ## Latest status (21 Dec 2026)
 - **Live in the Microsoft Store:** 1.0.75.0 (certified; Anthony, 21 Dec 2026), https://apps.microsoft.com/detail/9P09JFJ35TF7. It added Setup's desktop shortcut and Pin to Start, the checking note in "Minutes ready", the acronym changes, minutes-quality items Q2–Q5 and in-camera times said in words. Scores: `docs/baseline-results/q2-q5/report.md`.
 - **Store version numbers** are `<major>.<minor of minutes.__version__>.<run number>.0` (`tools/make_msix.py`): 1.0.x today, 1.1.x after T10.

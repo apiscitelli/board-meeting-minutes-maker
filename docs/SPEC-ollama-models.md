@@ -21,7 +21,8 @@ nothing about the quality of the minutes.
 (`docs/baseline-results/ollama-qwen3-8b/report.md`). Anthony agreed to score it instead of `qwen3:4b-q4_K_M`,
 because it is a model he uses.
 
-**Left to do:** plan step 7. The draft wording is in `docs/DRAFT-1.2-wording.md`, waiting for his approval.
+**Wording:** approved by Anthony on 29 Dec 2026 and put in the README, privacy policy and Store texts. Left to
+do: the Store submission, which he makes.
 
 ## Changes made at approval (29 Dec 2026)
 

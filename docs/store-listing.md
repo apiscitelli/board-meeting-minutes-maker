@@ -96,7 +96,18 @@ minutes runs on your computer.
 
 ### What's new in this version
 
-**Version 1.1.110.0 (approved by Anthony and submitted 22 Dec 2026):**
+**Version 1.2 (approved by Anthony, 29 Dec 2026; not submitted yet):**
+
+- Already use Ollama? You can now use a model you already have and skip the 2.5 GB download. In Setup, on the AI model page, click Advanced.
+- The app tests a model before using it, and tells you if it won't work.
+- The built-in model is still the one we recommend and test. Check minutes from other models with extra care.
+- Fixed: item summaries no longer include sentences such as "A motion was tabled to...".
+- The Generate minutes button is easier to spot.
+- Your meetings still never leave your computer.
+
+Earlier versions:
+
+**Version 1.1.110.0 (approved by Anthony, submitted 22 Dec 2026, since accepted by Microsoft):**
 
 - Better minutes from transcripts that don't say who is speaking, such as those made from a recording.
 - Transcript options: type who attended. If the transcript calls people "Speaker 1", "Speaker 2", you can say who they are. Used for this meeting only, never saved.
@@ -105,8 +116,6 @@ minutes runs on your computer.
 - A reminder to keep the transcript and recording private after a meeting with an in-camera part.
 - Times nobody said aloud are no longer added to the minutes.
 - Your meetings still never leave your computer.
-
-Earlier versions:
 
 First release: 1.0.58.0. Update 1.0.75.0 (paste this into Partner Center):
 
@@ -181,4 +190,7 @@ The Qwen3 4B model is by the Qwen team, under the Apache 2.0 licence.
   a made-up 2-minute meeting, and
   https://github.com/apiscitelli/board-meeting-minutes-maker/blob/main/tests/fixtures/vibe/default.txt
   is its transcript from the free offline Vibe app. Load that .txt, open Transcript options and type: Tom, Priya, James, Laura,
-  Grace. The app itself never reads recordings."
+  Grace. The app itself never reads recordings.
+  Optional: people who already have a model from Ollama can use it instead of the download (Setup > AI model >
+  Advanced). The app reads that file on the same computer; it doesn't start or connect to Ollama. Not needed for
+  testing."

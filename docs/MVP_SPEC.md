@@ -22,7 +22,7 @@ The target user is a volunteer board secretary or small-organization executive d
 | Publisher | Individual developer account in Anthony's name. |
 | AI engine | **llama.cpp `llama-server.exe` bundled inside the app.** No Ollama install required. |
 | Model | **Qwen3 4B only** (GGUF, Q4_K_M, about 2.5 GB) from Qwen's official Hugging Face repo, on every computer (decided 15 Dec 2026: after the Step 0 fixes 4B scored 94–100% on the test meetings and is about twice as fast as 8B). Downloaded on first run, not shipped in the package. 8B may come back later as an Advanced option. |
-| Ollama | **Not in the MVP** (decided 15 Dec 2026). The app uses only the bundled engine. The developer test tool (`run_baseline_windows.bat`) keeps using Ollama until the bundled engine works (step 3); then the Ollama code is removed. It can be added back later if needed. |
+| Ollama | **Since 1.2 (29 Dec 2026), people can use a model file Ollama already downloaded; the app opens it with its own engine and never connects to Ollama. See [SPEC-ollama-models.md](SPEC-ollama-models.md).** Before that: not in the MVP (decided 15 Dec 2026). The app uses only the bundled engine. The developer test tool (`run_baseline_windows.bat`) keeps using Ollama until the bundled engine works (step 3); then the Ollama code is removed. It can be added back later if needed. |
 | Cloud AI | None. No Claude/OpenAI/Copilot option. No telemetry. No automatic update checks (the Store handles updates). |
 | Name | **Board Meeting Minutes Maker** (decided 15 Dec 2026; reserved in Partner Center as an MSIX app). |
 | Platform | Windows 10/11, **x64 only** (no separate ARM build in the MVP; "x64 recommended" in the listing), per-user install, no admin rights. No Mac or Linux version. |
