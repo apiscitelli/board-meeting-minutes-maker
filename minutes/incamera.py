@@ -58,10 +58,22 @@ _EXIT = re.compile(
     r"\b(?:rise|rose|rising)\s+(?:and\s+report|from\s+(?:the\s+)?(?:in[- ]?camera|closed|private))\b|"
     r"\b(?:open|public|regular)\s+(?:session|meeting)\s+(?:has\s+|is\s+)?(?:resum\w*|reconven\w*|back)\b|"
     r"\bwe(?:'re|\s+are)\s+(?:now\s+)?back\s+(?:in|to)\s+(?:the\s+)?(?:open|public|regular)\b", re.I)
-# Short lines that belong to moving the motion (they stay in open session).
+# Sentences that belong to moving the motion (they stay in open session). Only plain voting words count: "the
+# complaint against Ann" must not, because it would stay in the open part.
+_WHO = r"(?:\s+by\s+\S+(?:\s+\S+)?)?"
 _MOTION_TALK = re.compile(
-    r"\b(?:second\w*|so\s+moved?|i\s+(?:so\s+)?move|i'?ll\s+move|i\s+will\s+move|mover|in\s+favou?r|opposed|against|carried|agreed|all\s+those|"
-    r"objections?|motion|abstain\w*)\b", re.I)
+    r"^\W*(?:(?:okay|ok|great|thanks|thank\s+you|and|all\s+right|alright|yes|sure),?\s+)*(?:"
+    rf"second(?:ed|er)?{_WHO}|i(?:'ll|\s+will)?\s+(?:so\s+)?(?:move|second)(?:\s+(?:it|that|the\s+motion))?|"
+    rf"so\s+moved?|moved{_WHO}|"
+    r"(?:that's\s+|that\s+is\s+|(?:the\s+)?motion\s+(?:is\s+)?)?(?:carried|carries|passed|passes|agreed)(?:\s+unanimously)?|"
+    r"(?:any(?:one|body)?\s+|all\s+|those\s+)*(?:in\s+favou?r|opposed|against|abstain\w*|abstentions?|objections?|discussion)|"
+    r"(?:is\s+there\s+|do\s+i\s+have\s+|can\s+i\s+have\s+)?a\s+(?:mover|seconder))\W*$", re.I)
+_ASKS_WHO = re.compile(r"\b(?:mover|seconder|moved\s+by|seconded\s+by|who(?:'ll|\s+will)?\s+(?:move|second)s?)\W*$", re.I)
+_A_NAME = re.compile(r"^\W*(?:(?:Mr|Mrs|Ms|Dr)\.?\s+)?[A-Z][\w'-]+(?:\s+[A-Z][\w'-]+)?\W*$")
+_REGULAR_ENDS = re.compile(r"^\W*(?:(?:the|our)\s+)?(?:(?:regular|open|public)\s+)?(?:meeting|session)\s+(?:is|was|has\s+been)\s+"
+                           r"(?:now\s+)?adjourned(?:\s+at\s+[\w:.' -]{1,20})?\W*$", re.I)
+_SENTENCES = re.compile(r"(?<=[.!?])(?<!\bMr\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bMrs\.)\s+")
+_ONLY_TIME = re.compile(r"^\W*(?:it'?s|it\s+is|the\s+time\s+is)\s+(?:now\s+)?[\w:.' -]{1,25}$", re.I)
 _FILLER = re.compile(r"^\W*(?:(?:thank\s+you|thanks|okay|ok|great|alright|all\s+right|good|perfect)\W*)+$", re.I)
 _TIME = re.compile(r"\b\d{1,2}[:.]\d{2}\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)?(?=\W|$)", re.I)
 _ADJOURN = re.compile(r"\badjourn", re.I)
@@ -87,6 +99,28 @@ class Session:
 class Detection:
     sessions: list[Session]
     unclear: bool = False  # signs of an in-camera session that could not be placed (note in the minutes)
+
+
+def by_sentence(transcript: str) -> str:
+    """The transcript with one sentence per line, each with its speaker.
+
+    "Ana: We're in camera now. The complaint about..." holds open and private words in one turn, so the
+    sessions are looked for in this version. Long stretches without full stops are parted at the words
+    that show going in or coming back."""
+    out = []
+    for line in transcript.split("\n"):
+        said = _said(line)
+        label = line[:len(line) - len(said)] if said != line and line.endswith(said) else ""
+        for sentence in _SENTENCES.split(said):
+            cuts = [0]
+            if len(sentence.split()) > 25:
+                cuts += sorted([m.end() for m in _ENTER.finditer(sentence)]
+                               + [m.start() for m in _EXIT.finditer(sentence)])
+            for begin, end in zip(cuts, cuts[1:] + [len(sentence)]):
+                piece = sentence[begin:end].strip()
+                if piece or not said.strip():
+                    out.append(label + piece)
+    return "\n".join(out)
 
 
 def is_in_camera_title(title: str) -> bool:
@@ -175,14 +209,31 @@ def _from_agenda(lines: list[str], titles: list[str], numbers: list[str]) -> Ses
     if end <= start + 1:
         return None
     # Inferred from the agenda, so marked for checking unless a clear "back in open session" ends it.
-    return Session(start=start + 1, end=end, start_time=_time_near(lines, start, 6),
-                   end_time=_time_near(lines, end - 1 if no_return else end, 4), clear=not no_return,
+    return Session(start=start + 1, end=end, start_time=_time_near(lines, start, 10),
+                   end_time=_time_near(lines, end - 1 if no_return else end, 8), clear=not no_return,
                    no_return=no_return)
+
+
+def _is_open_talk(said: str, before: str) -> bool:
+    """Is every sentence about going in camera: the motion, who moved it, the vote, the time, or "thank you"?
+
+    before: what was said just before, because a name on its own counts only as the answer to "a seconder?"."""
+    for part in _SENTENCES.split(said.replace("\u2019", "'")):
+        if part.strip() and not (
+                _FILLER.match(part) or _MOTION_TALK.match(part) or _REGULAR_ENDS.match(part)
+                or (_ONLY_TIME.match(part) and _TIME_CUE.search(part))
+                or (_ENTER.search(part) and len(part.split()) <= 20)
+                or (_A_NAME.match(part) and _ASKS_WHO.search(before))):
+            return False
+        before = part
+    return True
 
 
 def find_sessions(transcript: str, agenda_titles: list[str] | None = None,
                   agenda_numbers: list[str] | None = None) -> Detection:
-    """Find in-camera sessions in a transcript of 'Name: text' lines."""
+    """Find in-camera sessions in a transcript of 'Name: text' lines, best after by_sentence.
+
+    The distances below are in lines, and allow for one sentence per line."""
     lines = transcript.split("\n")
     sessions: list[Session] = []
     unclear = False
@@ -190,24 +241,21 @@ def find_sessions(transcript: str, agenda_titles: list[str] | None = None,
     last_end = -10
     while i < len(lines):
         if not _ENTER.search(_said(lines[i])):
-            if _EXIT.search(_said(lines[i])) and i - last_end > 4:
+            if _EXIT.search(_said(lines[i])) and i - last_end > 10:
                 unclear = True  # back in open session, but no sign of when it closed
             i += 1
             continue
         enter = i
         start = i + 1
         # The motion to go in camera, its seconder and the vote stay in open session.
-        while start < len(lines) and start - enter <= 5 and (
-                not lines[start].strip()
-                or _FILLER.match(_said(lines[start]))
-                or (len(_said(lines[start]).split()) <= 20
-                    and (_MOTION_TALK.search(_said(lines[start])) or _ENTER.search(_said(lines[start]))))):
+        while start < len(lines) and start - enter <= 10 and _is_open_talk(_said(lines[start]),
+                                                                                    _said(lines[start - 1])):
             start += 1
         end = next((j for j in range(start, len(lines)) if _EXIT.search(_said(lines[j]))), None)
         # "Motion to adjourn to in camera", or the regular meeting adjourned just before: the closed
         # session is the end of the meeting, so not coming back to open session is expected.
         ends_meeting = end is None and (bool(_ADJOURN.search(_said(lines[enter]))) or any(
-            _ADJOURN.search(_said(line)) for line in lines[max(0, enter - 6):enter]))
+            _ADJOURN.search(_said(line)) for line in lines[max(0, enter - 12):enter]))
         no_return = end is None and not ends_meeting
         if end is None:
             # Unless the board clearly came back to open session, everything after this was in camera,
@@ -217,8 +265,8 @@ def find_sessions(transcript: str, agenda_titles: list[str] | None = None,
             last = end - 1 if end == len(lines) else end
             while end == len(lines) and last > start and not lines[last].strip():
                 last -= 1
-            sessions.append(Session(start=start, end=end, start_time=_time_near(lines, enter, 6),
-                                    end_time=_time_near(lines, last, 4), clear=True,
+            sessions.append(Session(start=start, end=end, start_time=_time_near(lines, enter, 10),
+                                    end_time=_time_near(lines, last, 8), clear=True,
                                     ends_meeting=ends_meeting, no_return=no_return))
         last_end = end
         i = max(end, enter + 1)
