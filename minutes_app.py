@@ -134,6 +134,10 @@ class App:
         self.speeds: dict[str, float] = {}  # seconds per 1,000 words, per model, on this computer
         self.speed_estimates: dict[str, float] = {}  # first guesses from the engine test, until a real run
         self.setup_done = False  # the first-run setup was finished
+        self.model = model_files.built_in()  # or the Ollama model the person chose
+        self.backends: dict[str, str] = {}  # what the computer test picked, per model
+        self.ollama_folder = ""  # set only if the person had to show the app where Ollama's models are
+        self.ollama_note_seen = False  # "Only the built-in model has been tested" was shown
         self._load_settings()
         self.messages: queue.Queue = queue.Queue()
         self.cancel_event = threading.Event()
@@ -591,7 +595,7 @@ class App:
     def estimate_text(self, words: int) -> str:
         """What the window says before starting: the length and how long it should take here."""
         backend = self.vars["engine_backend"].get()
-        speed = self.speed_for(f"{model_files.MODEL.name} ({backend})") if backend else None
+        speed = self.speed_for(self.model.speed_key(backend)) if backend else None
         text = f"About {words:,} words."
         if not speed:
             return text + " Run the computer test (Setup) to see how long it will take on this computer."
@@ -808,11 +812,13 @@ class App:
         """Return a running engine, starting it (and on first use testing the graphics card) if needed.
         There is no setting for this: the app tests once and remembers, and falls back to the processor
         by itself if the graphics card stops working. Runs on the worker thread."""
-        model = model_files.model_path()
+        chosen = self.model
+        model = chosen.path
         with self.engine_lock:
             wanted = picked
             current = self.engine
-            if current is not None and current.is_running() and (not wanted or current.backend == wanted):
+            if (current is not None and current.is_running() and current.model_path == model
+                    and (not wanted or current.backend == wanted)):
                 return current
             self.engine = None
         if current is not None:
@@ -824,9 +830,9 @@ class App:
             for result in results:
                 label = BACKEND_LABELS[result.backend]
                 post(("log", f"  {label}: {result.describe()}"))
-            post(("backend", wanted))
+            post(("backend", wanted, chosen.key))
             best = next(r for r in results if r.backend == wanted)
-            post(("speed_estimate", wanted, eta.speed_from_test(best.seconds)))
+            post(("speed_estimate", wanted, eta.speed_from_test(best.seconds), chosen.key))
         post(("step", "Starting the AI engine (loading the model into memory)..."))
         engine = LlamaServerEngine(model, wanted)
         try:
@@ -835,7 +841,7 @@ class App:
             if wanted != "vulkan" or "cpu" not in engines.available_backends():
                 raise
             post(("log", "The graphics card did not work this time, so the processor will be used."))
-            post(("backend", "cpu"))
+            post(("backend", "cpu", chosen.key))
             engine = LlamaServerEngine(model, "cpu")
             engine.start(cancel)
         with self.engine_lock:
@@ -848,8 +854,13 @@ class App:
     # ---------------------------------------------------------- AI model file
     def _ensure_model(self) -> bool:
         """True if the model is on this computer; otherwise offer to get it (and return False)."""
-        if model_files.is_installed():
+        if self.model.is_ready():
             return True
+        if self.model.from_ollama:  # never switch by itself: the person decides
+            if messagebox.askyesno("The AI model is missing", messages.ollama_gone(self.model.name) +
+                                   "\n\nOpen Setup to choose another model or use the built-in one?"):
+                self._setup(page=2)
+            return False
         model = model_files.MODEL
         size_gb = model.size / 1e9
         if messagebox.askyesno(
@@ -969,7 +980,7 @@ class App:
         self.eta_updated = 0.0
         picked = self.vars["engine_backend"].get()
         # Speeds are remembered per engine type: the graphics card is much faster than the processor.
-        self.run_model = f"{model_files.MODEL.name} ({picked or 'auto'})"
+        self.run_model = self.model.speed_key(picked or "auto")
         self._tick(reschedule=False)
         self.worker = threading.Thread(
             target=self._run, daemon=True,
@@ -1020,7 +1031,7 @@ class App:
                 broken = self.engine is not None and self.engine.backend == "vulkan" and not self.engine.is_running()
             if broken and "cpu" in engines.available_backends():
                 # The graphics card stopped working part way: use the processor from now on.
-                post(("backend", "cpu"))
+                post(("backend", "cpu", self.model.key))
                 message = ("The graphics card stopped working while making the minutes. From now on the app "
                            "will use the processor instead (slower, but reliable). Click 'Generate minutes' "
                            "to try again.")
@@ -1107,17 +1118,21 @@ class App:
         if kind == "log":
             self._log(message[1])
         elif kind == "backend":
+            self.backends[message[2]] = message[1]
+            if message[2] != self.model.key:
+                self._save_settings()
+                return  # left over from a cancelled run with another model
             self.vars["engine_backend"].set(message[1])
             if self.run_started is not None and self.run_model.endswith("(auto)"):
                 # The first run tested the engine: file the speed under the engine it chose, and
                 # leave the one-time test out of it.
-                self.run_model = f"{model_files.MODEL.name} ({message[1]})"
+                self.run_model = self.model.speed_key(message[1])
                 self.run_setup = time.monotonic() - self.run_started
             self._save_settings()
         elif kind == "speed_estimate":
-            self.speed_estimates[f"{model_files.MODEL.name} ({message[1]})"] = message[2]
+            self.speed_estimates[f"{message[3]} ({message[1]})"] = message[2]
             self._save_settings()
-            if self.run_started is not None and self.run_expected is None and self.run_words:
+            if message[3] == self.model.key and self.run_started is not None and self.run_expected is None and self.run_words:
                 self.run_expected = eta.expected_seconds(self.run_words, message[2]) + self.run_setup
         elif kind == "file_words":
             if message[1] == self.vars["transcript"].get().strip() and self.run_started is None:
@@ -1255,13 +1270,21 @@ class App:
         """Seconds per 1,000 words on this computer: measured, or the engine test's first guess."""
         return self.speeds.get(key) or self.speed_estimates.get(key)
 
-    def _setup(self, first_run: bool = False):
+    def set_model(self, choice: model_files.ModelChoice):
+        """Use this model from now on, with its own computer test and speeds."""
+        self.backends[self.model.key] = self.vars["engine_backend"].get()
+        self.model = choice
+        self.vars["engine_backend"].set(self.backends.get(choice.key, ""))
+        self._save_settings()
+        self._estimate_soon()
+
+    def _setup(self, first_run: bool = False, page: int = 0):
         """The guided setup: shown on first start, and again from the Setup button."""
         if self.active_client is not None or self.busy_with_model:
             messagebox.showinfo("Setup", "Please wait until the current job has finished, or cancel it.")
             return
         from setup_wizard import SetupWizard
-        self.wizard = SetupWizard(self, first_run)
+        self.wizard = SetupWizard(self, first_run, page)
 
     def _about(self):
         """Name, version, licence and where to get the source code (required by the AGPL)."""
@@ -1320,7 +1343,8 @@ class App:
 
     def _report_text(self) -> str:
         settings = {k: self.vars[k].get() for k in SAVED_FIELDS}
-        settings.update(speeds=self.speeds, speed_estimates=self.speed_estimates, setup_done=self.setup_done)
+        settings.update(speeds=self.speeds, speed_estimates=self.speed_estimates, setup_done=self.setup_done,
+                        ollama_model=self.model.to_settings())
         return applog.support_report(VERSION_TEXT, settings)
 
     def _email_support(self, parent):
@@ -1552,6 +1576,13 @@ class App:
                 elif key in ("terms", "acronyms"):  # tidy lists saved with semicolons
                     value = ", ".join(_split_entries(str(value)))
                 self.vars[key].set(value if isinstance(value, bool) else str(value))
+        self.model = model_files.choice_from_settings(data.get("ollama_model"))
+        self.ollama_folder = str(data.get("ollama_folder") or "")
+        self.ollama_note_seen = bool(data.get("ollama_note_seen", False))
+        backends = data.get("backends")
+        if isinstance(backends, dict):  # settings from 1.1 have only engine_backend, for the built-in model
+            self.backends = {str(k): v for k, v in backends.items() if v in engines.BACKENDS}
+            self.vars["engine_backend"].set(self.backends.get(self.model.key, ""))
 
     def _save_settings(self):
         try:
@@ -1560,6 +1591,11 @@ class App:
             data["speeds"] = self.speeds
             data["setup_done"] = self.setup_done
             data["speed_estimates"] = self.speed_estimates
+            self.backends[self.model.key] = self.vars["engine_backend"].get()
+            data["backends"] = {k: v for k, v in self.backends.items() if v}
+            data["ollama_model"] = self.model.to_settings()
+            data["ollama_folder"] = self.ollama_folder
+            data["ollama_note_seen"] = self.ollama_note_seen
             SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
         except OSError:
             pass

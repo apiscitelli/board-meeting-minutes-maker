@@ -3,6 +3,8 @@
 
 FAKE_GPU controls what happens when it is NOT given "--device none" (the graphics-card build):
   ok (default), crash (exits at once), slow (writes slowly).
+FAKE_REPLY makes it answer JSON requests like a real model:
+  good, thinking (writes its reasoning first), nonsense (right layout, wrong content), broken (not JSON).
 """
 
 import json
@@ -49,6 +51,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
+        reply = os.environ.get("FAKE_REPLY")
+        if reply:
+            answer = "Hello."
+            if "response_format" in request:
+                answer = {"nonsense": '{"motion": "x", "moved_by": "x", "passed": true}', "broken": "{{{"}.get(
+                    reply, '{"motion": "Approve the picnic budget", "moved_by": "Priya", "passed": true}')
+            pieces = [{"content": answer}]
+            if reply == "thinking":
+                pieces.insert(0, {"reasoning_content": "Okay, the user wants"})
+            for piece in pieces:
+                self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": piece}]}).encode() + b"\n\n")
+            self.wfile.write(b"data: [DONE]\n\n")
+            return
         for _ in range(request.get("max_tokens") or 10):
             self.wfile.write(b'data: {"choices":[{"delta":{"content":"x"}}]}\n\n')
             self.wfile.flush()

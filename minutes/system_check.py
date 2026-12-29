@@ -99,6 +99,14 @@ def check(data_folder: Path, model_installed: bool) -> list[CheckLine]:
     return lines
 
 
+def model_too_big(size: int) -> bool:
+    """True if a model file of this size probably won't fit in this computer's memory.
+
+    Allows 1 GB for the text being worked on and 3 GB for Windows and other programs."""
+    memory = total_memory()
+    return memory is not None and size + 4 * GB > memory + GB / 2  # Windows reports a little less than installed
+
+
 def one_hour_estimate(seconds_per_1000_words: float, words: int = 9000) -> float:
     """Seconds for a typical one-hour meeting (about 9,000 words) at this computer's speed."""
     return seconds_per_1000_words * words / 1000

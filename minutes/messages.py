@@ -93,6 +93,32 @@ def model_download(exc: BaseException) -> str:
     return f"{text}\n\n{SUPPORT}"
 
 
+OLLAMA_UNTESTED = ("Only the built-in model, Qwen3 4B, has been tested with this app. Other models may miss or "
+                   "invent more. Check the minutes with extra care.")
+OLLAMA_NONE_FOUND = ("No models from Ollama were found on this computer. If you moved Ollama's models to another "
+                     "folder, choose that folder below.")
+
+
+def ollama_model(exc: BaseException) -> str:
+    """What to tell the user when a model from Ollama can't be used."""
+    from .engine import ThinkingModel
+
+    if isinstance(exc, ThinkingModel):
+        return ("This model always writes out its thinking first, which is slow and could end up in your minutes, "
+                "so the app can't use it. Choose another, or download the built-in model.")
+    return "This model doesn't work with the app. Choose another, or download the built-in model."
+
+
+def ollama_too_big(size: int) -> str:
+    return (f"This model is {size / 1e9:.1f} GB and is probably too big for this computer's memory. It may be very "
+            "slow, or not work at all.\n\nTry it anyway?")
+
+
+def ollama_gone(name: str) -> str:
+    return (f"The model you chose from Ollama ({name}) is no longer where it was. It may have been removed or "
+            "updated in Ollama.")
+
+
 def engine_test(exc: BaseException) -> str:
     """What to tell the user when the computer test failed."""
     return (f"{exc}\n\nWhat to try: restart the computer and run the test again. Make sure Windows is up to "

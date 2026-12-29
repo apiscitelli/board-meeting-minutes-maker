@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The AI model file: where it lives, how it is downloaded, and how it is checked.
 
-The model is Qwen3 4B (Q4_K_M) from Qwen's official Hugging Face repository,
+The built-in model is Qwen3 4B (Q4_K_M) from Qwen's official Hugging Face repository,
 pinned to one revision and checked against a SHA-256 written into this file, so a
 changed or damaged download is never used. The download resumes where it stopped.
 This is the only time the app goes online.
+
+People can instead choose a model they already have from Ollama (ollama_models.py). ModelChoice
+is the one place that says which model is in use and whether it is ready.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import paths
+from . import ollama_models, paths
 
 
 @dataclass(frozen=True)
@@ -42,6 +45,49 @@ QWEN3_4B = ModelInfo(
     licence="Apache-2.0",
 )
 MODEL = QWEN3_4B
+
+
+@dataclass(frozen=True)
+class ModelChoice:
+    """The model the app uses: the built-in one, or one the person already has from Ollama."""
+    name: str
+    path: Path
+    size: int  # bytes
+    from_ollama: bool = False
+
+    @property
+    def key(self) -> str:
+        """What this model's computer test and speeds are filed under."""
+        return f"{self.name} from Ollama" if self.from_ollama else self.name
+
+    def speed_key(self, backend: str) -> str:
+        return f"{self.key} ({backend})"
+
+    def is_ready(self) -> bool:
+        if self.from_ollama:
+            return ollama_models.is_model_file(self.path, self.size)
+        return is_installed()
+
+    def to_settings(self) -> dict | None:
+        """What to save; None for the built-in model."""
+        return {"name": self.name, "path": str(self.path), "size": self.size} if self.from_ollama else None
+
+
+def built_in() -> ModelChoice:
+    return ModelChoice(MODEL.name, model_path(), MODEL.size)
+
+
+def ollama_choice(model: ollama_models.OllamaModel) -> ModelChoice:
+    return ModelChoice(model.name, model.path, model.size, from_ollama=True)
+
+
+def choice_from_settings(saved) -> ModelChoice:
+    """The saved choice, even if its file has gone (is_ready() tells); the built-in model if none is saved."""
+    if isinstance(saved, dict):
+        name, path, size = saved.get("name"), saved.get("path"), saved.get("size")
+        if isinstance(name, str) and name and isinstance(path, str) and path and isinstance(size, int):
+            return ModelChoice(name, Path(path), size, from_ollama=True)
+    return built_in()
 
 
 class ModelError(Exception):

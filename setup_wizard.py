@@ -3,7 +3,8 @@
 
 Welcome -> computer check -> AI model -> test this computer -> your organization.
 It can be run again from the main window's Setup button. Everything happens on this computer;
-the only time it goes online is the one-time model download.
+the only time it goes online is the one-time model download, which people who already have a
+model from Ollama can skip (under Advanced).
 """
 
 from __future__ import annotations
@@ -15,8 +16,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from minutes import APP_NAME, applog, eta, messages, model_files, paths, shortcuts, system_check
-from minutes.engine import BACKEND_LABELS
+from minutes import APP_NAME, applog, eta, messages, model_files, ollama_models, paths, shortcuts, system_check
+from minutes.engine import BACKEND_LABELS, ThinkingModel, check_model
 from minutes.llm_client import EngineError, RequestAborted
 from minutes.pipeline import Cancelled
 
@@ -35,7 +36,7 @@ CHECK, WARN, LOCK = "✔", "⚠", "\U0001F512"
 
 
 class SetupWizard:
-    def __init__(self, app, first_run: bool):
+    def __init__(self, app, first_run: bool, page: int = 0):
         self.app = app
         self.first_run = first_run
         self.win = tk.Toplevel(app.root)
@@ -69,7 +70,7 @@ class SetupWizard:
         self.next_btn.pack(side="right")
         self.later_btn = ttk.Button(nav, text="Finish later", command=self._close)
         self.later_btn.pack(side="right", padx=8)
-        self._go(0)
+        self._go(page)
         self.win.after(100, self._poll)
         self.win.lift()
         self.win.focus_force()
@@ -115,7 +116,7 @@ class SetupWizard:
 
     def _page_1(self):
         self._title("Computer check")
-        lines = system_check.check(paths.data_dir(), model_files.is_installed())
+        lines = system_check.check(paths.data_dir(), self.app.model.is_ready())
         grid = ttk.Frame(self.body)
         grid.grid(row=1, column=0, sticky="w")
         row = 0
@@ -138,49 +139,207 @@ class SetupWizard:
 
     def _page_2(self):
         self._title("The AI model")
-        model = model_files.MODEL
-        if model_files.is_installed():
-            self._text(1, f"{CHECK} The AI model ({model.name}) is on this computer.", foreground=GREEN)
-            return
-        self._text(1, f"The app needs its AI model, {model.name} (about {model.size / 1e9:.1f} GB). "
-                      "This is the only time the app goes online, and nothing about your meetings is sent. "
-                      "If the download is interrupted, it continues where it stopped.")
+        model, chosen = model_files.MODEL, self.app.model
+        ready, have_built_in = chosen.is_ready(), model_files.is_installed()
         buttons = ttk.Frame(self.body)
-        buttons.grid(row=2, column=0, sticky="w", pady=(4, 8))
-        self.download_btn = ttk.Button(buttons, text="Download the AI model", command=lambda: self._get_model(True))
-        self.download_btn.pack(side="left", padx=(0, 8))
-        self.job_cancel_btn = ttk.Button(buttons, text="Cancel", command=self.cancel.set, state="disabled")
+        if ready and not chosen.from_ollama:
+            self._text(1, f"{CHECK} The AI model ({model.name}) is on this computer.", foreground=GREEN)
+        else:
+            if ready:
+                self._text(1, f"{CHECK} The app is using {chosen.name}, a model you already have from Ollama. "
+                              "Nothing needs to be downloaded.", foreground=GREEN)
+            elif chosen.from_ollama:
+                self._text(1, messages.ollama_gone(chosen.name) + " Choose another under Advanced, or use the "
+                              "built-in model.", foreground=ORANGE)
+            else:
+                self._text(1, f"The app needs its AI model, {model.name} (about {model.size / 1e9:.1f} GB). "
+                              "This is the only time the app goes online, and nothing about your meetings is sent. "
+                              "If the download is interrupted, it continues where it stopped.")
+            buttons.grid(row=2, column=0, sticky="w", pady=(4, 8))
+        if chosen.from_ollama and have_built_in:
+            self.built_in_btn = ttk.Button(buttons, text="Use the built-in model instead",
+                                           command=self._use_built_in)
+            self.built_in_btn.pack(side="left", padx=(0, 8))
+        elif not have_built_in:
+            label = (f"Download the built-in model ({model.size / 1e9:.1f} GB)" if chosen.from_ollama
+                     else "Download the AI model")
+            self.download_btn = ttk.Button(buttons, text=label, command=lambda: self._get_model(True))
+            self.download_btn.pack(side="left", padx=(0, 8))
+        self.job_cancel_btn = ttk.Button(buttons, text="Cancel", command=lambda: self.cancel.set(), state="disabled")
         self.job_cancel_btn.pack(side="left")
         self.bar = ttk.Progressbar(self.body, mode="determinate", maximum=100)
         self.bar.grid(row=3, column=0, sticky="ew")
+        if ready:
+            self.bar.grid_remove()  # shown only while something is running
         self.job_status = self._text(4, "")
-        # Advanced: loading the model from a file is hidden until asked for, so nobody is confused by it.
+        # Advanced: other ways to get a model are hidden until asked for, so nobody is confused by them.
         toggle = ttk.Label(self.body, text="\u25B8 Advanced", foreground="#1D4ED8", cursor="hand2")
         toggle.grid(row=5, column=0, sticky="w", pady=(16, 0))
         advanced = ttk.Frame(self.body)
-        ttk.Label(advanced, text=f"Only for a computer without internet: download {model.filename} on another "
-                                 "computer from huggingface.co/Qwen/Qwen3-4B-GGUF, copy it here (for example on a "
-                                 "USB stick), then choose it below. It must be that exact file: other copies of "
-                                 "Qwen, such as Ollama's, won't work.",
-                  foreground=GREY, justify="left", wraplength=int(580 * self._k)).pack(anchor="w", pady=(4, 6))
-        self.file_btn = ttk.Button(advanced, text="Load the model from a file...",
-                                   command=lambda: self._get_model(False))
-        self.file_btn.pack(anchor="w")
+        self._ollama_choices(advanced)
+        if not have_built_in:
+            ttk.Label(advanced, text="Load the built-in model from a file", font=("TkDefaultFont", 10, "bold")).pack(
+                anchor="w", pady=(12, 0))
+            ttk.Label(advanced, text=f"Only for a computer without internet: download {model.filename} on another "
+                                     "computer from huggingface.co/Qwen/Qwen3-4B-GGUF, copy it here (for example on "
+                                     "a USB stick), then choose it below. It must be that exact file.",
+                      foreground=GREY, justify="left", wraplength=int(580 * self._k)).pack(anchor="w", pady=(2, 6))
+            self.file_btn = ttk.Button(advanced, text="Load the model from a file...",
+                                       command=lambda: self._get_model(False))
+            self.file_btn.pack(anchor="w")
 
         def flip(_event=None):
             if advanced.winfo_ismapped():
                 advanced.grid_remove()
                 toggle.configure(text="\u25B8 Advanced")
             else:
-                advanced.grid(row=6, column=0, sticky="w")
+                self._list_ollama()
+                advanced.grid(row=6, column=0, sticky="ew")
                 toggle.configure(text="\u25BE Advanced")
+            self._keep_on_screen()
         toggle.bind("<Button-1>", flip)
         self._flip_advanced = flip  # for tests and screenshots
-        self.next_btn.configure(state="disabled")
+        self._next_if_ready()
+
+    def _keep_on_screen(self):
+        """Move the window up if it grew past the bottom of the screen, so Next stays in reach."""
+        self.win.update_idletasks()
+        bar = int(80 * self._k)  # the title bar and the Windows taskbar
+        room = self.win.winfo_screenheight() - bar
+        self.win.maxsize(self.win.winfo_screenwidth(), max(room, int(460 * self._k)))
+        if self.win.winfo_y() + self.win.winfo_reqheight() > room:
+            self.win.geometry(f"+{self.win.winfo_x()}+{max(0, room - self.win.winfo_reqheight())}")
+
+    def _next_if_ready(self):
+        self.next_btn.configure(state="normal" if self.app.model.is_ready() else "disabled")
+
+    # ------------------------------------------------- a model from Ollama
+    def _ollama_choices(self, parent):
+        """The list of models Ollama has already downloaded (filled in when Advanced is opened)."""
+        ttk.Label(parent, text="Use a model you already have from Ollama", font=("TkDefaultFont", 10, "bold")).pack(
+            anchor="w", pady=(6, 0))
+        self.ollama_text = ttk.Label(parent, foreground=GREY, justify="left", wraplength=int(580 * self._k))
+        self.ollama_text.pack(anchor="w", pady=(2, 6))
+        self.ollama_box = ttk.Frame(parent)  # packed only when there is something to list
+        self.ollama_list = tk.Listbox(self.ollama_box, height=3, width=56, exportselection=False,
+                                      activestyle="none")
+        scroll = ttk.Scrollbar(self.ollama_box, command=self.ollama_list.yview)
+        self.ollama_list.configure(yscrollcommand=scroll.set)
+        self.ollama_list.pack(side="left")
+        scroll.pack(side="left", fill="y")
+        self.ollama_list.bind("<<ListboxSelect>>", lambda _e: self._ollama_button_state())
+        self.ollama_row = ttk.Frame(parent)
+        self.ollama_row.pack(anchor="w", pady=(6, 0))
+        self.ollama_btn = ttk.Button(self.ollama_row, text="Use this model", command=self._try_ollama)
+        self.ollama_btn.pack(side="left", padx=(0, 8))
+        self.ollama_cancel_btn = ttk.Button(self.ollama_row, text="Cancel", command=lambda: self.cancel.set(),
+                                            state="disabled")
+        self.ollama_cancel_btn.pack(side="left", padx=(0, 8))
+        self.folder_btn = ttk.Button(self.ollama_row, text="Choose Ollama's models folder...",
+                                     command=self._choose_ollama_folder)
+        self.folder_btn.pack(side="left")
+        self.ollama_found: list[ollama_models.OllamaModel] = []
+
+    def _list_ollama(self):
+        folder = Path(self.app.ollama_folder) if self.app.ollama_folder else None
+        self.ollama_found = ollama_models.find(folder)
+        self.ollama_list.delete(0, "end")
+        for model in self.ollama_found:
+            self.ollama_list.insert("end", f" {model.name}   ({model.size / 1e9:.1f} GB)")
+        if self.ollama_found:
+            self.ollama_text.configure(text="Skips the download. Ollama doesn't need to be running, and its files "
+                                            "are not changed.")
+            self.ollama_box.pack(anchor="w", before=self.ollama_row)
+            self.ollama_list.selection_set(0)
+        else:
+            self.ollama_text.configure(text=messages.OLLAMA_NONE_FOUND)
+            self.ollama_box.pack_forget()
+        self._ollama_button_state()
+
+    def _ollama_button_state(self):
+        ok = bool(self.ollama_found and self.ollama_list.curselection()) and not self.busy
+        self.ollama_btn.configure(state="normal" if ok else "disabled")
+
+    def _choose_ollama_folder(self):
+        chosen = filedialog.askdirectory(parent=self.win, title="Choose the folder where Ollama keeps its models",
+                                         mustexist=True)
+        if chosen:
+            self.app.ollama_folder = str(ollama_models.as_models_folder(Path(chosen)))
+            self._list_ollama()
+
+    def _try_ollama(self):
+        """Test the selected model for real; only one that works replaces the current choice."""
+        selected = self.ollama_list.curselection()
+        if not selected:
+            return
+        model = self.ollama_found[selected[0]]
+        if system_check.model_too_big(model.size) and not messagebox.askyesno(
+                "This model may be too big", messages.ollama_too_big(model.size), icon="warning", parent=self.win):
+            return
+        self.cancel = cancel = threading.Event()
+        self._busy(True)
+        self.test_step = f"Trying {model.name}..."
+        self.test_started = time.monotonic()
+        self.bar.configure(mode="indeterminate")
+        self.bar.grid()
+        self.bar.start(15)
+        self._test_tick()
+
+        def work():
+            try:
+                why = ollama_models.problem(model.path)
+                if why == ollama_models.THINKING_ONLY:
+                    raise ThinkingModel(why)
+                if why:
+                    raise EngineError(why)
+                self.app._stop_engine()  # two models at once may not fit in memory
+                check_model(model.path, cancel)
+                self.messages.put(("ollama_done", model, None))
+            except RequestAborted:
+                self.messages.put(("ollama_done", model, "cancelled"))
+            except (EngineError, OSError) as exc:
+                applog.error("Setup: trying a model from Ollama", exc)
+                self.messages.put(("ollama_done", model, messages.ollama_model(exc)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_ollama_done(self, model, error):
+        self.test_started = None
+        self._set("bar", mode="determinate", value=0)
+        try:
+            self.bar.stop()
+            self.bar.grid_remove()
+        except tk.TclError:
+            pass
+        self._busy(False)
+        if error is None and self.cancel.is_set():
+            error = "cancelled"  # Cancel was clicked just as the test finished
+        if error is not None:
+            stopped = error == "cancelled"
+            self._set("job_status", text="Stopped. Nothing was changed." if stopped else error,
+                      foreground=GREY if stopped else RED)
+            self._next_if_ready()
+            return
+        self._switch(model_files.ollama_choice(model))
+        self.app._log(f"The app will use {model.name}, a model from Ollama.")
+        if not self.app.ollama_note_seen:
+            messagebox.showinfo("Check the minutes with extra care", messages.OLLAMA_UNTESTED, parent=self.win)
+            self.app.ollama_note_seen = True
+            self.app._save_settings()
+
+    def _use_built_in(self):
+        self._switch(model_files.built_in())
+        self.app._log("The app will use its built-in AI model.")
+
+    def _switch(self, choice):
+        if choice != self.app.model:
+            self.test_lines, self.tested_where = [], ""  # those were for the other model
+            self.app.set_model(choice)
+        self._go(2)
 
     def _page_3(self):
         self._title("Test this computer")
-        if not model_files.is_installed():
+        if not self.app.model.is_ready():
             self._text(1, "The AI model isn't on this computer yet. Go back to \"AI model\" first.",
                        foreground=ORANGE)
             self.next_btn.configure(state="disabled")
@@ -277,7 +436,7 @@ class SetupWizard:
     # ------------------------------------------------------------- helpers
     def _speed(self) -> float | None:
         backend = self.app.vars["engine_backend"].get()
-        return self.app.speed_for(f"{model_files.MODEL.name} ({backend})") if backend else None
+        return self.app.speed_for(self.app.model.speed_key(backend)) if backend else None
 
     @staticmethod
     def _hour_text(speed: float) -> str:
@@ -294,9 +453,10 @@ class SetupWizard:
         state = "disabled" if on else "normal"
         for button in (self.back_btn, self.next_btn, self.later_btn):
             button.configure(state=state)
-        for name in ("download_btn", "file_btn", "test_btn"):
+        for name in ("download_btn", "file_btn", "test_btn", "built_in_btn", "ollama_btn", "folder_btn", "ollama_list"):
             self._set(name, state=state)
-        self._set("job_cancel_btn", state="normal" if on else "disabled")
+        for name in ("job_cancel_btn", "ollama_cancel_btn"):
+            self._set(name, state="normal" if on else "disabled")
 
     def _set(self, widget_name: str, **kw):
         widget = getattr(self, widget_name, None)
@@ -315,8 +475,8 @@ class SetupWizard:
             if not source:
                 return
         self.cancel = threading.Event()
-        self.job_cancel_btn.configure(command=self.cancel.set)
         self._busy(True)
+        self.bar.grid()
         started = time.monotonic()
         action = "Downloading" if download else "Checking"
 
@@ -416,14 +576,14 @@ class SetupWizard:
         self._busy(False)
         if error is None:
             self.app._log("The AI model is ready.")
-            self._go(2)
+            self._switch(model_files.built_in())
         elif error == "cancelled":
             self._set("job_status", text="Download stopped. Next time it continues where it stopped.",
                       foreground=GREY)
-            self.next_btn.configure(state="disabled")
+            self._next_if_ready()
         else:
             self._set("job_status", text=error, foreground=RED)
-            self.next_btn.configure(state="disabled")
+            self._next_if_ready()
 
     def _test_tick(self):
         """Every second while testing: the current step and the time so far."""

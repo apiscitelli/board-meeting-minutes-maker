@@ -93,9 +93,9 @@ def support_report(version: str, settings: dict) -> str:
 
     memory = system_check.total_memory()
     win, _ok = system_check.windows_version()
-    model = model_files.MODEL
+    model = model_files.choice_from_settings(settings.get("ollama_model"))
     try:
-        installed = model_files.is_installed()
+        installed = model.is_ready()
     except Exception:  # noqa: BLE001  (a report must never fail)
         installed = None
     try:
@@ -123,7 +123,7 @@ def support_report(version: str, settings: dict) -> str:
                                                                                "unknown")),
         line("AI engines included", ", ".join(backends) or "none found"),
         line("Engine chosen by the computer test", settings.get("engine_backend") or "not tested yet"),
-        line("AI model", f"{model.name} ({'installed' if installed else 'not installed' if installed is False else 'unknown'})"),
+        line("AI model", f"{model.key}, {model.size / 1e9:.1f} GB ({'installed' if installed else 'not installed' if installed is False else 'unknown'})"),
         line("Setup finished", "yes" if settings.get("setup_done") else "no"),
         line("Computer test (seconds per 1,000 words)",
              ", ".join(f"{k}: {v:.0f}" for k, v in estimates.items()) or "none"),

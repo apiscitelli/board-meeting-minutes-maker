@@ -59,6 +59,7 @@ class LlamaServerClient:
         self._tokens = 0
         self.last_looped = False
         self.last_salvaged = False
+        self.last_thought = False  # the model wrote "thinking" although it was told not to
 
     def abort(self) -> None:
         """Stop the request in progress (safe to call from another thread).
@@ -102,6 +103,7 @@ class LlamaServerClient:
             self._tokens = 0
         parts: list[str] = []
         self.last_looped = False
+        self.last_thought = False
         try:
             connection.request("POST", url.path, body=json.dumps(payload).encode("utf-8"),
                                headers=self._headers())
@@ -177,7 +179,10 @@ class LlamaServerClient:
         if data.get("error"):
             raise EngineError(f"The AI engine reported an error: {data['error']}")
         choices = data.get("choices") or [{}]
-        piece = (choices[0].get("delta") or {}).get("content") or ""
+        delta = choices[0].get("delta") or {}
+        piece = delta.get("content") or ""
+        if (delta.get("reasoning_content") or "").strip() or "<think>" in piece or "</think>" in piece:
+            self.last_thought = True
         return piece, False
 
     def check(self) -> str:

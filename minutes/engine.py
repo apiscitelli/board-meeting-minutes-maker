@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import applog, paths
-from .llm_client import EngineError, LlamaServerClient, RequestAborted
+from .llm_client import EngineError, LlamaServerClient, RequestAborted, parse_json
 
 BACKENDS = ("vulkan", "cpu")
 BACKEND_LABELS = {"auto": "Automatic (recommended)", "vulkan": "Graphics card", "cpu": "Processor only"}
@@ -320,6 +320,69 @@ def choose_backend(model_path: Path, cancel: threading.Event | None = None,
         raise EngineError(f"The AI engine could not run on this computer ({details}).")
     best = min(working, key=lambda r: r.seconds)
     return best.backend, results
+
+
+# ------------------------------------------- trying a model the person chose
+class ThinkingModel(EngineError):
+    """The model always writes out its reasoning first, which is slow and could end up in the minutes."""
+
+
+CHECK_REQUEST = ("From this meeting note, give the motion, who moved it and whether it passed.\n\n"
+                 "Priya moved that the board approve the picnic budget. Omar seconded. All in favour. Carried.")
+CHECK_SCHEMA = {
+    "type": "object",
+    "properties": {"motion": {"type": "string"}, "moved_by": {"type": "string"}, "passed": {"type": "boolean"}},
+    "required": ["motion", "moved_by", "passed"], "additionalProperties": False}
+
+
+def check_model(model_path: Path, cancel: threading.Event | None = None) -> None:
+    """A short real test: the model must load and give a sensible reply in the layout the app needs.
+
+    Uses the graphics card, or the processor if that doesn't work. Raises EngineError if the model
+    doesn't work, ThinkingModel if it can't stop "thinking", RequestAborted on Cancel."""
+    failure = EngineError("The AI engine is missing. Please reinstall the app.")
+    for backend in available_backends():
+        if backend == "vulkan" and list_graphics_cards() == []:
+            continue
+        try:
+            return _check_model_on(model_path, backend, cancel)
+        except (RequestAborted, ThinkingModel):
+            raise
+        except EngineError as exc:
+            if cancel is not None and cancel.is_set():
+                raise RequestAborted("Cancelled") from exc
+            failure = exc
+    raise failure
+
+
+def _check_model_on(model_path: Path, backend: str, cancel: threading.Event | None) -> None:
+    engine = LlamaServerEngine(model_path, backend)
+    done = threading.Event()
+    try:
+        engine.start(cancel)
+        client = engine.client()
+        if cancel is not None:
+            def watch():
+                while not done.is_set():
+                    if cancel.wait(0.2):
+                        client.abort()
+                        return
+            threading.Thread(target=watch, daemon=True).start()
+        system = "You answer briefly."
+        client.chat(system, "Say hello.", max_tokens=60)  # free text: "thinking" shows here
+        thought = client.last_thought
+        reply = client.chat(system, CHECK_REQUEST, CHECK_SCHEMA, max_tokens=300)
+        if thought or client.last_thought:
+            raise ThinkingModel("The model can't stop thinking")
+        try:
+            answer = parse_json(reply)
+        except ValueError as exc:
+            raise EngineError("The model's reply was not in the layout the app needs") from exc
+        if "priya" not in str(answer.get("moved_by")).lower() or not str(answer.get("motion") or "").strip():
+            raise EngineError("The model's reply did not make sense")
+    finally:
+        done.set()
+        engine.stop()
 
 
 # ------------------------------------------------- Windows: close with the app
