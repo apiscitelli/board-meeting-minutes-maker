@@ -125,11 +125,25 @@ def test_a_failed_try_says_which_model_is_still_in_use(make_app, tmp_path, monke
     app = make_app(ollama_model=saved)
     wizard = _page(app)
     assert wizard.ollama_list.curselection() == (1,)  # the one in use is selected, not the first
+    assert [row.endswith("in use") for row in wizard.ollama_list.get(0, "end")] == [False, True]
     _use(wizard, 0)
     said = wizard.job_status.cget("text")
     assert said == ("broken:latest doesn't work with this app. Nothing was changed: the app is still using "
                     "llama3.2:latest.")
     assert _state(wizard.next_btn) == "normal"
+
+
+def test_the_list_follows_a_change_of_model(make_app, tmp_path):
+    ollama_folder.add(tmp_path / "ollama", "library/qwen3/14b")
+    ollama_folder.add(tmp_path / "ollama", "library/qwen3/8b")
+    app = make_app(setup_done=True)
+    wizard = _page(app)
+    for row in (0, 1):  # try the 14b model, then the 8b one
+        _use(wizard, row)
+        wizard._flip_advanced()
+        wizard.win.update()
+        assert wizard.ollama_list.curselection() == (row,)
+        assert wizard.ollama_list.get(row).endswith("in use")
 
 
 def test_a_model_that_is_too_big_is_only_tried_if_asked(make_app, tmp_path, monkeypatch):

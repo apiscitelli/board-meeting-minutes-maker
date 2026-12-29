@@ -244,15 +244,18 @@ class SetupWizard:
         folder = Path(self.app.ollama_folder) if self.app.ollama_folder else None
         self.ollama_found = ollama_models.find(folder)
         self.ollama_list.delete(0, "end")
-        for model in self.ollama_found:
-            self.ollama_list.insert("end", f" {model.name}   ({model.size / 1e9:.1f} GB)")
+        chosen = self.app.model
+        in_use = [chosen.from_ollama and m.path == chosen.path for m in self.ollama_found]
+        for model, using in zip(self.ollama_found, in_use):
+            self.ollama_list.insert("end", f" {model.name}   ({model.size / 1e9:.1f} GB)" +
+                                    ("   in use" if using else ""))
         if self.ollama_found:
             self.ollama_text.configure(text="Skips the download. Ollama doesn't need to be running, and its files "
                                             "are not changed.")
             self.ollama_box.pack(anchor="w", before=self.ollama_row)
-            in_use = [i for i, m in enumerate(self.ollama_found) if m.path == self.app.model.path]
-            self.ollama_list.selection_set(in_use[0] if in_use else 0)
-            self.ollama_list.see(in_use[0] if in_use else 0)
+            first = in_use.index(True) if True in in_use else 0
+            self.ollama_list.selection_set(first)
+            self.ollama_list.see(first)
         else:
             self.ollama_text.configure(text=messages.OLLAMA_NONE_FOUND)
             self.ollama_box.pack_forget()
