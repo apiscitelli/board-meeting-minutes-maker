@@ -642,7 +642,8 @@ def _run_all(args, meetings, client, engine_label) -> int:
                 results.append({"label": f"{meeting['name']} ({'agenda' if use_agenda else 'no agenda'})",
                                 "error": str(exc)})
                 print(f"  ERROR: {exc}")
-            write_reports(results, computer_info(engine_label, "Qwen3 4B (Q4_K_M)"), out_dir)
+            write_reports(results, computer_info(engine_label, f"file {Path(args.model_file).name}" if args.model_file
+                                                  else "Qwen3 4B (Q4_K_M)"), out_dir)
     print(f"\nFinished. Results are in: {out_dir}")
     print("report.md has no meeting content and is safe to share; details.md does contain meeting content.")
     return 0

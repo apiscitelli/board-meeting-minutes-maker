@@ -15,7 +15,13 @@ longer listed, and a failed try now names the model and says which one is still 
 
 With `llama3.2:latest`, the whole app was run from setup to a finished Word document for the sample meeting: no
 download, connections only to this computer (127.0.0.1), and Ollama's files unchanged. "Accepted" says
-nothing about the quality of the minutes; no Ollama model has been scored yet.
+nothing about the quality of the minutes.
+
+**Scored:** `qwen3:8b` got 95.8% on the seven test meetings, against 94.4% recorded for the built-in model
+(`docs/baseline-results/ollama-qwen3-8b/report.md`). Anthony agreed to score it instead of `qwen3:4b-q4_K_M`,
+because it is a model he uses.
+
+**Left to do:** plan step 7. The draft wording is in `docs/DRAFT-1.2-wording.md`, waiting for his approval.
 
 ## Changes made at approval (29 Dec 2026)
 
@@ -23,8 +29,8 @@ Ollama's `qwen3:4b` is now Qwen3 4B **Thinking** 2507 (seen in its registry and 
 description), not the model this app uses. It can't switch its "thinking" off. So:
 
 1. **Thinking-only models are turned down** with a plain message, including a plain `qwen3:4b` download.
-2. **The quality test uses `qwen3:4b-q4_K_M`**, the original edition. It is a different file from the built-in
-   model (2.62 GB, not 2.50 GB), so all seven meetings are needed.
+2. **The quality test uses all seven meetings.** The original edition, `qwen3:4b-q4_K_M`, is a different file
+   from the built-in model (2.62 GB, not 2.50 GB). Later changed to `qwen3:8b`; see "Scored" below.
 3. **The short test is stricter:** it also turns down models that show their reasoning, that have no chat
    instructions in the file (Ollama's `gpt-oss:20b`), or whose answer to a simple question makes no sense.
 
@@ -87,7 +93,7 @@ Why not connect to Ollama itself: with our own engine, the text length, "thinkin
 5. A missing folder, damaged list, missing file, unsupported model and too-large model each give a plain sentence saying what to do.
 6. Without opening Advanced, setup looks and works exactly as in 1.1.
 7. All existing tests pass, and the Windows build passes.
-8. With Ollama's `qwen3:4b-q4_K_M`, all seven test meetings score within 3 points of the built-in model.
+8. With Ollama's `qwen3:8b`, all seven test meetings score within 3 points of the built-in model.
 
 ## Boundaries
 
@@ -116,7 +122,7 @@ Each step ends with its tests passing.
 3. **Checks before accepting** (`system_check.py`, `engine.py`): memory warning, short real test, speeds kept per model.
 4. **Setup page and main window** (`setup_wizard.py`, `minutes_app.py`), with screenshots.
 5. **Checkpoint: Anthony tries a build on his PC with a real Ollama model.** This is the first test of a file Ollama downloaded and of Windows, so do it before any polish.
-6. **Scores** for `qwen3:4b-q4_K_M` from Ollama. Warn Anthony first: about 1.5 hours for the seven meetings, longer if the cloud machine is slow.
+6. **Scores** for `qwen3:8b` from Ollama (done). Warn Anthony first: about 1.5 hours for the seven meetings, longer if the cloud machine is slow.
 7. **Wording, version 1.2 and the Store texts**, after his approval. This release also carries the summary fix already on main (959d67d).
 
 **Main risk:** some Ollama models are packed in a way only Ollama can open. The short test catches them, but the list may show models that then fail. If `qwen3:4b-q4_K_M` itself fails, the design comes back to Anthony.
