@@ -207,7 +207,9 @@ def generate_minutes(
     # In-camera sessions are always looked for. Unless they are to be written like any other item,
     # in the same document, they are taken out and written up on their own, at the chosen level.
     level = settings.in_camera if settings.in_camera in incamera.LEVELS else "brief"
-    detection = incamera.find_sessions(transcript, [s.title for s in agenda_sections],
+    # One sentence per line, so private words said in the same turn as "we're in camera now" stay private.
+    sentences = incamera.by_sentence(transcript)
+    detection = incamera.find_sessions(sentences, [s.title for s in agenda_sections],
                                        [s.number for s in agenda_sections])
     for session in detection.sessions:
         when = (f": {session.start_time}" + (f" to {session.end_time}" if session.end_time else "")
@@ -220,7 +222,7 @@ def generate_minutes(
         progress(0.04, "No in-camera (closed or private) session was found, so there will be no separate "
                        "confidential document.")
     handle_in_camera = bool(detection.sessions) and (level != "normal" or settings.in_camera_separate)
-    open_transcript, in_camera_parts = (incamera.split(transcript, detection.sessions) if handle_in_camera
+    open_transcript, in_camera_parts = (incamera.split(sentences, detection.sessions) if handle_in_camera
                                         else (transcript, []))
     chunks = split_into_chunks(open_transcript, settings.chunk_words, settings.overlap_words)
     ended_in_camera = handle_in_camera and any(x.no_return for x in detection.sessions)
@@ -298,6 +300,8 @@ def generate_minutes(
         [n for n in info.regrets if not checks.is_generic(n) and checks.name_in_text(n, transcript)], speakers)
     info.guests = names.dedupe_names(
         [n for n in info.guests if not checks.is_generic(n) and checks.name_in_text(n, transcript)], speakers)
+    # Someone who spoke is a guest only if the transcript says so: models sometimes call the whole board guests.
+    info.guests = [g for g in info.guests if g not in speakers or checks.shown_as_guest(g, transcript)]
     info.present = [p for p in info.present
                     if not _name_in(p, info.regrets) and not _name_in(p, info.guests)]
     if attendees:
@@ -414,6 +418,8 @@ def generate_minutes(
         progress(0.99, f"  Left out {counts['times_removed']} meeting time(s) that nobody said in the transcript.")
     if settings.meeting_date.strip():
         info.date = settings.meeting_date.strip()
+    if checks.is_organization(info.location, agenda or "", transcript):
+        info.location = ""
     if settings.location.strip():
         info.location = settings.location.strip()
 
