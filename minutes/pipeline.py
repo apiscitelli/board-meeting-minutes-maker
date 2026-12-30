@@ -218,6 +218,9 @@ def generate_minutes(
                                                              " Its end is unclear; check what is included."))
     if detection.unclear and not detection.sessions:
         progress(0.04, "There may have been an in-camera session, but the transcript doesn't show where.")
+    elif detection.unclear:
+        progress(0.04, "It isn't clear where an in-camera session starts or ends. Check the regular minutes for "
+                       "anything confidential before you share them.")
     if settings.in_camera_separate and not detection.sessions:
         progress(0.04, "No in-camera (closed or private) session was found, so there will be no separate "
                        "confidential document.")
@@ -356,8 +359,13 @@ def generate_minutes(
                 placed.append((section, session))
             in_camera_sections = []
         _drop_in_camera_items(sections, placed)
-    elif detection.unclear and not detection.sessions and level != "normal":
-        _place_in_camera(sections, Section(number="", title=incamera.TITLE, paragraphs=[incamera.UNCLEAR_NOTE]))
+    if detection.unclear and (level != "normal" or settings.in_camera_separate):
+        # Private words may be in the open part, or open ones in the in-camera part: say so where the secretary looks.
+        written = next((s for s in sections if incamera.is_in_camera_title(s.title)), None) if handle_in_camera else None
+        if written is not None:
+            written.paragraphs.append(incamera.UNCLEAR_NOTE)
+        else:
+            _place_in_camera(sections, Section(number="", title=incamera.TITLE, paragraphs=[incamera.UNCLEAR_NOTE]))
 
     progress(0.99, "Checking names, figures and dates against the transcript...")
     _use_known_names(sections + in_camera_sections, info, speakers)

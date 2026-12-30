@@ -10,6 +10,16 @@ from minutes import incamera, prompts
 from minutes.pipeline import Settings, generate_minutes
 from minutes.writer import in_camera_path, write_docx, write_in_camera_docx
 
+
+def goes_in(said):
+    enter, _ = incamera._read_signs(said)
+    return enter is not None and enter.clear
+
+
+def comes_out(said):
+    return incamera._read_signs(said)[1] is not None
+
+
 TRANSCRIPT = """Ana Reyes: Good evening, it's 7:00, let's call the meeting to order.
 Ben Cho: I move we approve the agenda.
 Dana Fox: Second.
@@ -179,18 +189,18 @@ ZOOM_TALK = ["Ana: Can everyone turn their camera on?", "Ana: My camera is off n
 
 @pytest.mark.parametrize("line", ENTER_LINES)
 def test_ways_of_going_in_camera(line):
-    assert incamera._ENTER.search(incamera._said(line))
+    assert goes_in(incamera._said(line))
 
 
 @pytest.mark.parametrize("line", EXIT_LINES)
 def test_ways_of_coming_back(line):
-    assert incamera._EXIT.search(incamera._said(line))
+    assert comes_out(incamera._said(line))
 
 
 @pytest.mark.parametrize("line", ZOOM_TALK)
 def test_camera_talk_on_video_calls_is_not_in_camera(line):
     said = incamera._said(line)
-    assert not incamera._ENTER.search(said) and not incamera._EXIT.search(said)
+    assert not goes_in(said) and not comes_out(said)
 
 
 PRIVATE = (TRANSCRIPT.replace("Can I have a motion to move in camera?", "Can I have a motion to go into private session?")
@@ -373,13 +383,13 @@ def test_made_up_meetings(name, agenda, first, last, no_return, ends_meeting):
     "Nous passons maintenant à huis clos.", "Motion to move to huis clos?",
 ])
 def test_nicknames_for_a_closed_session(line):
-    assert incamera._ENTER.search(line)
+    assert goes_in(line)
 
 
 @pytest.mark.parametrize("line", ["We did a Triple P parenting course.", "I prefer the 3 p.m. session.",
                                   "Please turn your camera on."])
 def test_not_a_closed_session(line):
-    assert not incamera._ENTER.search(line) and not incamera.MENTION.search(line)
+    assert not goes_in(line) and not incamera.MENTION.search(line)
 
 
 @pytest.mark.parametrize("title,closed", [("Secret Session", True), ("Private Private", True), ("PP Session", True),
@@ -392,20 +402,19 @@ def test_nickname_agenda_titles(title, closed):
 
 
 def test_times_said_in_words():
-    from minutes.incamera import find_sessions
+    from minutes.incamera import by_sentence, find_sessions
     from minutes.readers import read_document
     from minutes.transcripts import normalize_transcript
     text = normalize_transcript(read_document(Path("tests/fixtures/synthetic/soccer_incamera.txt")))
-    sessions = find_sessions(text).sessions
+    sessions = find_sessions(by_sentence(text)).sessions  # as the app does
     assert len(sessions) == 1
     assert (sessions[0].start_time, sessions[0].end_time) == ("7:20", "7:32")
 
 
 def test_spoken_numbers_that_are_not_times():
-    from minutes.incamera import _time_near
     for line in ["Wen: It's two hundred dollars for the afternoon.", "Al: That's ten people.",
                  "Al: We are at twelve members now."]:
-        assert _time_near([line], 0) == ""
+        assert incamera._time_in(incamera.by_sentence(line).lines) == ""
 
 
 def test_minutes_say_whether_an_in_camera_session_was_found():
