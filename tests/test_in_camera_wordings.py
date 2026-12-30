@@ -71,3 +71,12 @@ def test_doubt_is_shown_in_the_minutes_even_when_a_session_was_found():
         "\nBen Cho: Jordan was late again.\nAna Reyes: We're back in open session.\nBen Cho: Good night.")
     minutes = generate_minutes(FakeClient(), text, None, Settings(in_camera="brief"))
     assert any(incamera.UNCLEAR_NOTE in p for s in minutes.sections for p in s.paragraphs)
+
+
+@pytest.mark.parametrize("said,shown", [("eight seventeen", "8:17"), ("seven thirteen", "7:13"), ("eight ten", "8:10"),
+                                        ("seven thirty-two", "7:32")])
+def test_the_return_time_is_read_after_the_motion_to_come_out(said, shown):
+    _, found = _open(f"{BEFORE}{IN}\nBob: VOLKOV owes us money.\nAnn: Can I have a motion to come out of camera?\n"
+                     f"Cy: So moved.\nBob: Second.\nAnn: All in favour? Good. It's {said} and we're back in open session."
+                     f"{AFTER}")
+    assert found.sessions[0].end_time == shown
