@@ -880,11 +880,21 @@ def quote_supported(quote: str, text: str, share: float = 0.6) -> bool:
     needed = max(2, int(len(content) * share + 0.999))
     window = len(q) + 10
     content_set = set(content)
-    for start in range(0, max(1, len(words) - len(q) + 1)):
+    lead = next(i for i, w in enumerate(q) if w in content_set)  # "I don't think so, but...": where its first real word is
+    for start in range(0, max(1, len(words) - len(q) + 1) + lead):
+        if start >= len(words):
+            break
         chunk = set(words[start:start + window])
         if words[start] in content_set and len(content_set & chunk) >= needed:
             return True
     return False
+
+
+def lines_around(quote: str, transcript: str) -> str:
+    """The turn with these words and the few before it: they show which item it belongs to."""
+    lines = [line for line in transcript.splitlines() if line.strip()]
+    at = next((i for i, line in enumerate(lines) if quote_supported(quote, line, 0.8)), None)
+    return "" if at is None else "\n".join(lines[max(0, at - 12):at + 1])
 
 
 def commits_to_task(quote: str) -> bool:
@@ -928,6 +938,32 @@ _CARRIED_HINT = re.compile(r"\b(?:carried|carries|passed|passes|adopted|approved
                            r"no (?:opposition|objections?|votes against))\b", re.I)
 _UNANIMOUS_HINT = re.compile(r"\bunanimous(?:ly)?\b", re.I)
 _DEFEATED_HINT = re.compile(r"\b(?:defeated|fails|failed|did not (?:pass|carry)|majority (?:against|opposed))\b", re.I)
+
+
+# Any way of saying a motion did not pass.
+_LOST = re.compile(r"\b(?:defeat\w*|fail\w*|(?:motion|vote|amendment|it|that)(?:'s| is| was| has)? (?:lost|loses|falls|dies|died|tied)|reject\w*|(?:not|never|n't|doesn't|didn't|does not|did not|isn't|is not|"
+                   r"hasn't|has not) (?:been )?(?:pass\w*|carr\w*|approved|adopted|go(?:ing)? (?:ahead|through))|voted? (?:it )?down|"
+                   r"turned down|opposed ha(?:s|ve) it|nays? ha(?:s|ve) it|majority (?:is |was )?(?:against|opposed)|"
+                   r"tie vote|a tie|down it goes)\b", re.I)
+
+
+def check_defeated(details: str, transcript: str) -> str:
+    """The result to show for a motion the model called Defeated.
+
+    "Four to one, it carries" is a pass. If nobody in the whole meeting said that anything was defeated, the word
+    has nothing behind it: Carried if the vote was read out with a "carried", otherwise Unclear."""
+    if _LOST.search(transcript.replace("\u2019", "'")):
+        said = " ".join(_words(details))
+        carried = [s for s in re.split(r"(?<=[.!?])\s+|\n", transcript) if said and len(said.split()) >= 3
+                   and said in " ".join(_words(s))]
+        if carried and all(_CARRIED_HINT.search(s) and not _LOST.search(s) for s in carried):
+            return "Carried"
+        return "Defeated"
+    said = " ".join(_words(details))
+    if said and any(said in " ".join(_words(s)) and _CARRIED_HINT.search(s)
+                    for s in re.split(r"(?<=[.!?])\s+|\n", transcript)):
+        return "Carried"
+    return "Unclear"
 
 
 def result_from_details(details: str) -> str:
@@ -1053,6 +1089,8 @@ def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
         for motion in section.motions:
             if motion.result in ("", "Unclear"):
                 motion.result = result_from_details(motion.vote_details) or "Unclear"
+            if motion.result.strip().lower() == "defeated":
+                motion.result = check_defeated(motion.vote_details, transcript)
             motion.moved_by = keep_motion_name(motion.moved_by, "move", motion.text)
             motion.seconded_by = keep_motion_name(motion.seconded_by, "second", motion.text)
             if motion.seconded_by and motion.moved_by and _same_person(motion.seconded_by, motion.moved_by):

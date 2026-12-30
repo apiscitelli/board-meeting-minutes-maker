@@ -97,3 +97,42 @@ def test_letting_people_know_is_not_a_task():
     assert not pipeline._keep_action({"task": "Inform the group", "owner": "Hamid", "quote": "I might be away. I'll let you know."})
     assert pipeline._keep_action({"task": "Ask", "owner": "Hamid", "quote": "I'll ask the town and let you know."})
     assert checks.missed_commitments("Hamid Noor: I might be away. I'll let you know.\nAnn Bell: Okay.", []) == []
+
+
+def _result(transcript, details):
+    section = Section(number="", title="Item", motions=[Motion(text="That the library open Sundays", result="Defeated",
+                                                               vote_details=details)])
+    checks.verify([section], pipeline.MeetingInfo(), transcript)
+    return section.motions[0].result
+
+
+def test_four_to_one_it_carries_is_not_defeated():
+    said = "Bea Quin: Opposed?\nTobias Lind: Opposed.\nBea Quin: Fair enough. Four to one, it carries."
+    assert _result(said, "Four to one") == "Carried"
+    assert _result(said + "\nBea Quin: The fence motion failed last year.", "Four to one") == "Carried"
+    assert _result("Bea Quin: Opposed?\nTobias Lind: Opposed.\nBea Quin: Okay, next.", "One opposed") == "Unclear"
+
+
+def test_a_motion_that_was_defeated_stays_defeated():
+    for words in ("One to four, the motion is defeated.", "One to four, so that fails.", "It doesn't pass, one to four.",
+                  "One to four. That didn't carry."):
+        assert _result(f"Bea Quin: Opposed?\nBea Quin: {words}", "One to four") == "Defeated", words
+
+
+def test_a_missed_task_goes_under_what_was_being_discussed():
+    text = ("Bea Quin: Sunday hours. Should the library open Sundays?\nYusuf Kar: Yes, from October.\nBea Quin: It carries.\n"
+            "Colm Dev: I'll have the desk count heads, and I'll bring you the numbers in January.\nBea Quin: Next meeting is April 8th.")
+    sections = [{"agenda_item": "7.1 Sunday Opening Hours", "key_points": ["Library to open Sundays from October"]},
+                {"agenda_item": "Adjournment", "key_points": ["The meeting ended"]}]
+    pipeline._file_actions([{"task": "Count heads", "owner": "Colm Dev", "firm": True,
+                             "quote": "I'll have the desk count heads, and I'll bring you the numbers in January."}], text, sections)
+    assert [len(s.get("action_items", [])) for s in sections] == [1, 0]
+    assert not pipeline._keep_action({"task": "Agree to the pilot", "owner": "Yusuf", "quote": "I can live with that."})
+
+
+def test_a_whole_sentence_starting_with_a_short_word_supports_itself():
+    said = "I don't think so, but I can check with the town."
+    assert checks.quote_supported(said, said)
+    assert checks.quote_supported(said, "Ann Bell: " + said)
+    assert not checks.quote_supported(said, "I don't think so, but I can paint the big fence.")
+    assert not checks.quote_supported(said, "")

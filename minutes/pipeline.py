@@ -861,6 +861,8 @@ def _keep_action(action: dict) -> bool:
     quote = str(action.get("quote", "")).replace("\u2019", "'")
     if _REMINDER.search(quote) and not _FIRM.search(quote):
         return False  # "Just a reminder that the survey closes Friday" was said, not a task for later
+    if re.fullmatch(r"\W*I (?:can|could) live with (?:that|it|this)\W*", quote, re.I):
+        return False  # agreeing in a discussion
     if _ONLY_LET_KNOW.search(quote):
         return False  # "I might be away. I'll let you know." is about coming to the next meeting
     tentative = _is_tentative(action)
@@ -960,7 +962,9 @@ def _file_actions(actions: list, excerpt: str, chunk_sections: list[dict]) -> No
         already = any(e and len(words & e) >= 0.5 * min(len(words), len(e)) for e in existing)
         if already:
             continue
-        scores = [len(words & section_words(sec)) for sec in chunk_sections]
+        # "I'll bring you the numbers in January" names no item: what was being discussed shows which it is.
+        near = _content_words(checks.lines_around(quote, excerpt))
+        scores = [3 * len(words & section_words(sec)) + len(near & section_words(sec)) for sec in chunk_sections]
         best = max(scores)
         target = chunk_sections[scores.index(best)] if best > 0 else chunk_sections[-1]
         target.setdefault("action_items", []).append(action)
