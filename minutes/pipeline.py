@@ -334,6 +334,18 @@ def generate_minutes(
             paragraphs = [str(p).strip() for p in reply.get("paragraphs") or [] if str(p).strip()]
         except ValueError:
             reply, paragraphs = None, []
+        if any(_is_run_on(p) for p in paragraphs):
+            # Now and then a small model writes with no capitals or full stops. Asked again, it writes properly.
+            try:
+                again = client.chat_json(prompts.SYSTEM, prompts.summary_prompt(section.title, notes, len(
+                    section.key_points), routine) + "\n\nWrite proper sentences, each with a capital letter and a full stop.",
+                    prompts.SUMMARY_SCHEMA)
+                better = [str(p).strip() for p in again.get("paragraphs") or [] if str(p).strip()]
+            except ValueError:
+                better = []
+            if not better or any(_is_run_on(p) for p in better):
+                better = [" ".join(_sentence(p[:1].upper() + p[1:]) for p in section.key_points)]
+            paragraphs = better
         paragraphs = tidy_summary(paragraphs, section, source)
         if not paragraphs and not (reply is not None and (routine or section.motions)):
             # No usable summary: fall back to the notes (tidied the same way).
@@ -528,6 +540,8 @@ def _in_camera_section(client, excerpt: str, session, level: str, names_note: st
     data["action_items"] = [a for a in data.get("action_items") or []
                             if isinstance(a, dict) and checks.quote_supported(str(a.get("quote", "")), excerpt)
                             and _keep_action(a) and not _is_meeting_business(a, [data])]
+    if level != "motions" and excerpt.strip():
+        _add_missed_actions(client, excerpt, names_note, [data])
     _add_content(section, data)
     if level == "normal" and section.key_points:
         notes = "\n".join(f"- {p}" for p in section.key_points)
@@ -594,7 +608,8 @@ def _drop_in_camera_items(sections: list[Section], placed: list) -> None:
         sections[:] = keep
 
 
-_GOING_IN = incamera.MENTION
+# "move in camera"; small models also write "move into camera" or "into camera mode".
+_GOING_IN = re.compile(incamera.MENTION.pattern + r"|\b(?:move|moves|moved|moving|go|goes|going|went)\s+into\s+camera\b", re.I)
 
 
 def _place_in_camera(sections: list[Section], new: Section, ends_meeting: bool = False) -> None:
@@ -833,6 +848,8 @@ def _is_tentative(action: dict) -> bool:
 
 _REMINDER = re.compile(r"\b(?:just\s+)?a\s+(?:quick\s+|friendly\s+)?reminder\b|\breminding\s+(?:everyone|you|"
                        r"the\s+board|members)\b", re.I)
+_ONLY_LET_KNOW = re.compile(r"^(?:[^.!?]*\b(?:might|may|could|not sure|don't know)\b[^.!?]*[.!?]\s*)?\W*I'll let (?:you|you all|everyone) "
+                            r"know\W*$", re.I)
 _NOBODY = {"", "we", "us", "everyone", "everybody", "all", "all members", "members", "the group", "group",
            "someone", "somebody", "anyone", "tbd", "n/a", "none", "unknown"}
 
@@ -844,6 +861,8 @@ def _keep_action(action: dict) -> bool:
     quote = str(action.get("quote", "")).replace("\u2019", "'")
     if _REMINDER.search(quote) and not _FIRM.search(quote):
         return False  # "Just a reminder that the survey closes Friday" was said, not a task for later
+    if _ONLY_LET_KNOW.search(quote):
+        return False  # "I might be away. I'll let you know." is about coming to the next meeting
     tentative = _is_tentative(action)
     owner = str(action.get("owner", "")).strip().lower()
     if tentative and owner in _NOBODY:
@@ -862,6 +881,10 @@ def _is_meeting_business(action: dict, chunk_sections: list[dict]) -> bool:
     task = str(action.get("task", ""))
     if _PROCEDURAL_TASK.search(task):
         return True
+    # "Can you book it?" "Yes, I'll book it tomorrow.": carrying out what was just decided is a real task.
+    quote = str(action.get("quote", "")).replace("\u2019", "'")
+    if checks.commits_to_task(quote) and str(action.get("owner", "")).strip().lower() not in _NOBODY:
+        return False
     words = _content_words(task)
     # Taking a decision to another body ("Recommend to the board that...") is real follow-up work.
     if len(words) < 3 or re.match(r"\s*(?:recommend|present|bring|report|take|send|forward)\b", task, re.I):
@@ -884,14 +907,45 @@ def _add_separate_actions(client, context: str, excerpt: str, names_note: str, c
     try:
         reply = client.chat_json(prompts.SYSTEM, prompts.actions_prompt(context, excerpt, names_note),
                                  prompts.ACTIONS_SCHEMA)
+        _file_actions(reply.get("action_items") or [], excerpt, chunk_sections)
+    except ValueError:
+        pass
+    _add_missed_actions(client, excerpt, names_note, chunk_sections)
+
+
+_MOST_MISSED = 8
+
+
+def _add_missed_actions(client, excerpt: str, names_note: str, chunk_sections: list[dict]) -> None:
+    """Ask once more about sentences such as "I'll book it tomorrow" that no action item quotes, showing the model only
+    the lines around them. Nothing else in its answer is used."""
+    quotes = [str(a.get("quote", "")) for sec in chunk_sections for a in sec.get("action_items") or []
+              if isinstance(a, dict)]
+    missed = checks.missed_commitments(excerpt, quotes)[:_MOST_MISSED]
+    if not missed:
+        return
+    words = [sentence for sentence, _ in missed]
+    around = "\n...\n".join(dict.fromkeys(lines for _, lines in missed))
+    try:
+        reply = client.chat_json(prompts.SYSTEM, prompts.missed_actions_prompt(words, around, names_note),
+                                 prompts.ACTIONS_SCHEMA)
     except ValueError:
         return
+    wanted = [a for a in reply.get("action_items") or [] if isinstance(a, dict) and any(
+        checks.quote_supported(str(a.get("quote", "")), lines) and (
+            checks.quote_supported(sentence, str(a.get("quote", "")))
+            or checks.quote_supported(str(a.get("quote", "")), sentence)) for sentence, lines in missed)]
+    _file_actions(wanted, excerpt, chunk_sections)
+
+
+def _file_actions(actions: list, excerpt: str, chunk_sections: list[dict]) -> None:
+    """Add these action items to the sections they fit best, without those already there."""
     def section_words(sec: dict) -> set[str]:
         parts = [str(sec.get("agenda_item", ""))] + [str(p) for p in sec.get("key_points") or []]
         parts += [str(d) for d in sec.get("decisions") or []]
         parts += [str(m.get("motion", "")) for m in sec.get("motions") or [] if isinstance(m, dict)]
         return _content_words(" ".join(parts))
-    for action in reply.get("action_items") or []:
+    for action in actions:
         if not isinstance(action, dict) or not str(action.get("task", "")).strip():
             continue
         quote = str(action.get("quote", ""))
@@ -1158,6 +1212,13 @@ def _drop_restated(paragraphs: list[str]) -> list[str]:
     return kept
 
 
+def _is_run_on(text: str) -> bool:
+    """Text written with no sentences: it starts in lower case, or runs on for 60 words without a full stop."""
+    first = re.search(r"[^\W_]", text)
+    return bool(first and first.group(0).islower()) or any(
+        len(part.split()) > 60 for part in re.split(r"[.!?;](?:\s|$)", text))
+
+
 def tidy_summary(paragraphs: list[str], section: Section, source: set[str] | None = None) -> list[str]:
     """Remove padding from a section's discussion summary (any organization, any meeting):
     statements of what was not discussed, sentences that only repeat the heading or describe the
@@ -1186,7 +1247,7 @@ def tidy_summary(paragraphs: list[str], section: Section, source: set[str] | Non
                 continue
             # Going in and out of camera is stated in the in-camera section itself.
             if not incamera.is_in_camera_title(section.title) and (
-                    re.search(r"\bout\s+of\s+camera\b", text, re.I) or incamera.MENTION.search(text)):
+                    re.search(r"\bout\s+of\s+camera\b", text, re.I) or _GOING_IN.search(text)):
                 continue
             if is_call_to_order(section.title) and re.search(r"\bcalled to order\b", text, re.I):
                 continue

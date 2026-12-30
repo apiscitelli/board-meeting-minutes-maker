@@ -240,6 +240,22 @@ def actions_prompt(context: str, excerpt: str, names_note: str = "") -> str:
     )
 
 
+def missed_actions_prompt(sentences: list[str], around: str, names_note: str = "") -> str:
+    """Sentences that sound like someone taking on a task the first two passes left out."""
+    return names_note + (
+        "In each numbered SENTENCE below, somebody at a meeting seems to take on a task. The CONVERSATION shows what "
+        "was said around it, to tell you what the task is about and who said it.\n"
+        "Write one action item for each SENTENCE, and none for anything else in the conversation. An offer that is "
+        "accepted (\"I can call them.\" \"Thank you.\") counts. Skip a SENTENCE only if it is not a task for after "
+        "the meeting.\n"
+        "For each: quote = the SENTENCE, copied exactly; task = what will be done, starting with a verb and naming "
+        "what it is about; owner = who will do it; due = the deadline if one was said, otherwise empty; firm = true, "
+        "or false if it is unclear whether the person took it on.\n\n"
+        "SENTENCES:\n" + "\n".join(f"{i}. {words}" for i, words in enumerate(sentences, start=1))
+        + f"\n\nCONVERSATION:\n{around}"
+    )
+
+
 def _in_camera_schema() -> dict:
     import copy
     item = CHUNK_SCHEMA["properties"]["sections"]["items"]["properties"]
@@ -424,6 +440,7 @@ def summary_prompt(heading: str, notes: str, point_count: int = 0, routine: bool
         "- No filler or interpretation (for example \"indicating broad agreement\" or \"signaling the end of "
         "the session\").\n"
         "- Never write [to be confirmed] in the summary.\n"
-        "- Use only the facts in the notes. Do not add anything.\n\n"
+        "- Use only the facts in the notes. Do not add anything.\n"
+        "- Write complete sentences, with capital letters and full stops.\n\n"
         f"NOTES:\n{notes}"
     )

@@ -32,6 +32,23 @@ _SELF_NAME = re.compile(r"(?:^|[.,;!?]\s*|\bit'?s\s+|\bthis is\s+|\bI'?m\s+|\bmy
                         r"([A-Z][a-z'’\-]+\s+[A-Z][a-z'’\-]+)(?:\s+again)?\s*[.!]?\s*$")
 _COMMITMENT = re.compile(r"\b(?:I'?ll|I will|I can|I'?m going to|I am going to|leave it with me)\b", re.I)
 _ASSIGNS = re.compile(r"\b(?:I'?ll|I will)\s+(?:ask|get|have)\b", re.I)  # "I'll ask Sam to..." is not the speaker's task
+# Said about the meeting itself, or not a task at all: "I'll call this to order", "I'll be in the hall".
+_DURING_MEETING = re.compile(
+    r"\bwhat I'll do\b|\b(?:I'll|I will|I can|I'm going to)\s+(?:also |just |now |be )*(?:chair\w*|"
+    r"call (?:this|the|our) .*\bto order|take (?:a|the|those|your) (?:motion|vote|questions?)|start (?:with|by|us)|begin|"
+    r"stay|keep (?:it|this)|head out|hear|see|say|read|note that|step (?:out|away)|leave\b(?! (?:it|that|the)\b)|abstain\w*|"
+    r"opposed|recus\w*|ask (?:for a|you to|everyone)|turn|hand (?:it|this|over)|pass (?:it|this) (?:to|over)|add that|"
+    r"pause|stop|try to be|live with|vote|admit|be (?:in|out|on|at|there|here|honest|quick|brief|late|away|right)|"
+    r"let (?:you|everyone|you all) know(?=\W*$)|move|second|withdraw|entertain|support|accept|go (?:first|next|ahead)|tell you|answer|"
+    r"give (?:you )?(?:a|an|the) (?:quick |brief )?(?:update|report|summary))\b", re.I)
+_ASKS_SOMEONE = re.compile(
+    r"\b(?:you'll|you will|(?:can|could|will|would) you)\b(?! (?:just |please |quickly )*(?:explain|walk|tell|give|remind|"
+    r"go|speak|start|read|move|second|repeat|say|introduce|show|hear|see|clarify|confirm|describe|summarize|hold|wait|"
+    r"stay|mute|unmute)\b).*\?\s*$", re.I)
+_AGREES_TO_IT = re.compile(r"^\W*(?:(?:oh|um|uh)\W+)*(?:sure|yes|yep|yeah|okay|will do|of course|absolutely|no problem|"
+                           r"happy to|I can|I will)\b", re.I)
+_THANKED = re.compile(r"^\W*(?:(?:oh|okay)\W+)*(?:thank|thanks|please|yes,? please|that'd be|that would be|perfect|great|"
+                      r"lovely|good|do that)", re.I)
 _ATTEND = re.compile(r"\b(?:present|here|attend\w*|join\w*|online|on the (?:line|screen|phone|call)|"
                      r"welcome\w*|we have|with us|roll call|in the room)\b", re.I)
 _ROLE_WORDS = {
@@ -348,7 +365,11 @@ class _Lines:
         found = self.anchors(motion_text) if found is None else found
         if words and len(words & _motion_stems(self.texts[i])) >= min(2, len(words)):
             return True
-        return (i - 1) in found and not (_subject_stems(self.texts[i]) - words)
+        if (i - 1) not in found:
+            return False
+        # "No, looked good. I'll move to approve those.": only the sentence that moves it has to be bare.
+        moving = [s for s in re.split(r"(?<=[.!?])\s+", self.texts[i]) if _I_MOVE.search(s)] or [self.texts[i]]
+        return any(not (_subject_stems(s) - words - {"those", "these"}) for s in moving)
 
     def seconded_this(self, name: str, motion_text: str) -> bool:
         """With no mover to go by: is this person shown seconding in a turn about this motion, or
@@ -866,6 +887,41 @@ def quote_supported(quote: str, text: str, share: float = 0.6) -> bool:
     return False
 
 
+def commits_to_task(quote: str) -> bool:
+    """Do these words take on a task ("I'll book it tomorrow"), rather than move, second or run the meeting?"""
+    return bool(_COMMITMENT.search(quote)) and not _DURING_MEETING.search(quote) and not _I_MOVE.search(quote) \
+        and not _I_SECOND.search(quote)
+
+
+def missed_commitments(transcript: str, quotes: list[str]) -> list[tuple[str, str]]:
+    """Sentences in which somebody seems to take on a task that none of these quotes covers, each with the lines around
+    it: "I'll book it tomorrow", "Colm, you'll get it signed?" "Sure.", "I can check with the town." "Thank you." """
+    lines = [line for line in transcript.replace("\u2019", "'").splitlines() if line.strip()]
+    said = _Lines("\n".join(lines)).texts
+    if len(said) != len(lines):
+        return []
+    quotes = [q.replace("\u2019", "'") for q in quotes if q.strip()]
+
+    def covered(text: str) -> bool:
+        return any(quote_supported(q, text) or quote_supported(text, q) for q in quotes)
+    found = []
+    for i, text in enumerate(said):
+        reply = said[i + 1] if i + 1 < len(said) else ""
+        sentences = re.split(r"(?<=[.!?])\s+", text)
+        for at, sentence in enumerate(sentences):
+            last = at == len(sentences) - 1
+            asked = last and _ASKS_SOMEONE.search(sentence) and _AGREES_TO_IT.search(reply) and not covered(reply)
+            offered = _COMMITMENT.search(sentence) and (
+                not re.search(r"\bI can\b", sentence, re.I) or (last and _THANKED.search(reply)))
+            if (not asked and not offered) or _DURING_MEETING.search(sentence) or covered(sentence):
+                continue
+            # "Can you book it?" "Yes, I'll book it.": the request was quoted, not the answer.
+            if offered and at < 2 and i and covered(said[i - 1]) and _ASKS_SOMEONE.search(said[i - 1]):
+                continue
+            found.append((sentence, "\n".join(lines[max(0, i - 4):i + 3])))
+    return found
+
+
 # --------------------------------------------------------------- vote result
 _CARRIED_HINT = re.compile(r"\b(?:carried|carries|passed|passes|adopted|approved|majority (?:in favou?r|for|yes)|"
                            r"all in favou?r|none (?:opposed|against)|no one (?:opposed|against)|"
@@ -1004,6 +1060,11 @@ def verify(minutes_sections, info, transcript: str, agenda_text: str = "",
                 counts["names_removed"] += 1
             if not motion.moved_by:
                 mover, at = lines.find_mover(motion.text, not_name=motion.seconded_by)
+                if not mover and motion.seconded_by and not lines.seconded_this(motion.seconded_by, motion.text):
+                    # The model may have given the mover as the seconder: "I'll move it" is what was said.
+                    mover, at = lines.find_mover(motion.text)
+                    if mover:
+                        motion.seconded_by = ""
                 if mover:
                     motion.moved_by = mover
                     counts["filled"] += 1
