@@ -221,6 +221,7 @@ _OPEN_SESSION = (r"(?:the\s+)?(?:open|public|regular)\s+"
 _OPEN_MEETING = (r"(?:the\s+)?(?:open|public|regular)\s+meeting\b(?!\s+(?:schedule|room|times?|dates?|format|"
                  r"at|on|every|where|that|which|in)\b)")
 _RETURNS = _any(
+    r"\bnotes\s+(?:are|is)\s+(?:back\s+)?on(?:\s+again)?\b|\bstart\s+(?:writing|taking\s+notes|the\s+notes)\s+again\b",
     r"\bout\s+of\s+(?:in\s+)?cameron\b(?=\W*$|\s+(?:thanks|now|um|uh|at|so|it's|its)\b)",
     r"\bopen\s+(?:business|council)\s+(?:resumes|is\s+(?:now\s+)?(?:back|resumed))\b",
     r"(?:^\W*(?:(?:okay|ok|so|and)\W+)*|\b(?:that's|that\s+is|that's\s+us|thats|thats\s+us)\s+(?:the\s+)?)"
@@ -359,9 +360,11 @@ _THANKS_ONLY = re.compile(r"^\W*(?:(?:thank\s+you|thanks|okay|ok|great|alright|a
 _ONLY_TIME = re.compile(r"^\W*(?:(?:the )?door(?:'s| is) (?:shut|closed),?\s+(?:and\s+)?)?(?:it's|it is|the time is|at)\s+(?:now\s+)?[\w:.' -]{1,25}$", re.I)
 _STATES_TIME = re.compile(r"\b(?:it's|it is|time is)\s+(?:now\s+)?(?:\w+\s+){0,2}?(?:\d{1,2}:\d{2}|(?:one|two|three|"
     r"four|"
-    r"five|six|seven|eight|nine|ten|eleven|twelve|quarter|twenty|half)\b)|\badjourn\w*\b", re.I)
+    r"five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|"
+    r"quarter|twenty|half)\b)|\badjourn\w*\b", re.I)
 _TIME_WORD = re.compile(r"\b(?:it's|it is|time is|at)\s+(?:now\s+)?(?=(?:one|two|three|four|five|six|seven|eight|nine|"
-    r"ten|eleven|twelve|quarter|twenty|half)\b)", re.I)
+    r"ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|"
+    r"quarter|twenty|half)\b)", re.I)
 # The only words that may stay in open session in the same sentence as going in or coming out.
 _TELLS_TIME = re.compile(r"\b(?:it's|it is|time is|at|as of|o'clock)\b|\d:\d\d", re.I)
 _AMOUNT = re.compile(r"[$%]|\b(?:hundred|thousand|million|dollars?|percent)\b", re.I)
@@ -1013,12 +1016,16 @@ class _Finder:
             return before.said + " " + said
         return said
 
-    def _are_back(self, start: int, at: int) -> bool:
+    def _are_back(self, start: int, at: int, asked: frozenset[str] = frozenset()) -> bool:
         """"So let Volkov come back to us" is private talk. Someone who was out speaks again, or it's about the public or
         staff."""
         lines, label = self.lines, self.lines[at].label
         inside = {line.label for line in lines[start:at]}
         said = self._whole_at(at)
+        # "Devika, Juniper, could you give us the room?" "I'll be by the kettle." Then: "Devika's back with us."
+        if any(re.search(rf"\b{re.escape(name)}(?:'s| is| has)? (?:now )?(?:back (?:with us|in the room)|(?:re)?joined)", said)
+               for name in asked):
+            return True
         back = [line.label for line in lines[at:at + 5] if line.label and line.label not in inside]
         names = [re.sub(r"[^\w'-]", "", re.split(r"[\s:]", each)[0]) for each in back]
         following = lines[at + 1].label if at + 1 < len(lines) else ""
@@ -1027,7 +1034,8 @@ class _Finder:
             or (label in back and re.search(r"\b(?:I'm|we're) (?:all )?back\b", said, re.I))
             or (following in back and re.search(r"\b(?:them|everyone|everybody|the others)\b", said, re.I)))
 
-    def _find_end(self, start: int, sent_out: bool = False, named: frozenset[str] | None = None) -> int | None:
+    def _find_end(self, start: int, sent_out: bool = False, named: frozenset[str] | None = None,
+                  asked: frozenset[str] = frozenset()) -> int | None:
         """The line where the board is back in open session."""
         lines = self.lines
         for i in range(start, len(lines)):
@@ -1041,7 +1049,7 @@ class _Finder:
             if leave is None or (leave.kind == "asked" and not self._is_agreed(i)):
                 continue
             if leave.kind == "people":
-                if not (sent_out and self._are_back(start, i)):
+                if not (sent_out and self._are_back(start, i, asked)):
                     continue
                 # The transcript only shows people coming back in, so somebody should check where the private part ended.
                 self.unclear = True
@@ -1065,7 +1073,8 @@ class _Finder:
         named = lines[enter].enter.sent_out if lines[enter].enter else None
         if named is not None:
             self.unclear = True
-        found = self._find_end(start, sent_out, named)
+        sends_out = lines[enter].enter and lines[enter].enter.sends_out
+        found = self._find_end(start, sent_out, named, self._names_near(enter + 3, enter) if sends_out else frozenset())
         end = len(lines) if found is None else found
         # A second start inside it: a return was probably missed, or this one was only a plan.
         if any(line.starts and not line.is_vote and not (found is not None and _REMINDS.search(line.said)) and (
@@ -1081,6 +1090,9 @@ class _Finder:
             return _time_in([x for x in some if _STATES_TIME.search(x.said)])
         end_time = stated(lines[-6:]) if found is None else (
             _time_in(lines[end:end + 1])
+            # "Dee's back with us, it's nineteen minutes after eight, and Bob, | notes are on again."
+            or (_time_in(lines[end - 1:end]) if start < end and lines[end - 1].label == lines[end].label
+                and lines[end - 1].said.rstrip().endswith(",") else "")
             or _time_in([x for x in lines[end + 1:end + 10] if x.leave or _STATES_TIME.search(x.said)]))
         # "We'll adjourn to in camera", or the regular meeting adjourned just before: not coming back is expected.
         ends_meeting = found is None and any(_ADJOURN.search(x.said) for x in lines[max(0, enter - 12):enter + 1])

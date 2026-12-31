@@ -37,3 +37,17 @@ def test_other_names_and_misheard_words(before, after):
 def test_places_that_sound_alike(said):
     lines = incamera.by_sentence(f"Ann: The roof is done.\n{said}\nBob: Good.\nCy: I move we buy chairs.\nBob: Second.")
     assert not incamera.find_sessions(lines).sessions
+
+
+def test_a_named_guest_who_is_back_ends_the_private_part():
+    lines = incamera.by_sentence(
+        "Ann Lee: The roof is done.\nAnn Lee: Dee, Ed, could I ask you both to give us the room for a little while? "
+        "Bob, we'll stop the notes there. It's four minutes after eight.\nDee Fox: I'll be by the kettle.\n"
+        "Ann Lee: Can someone get the door? This is about VOLKOV.\nBob Roy: VOLKOV took the cash.\n"
+        "Ann Lee: Cy, could you call Dee back up?\nDee Fox: Coming!\nAnn Lee: Okay, Dee's back with us, it's nineteen "
+        "minutes after eight, and Bob, notes are on again. Now the kiln.\nCy Orr: The kiln groans.")
+    sessions = incamera.find_sessions(lines).sessions
+    assert len(sessions) == 1
+    text = incamera.split(lines, sessions)[0]
+    assert "VOLKOV" not in text
+    assert "groans" in text
