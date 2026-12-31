@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Marks as people really type them, and transcripts in layouts that a tester found the app read wrongly."""
+
+import docx
+import pytest
+from docx.oxml import parse_xml
+
+from minutes.incamera import by_sentence, find_sessions, split
+from minutes.readers import ReadError, read_document
+from minutes.transcripts import normalize_transcript
+
+GOES, BACK = "Ann Lee: We are now in camera.", "Ann Lee: We're back in open session."
+PAIR = "[In camera starts]\nCy Orr: private two.\n[In camera ends]"
+
+
+def report(kind, count):
+    return "\n".join(f"{['Ann Lee', 'Bob Roy', 'Dee Fox'][i % 3]}: Report {kind} number {i} is on track." for i in range(count))
+
+
+def parted(text):
+    whole = by_sentence(normalize_transcript(text))
+    found = find_sessions(whole)
+    return found, *split(whole, found.sessions)
+
+
+@pytest.mark.parametrize("start, end", [
+    ("[In camra starts]", "[In camera ens]"), ("In camera starts", "In camera ends"), ("(in-camera start)", "(in-camera end)"),
+    ("[In camera starts", "[In camera ends"), ("[in – camera starts]", "[in – camera ends]"), ("[In camera stars]", "[In camera ends]"),
+    ("[In camera - starts 7:20 pm]", "[In camera - ends 7:40 pm]"), ("[Private session starts]", "[Private session ends]"),
+    ("[Private starts]", "[Private ends]"), ("[On camera starts]", "[On camera ends]"), ("[In camera: opens]", "[In camera: closes]"),
+])
+def test_a_mark_is_understood_however_it_is_typed(start, end):
+    found, still_open, closed = parted(f"{report('a', 6)}\n{start}\nBob Roy: SECRET.\n{end}\nAnn Lee: The gala is Friday.")
+    assert len(found.sessions) == 1 and "SECRET" in closed[0]
+    assert "SECRET" not in still_open and "The gala" in still_open
+
+
+def test_a_mark_that_is_not_clear_gives_a_warning_and_other_brackets_do_not():
+    assert parted(f"{report('a', 6)}\n[camera part ends?]\nBob Roy: SECRET.\n{report('b', 20)}")[0].unclear
+    for ordinary in ("[camera off]", "[laughter]", "[Report starts]"):
+        assert not parted(f"{report('a', 6)}\n{ordinary}\n{report('b', 6)}")[0].unclear
+
+
+@pytest.mark.parametrize("text, count, unclear", [
+    (f"{GOES}\nBob Roy: SECRET one.\nCy Orr: SECRET more.\n{BACK}\n{report('b', 10)}\n{PAIR}\n{report('c', 6)}", 2, False),
+    (f"{PAIR}\n{report('b', 3)}\n{GOES}\nBob Roy: SECRET one.\n{BACK}\n{report('c', 6)}", 2, False),
+    (f"{GOES}\nBob Roy: SECRET one.\n{report('p', 20)}\n{PAIR}\n{report('c', 6)}", 1, True),
+    (f"{GOES}\nBob Roy: SECRET one.\n{report('p', 30)}\n{PAIR}\n{BACK}\n{report('c', 6)}", 1, True),
+    (f"{GOES}\n{PAIR}\nBob Roy: SECRET one.\n{report('p', 30)}\n{BACK}\n{report('c', 6)}", 1, True),
+    (f"[In camera starts]\n[In camera ends]\n{GOES}\nBob Roy: SECRET one.\n{BACK}\n{report('c', 6)}", 1, True),
+])
+def test_marks_can_make_more_private_never_less(text, count, unclear):
+    found, still_open, _ = parted(f"{report('a', 6)}\n{text}")
+    assert "SECRET" not in still_open and "private two" not in still_open
+    assert "Report c number 5" in still_open
+    assert (len(found.sessions), found.unclear) == (count, unclear)
+
+
+def test_good_marks_do_not_hide_the_doubt_about_another_part():
+    assert parted(f"{report('a', 6)}\n{PAIR}\n{report('b', 20)}\nAnn Lee: Staff, thanks for coming tonight.\nBob Roy: SECRET."
+                  f"\n{report('p', 12)}\nAnn Lee: We're now back in open session.\n{report('c', 6)}")[0].unclear
+
+
+def test_a_mark_beside_a_name_or_between_captions():
+    for start, end in (("[In camera starts] Bob Roy: SECRET.", "[In camera ends] Ann Lee: The gala is Friday."),
+                       ("Bob Roy [In camera starts]: SECRET.", "Ann Lee [In camera ends]: The gala is Friday.")):
+        _, still_open, _ = parted(f"{report('a', 6)}\n{start}\n{end}")
+        assert "SECRET" not in still_open and "Ann Lee: The gala is Friday." in still_open
+
+    def cue(n, words):
+        return f"{n}\n00:00:0{n}.000 --> 00:00:0{n}.900\n{words}"
+    wanted = "Ann: The roof.\n[In camera starts]\nBob: SECRET.\n[In camera ends]\nAnn: The gala."
+    for name in ("{}: ", "<v {}>"):
+        ann, bob = name.format("Ann"), name.format("Bob")
+        for gap in ("\n", "\n\n"):
+            text = gap.join([cue(1, ann + "The roof."), "[In camera starts]", cue(2, bob + "SECRET."), "[In camera ends]",
+                             cue(3, ann + "The gala.")])
+            assert normalize_transcript("WEBVTT\n\n" + text) == wanted
+    assert normalize_transcript("WEBVTT\n\n" + cue(1, "<v Ann>Okay.</v>\n<v Bob>We are now in camera.</v>")
+                                + "\n\n" + cue(2, "<v Cy>One.</v> <v Dee>Two.</v>")) \
+        == "Ann: Okay.\nBob: We are now in camera.\nCy: One.\nDee: Two."
+
+
+def test_the_time_beside_a_mark_is_only_used_when_it_is_the_time_of_day():
+    for said, time in (("The gala starts at 6:30 on Friday.", ""), ("I sold it at 9:15.", ""), ("It's 7:20.", "7:20")):
+        assert parted(f"Ann Lee: Hello.\nAnn Lee: {said}\n{PAIR}\nAnn Lee: The gala is Friday.")[0].sessions[0].start_time == time
+
+
+@pytest.mark.parametrize("shown, name", [
+    ("Émilie Tremblay", None), ("Jean de Vries", None), ("Omar al-Masri", None), ("Maria Lopez (Guest)", "Maria Lopez"),
+    ("Ana Ruiz, Treasurer", "Ana Ruiz"), ("Mary Ann St. John Smith", None), ("ana ruiz", None)])
+def test_a_name_with_its_time_above_the_words(shown, name):
+    text = (f"Helen Park  0:01\nHello.\n\nOmar Haddad  0:03\nHi.\n\n{shown}  0:05\nI move it.\n\nHelen Park  0:09\nCarried. "
+            "We meet again at 7:30")
+    assert normalize_transcript(text) == (f"Helen Park: Hello.\nOmar Haddad: Hi.\n{name or shown}: I move it.\n"
+                                          "Helen Park: Carried. We meet again at 7:30")
+
+
+def test_times_beside_names_and_tables_with_a_column_for_the_speaker():
+    said = [("Helen Park", "Hello."), ("Omar Haddad", "Hi."), ("Helen Park", "The roof is next.")]
+    wanted = "\n".join(f"{who}: {what}" for who, what in said)
+    assert normalize_transcript("\n\n".join(f"[{who}] 19:04:10\n{what}" for who, what in said)) == wanted
+    assert normalize_transcript("\n".join(f"{who} [00:00:10]: {what}" for who, what in said)) == wanted
+    assert normalize_transcript("Speaker | Words\n" + "\n".join(map(" | ".join, said))) == wanted
+
+
+def test_text_boxes_moved_text_tables_and_fixed_hyphens_in_word(tmp_path):
+    names = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+             'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"')
+
+    def t(text):
+        return f"<w:r><w:t>{text}</w:t></w:r>"
+    box = f"<w:txbxContent><w:p>{t('Draft copy')}</w:p></w:txbxContent>"
+    box = f"<w:r><mc:AlternateContent><mc:Choice Requires='x'>{box}</mc:Choice><mc:Fallback>{box}</mc:Fallback></mc:AlternateContent></w:r>"
+    document = docx.Document()
+    body = document.element.body
+    for inside in (f"<w:moveFrom w:id='1'>{t('Ana: Close the pool.')}</w:moveFrom>", t("Omar: I move it.") + box,
+                   f"<w:moveTo w:id='2'>{t('Ana: Close the pool.')}</w:moveTo>",
+                   "<w:r><w:t>the 2026</w:t><w:noBreakHyphen/><w:t>27 budget</w:t></w:r>"):
+        body.insert(len(body) - 1, parse_xml(f"<w:p {names}>{inside}</w:p>"))
+    row = document.add_table(1, 2).rows[0].cells
+    row[0].text, row[1].text = "Cy", "Good night."
+    document.add_paragraph("The end.")
+    document.save(tmp_path / "a.docx")
+    assert read_document(tmp_path / "a.docx") == ("Omar: I move it.\nDraft copy\nAna: Close the pool.\nthe 2026-27 budget\n"
+                                                  "Cy | Good night.\nThe end.")
+
+
+def test_text_files_from_notepad_and_word_files_with_a_changed_name(tmp_path):
+    for encoding in ("utf-16", "utf-16-le", "utf-16-be", "utf-8-sig"):
+        (tmp_path / "a.txt").write_bytes("Ana: Hello there.".encode(encoding))
+        assert read_document(tmp_path / "a.txt") == "Ana: Hello there."
+    for start in (b"PK\x03\x04", b"%PDF-1.7"):
+        (tmp_path / "a.txt").write_bytes(start + b"anything")
+        with pytest.raises(ReadError, match="isn't a text file"):
+            read_document(tmp_path / "a.txt")

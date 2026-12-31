@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import re
 
+from .marks import MARKS, is_mark, tidy_marks
 from .names import clean_name
 
-_TIME = r"\(?\[?(?:\d{1,2}:)?\d{1,2}:\d{2}\]?\)?"
+_TIME = r"\(?\[?(?:\d{1,2}:)?\d{1,2}:\d{2}(?:\s*[AaPp]\.?[Mm]\.?)?\]?\)?:?"
+_HEADER_NAME = r"\[?[^\W\d_][\w.,'\u2019()\- ]{0,60}?\]?"
 # A line with just a speaker name and a timestamp, in either order.
 _HEADER = re.compile(
-    rf"^\s*(?:(?P<name>[A-Za-z][\w.'’\- ]{{0,60}}?)\s+{_TIME}|{_TIME}\s+(?P<name2>[A-Za-z][\w.'’\- ]{{0,60}}?))\s*$"
+    rf"^\s*(?:(?P<name>{_HEADER_NAME})\s+{_TIME}|{_TIME}\s+(?P<name2>{_HEADER_NAME}))\s*$"
 )
 _ONLY_TIME = re.compile(rf"^\s*{_TIME}\s*$")
 
@@ -78,14 +80,41 @@ def captions_to_turns(text: str) -> str:
         said = re.sub(r"\s+", " ", _TAG.sub("", said)).strip()
         if not said:
             return
-        if not speaker and turns:
-            speaker = turns[-1][0]  # a caption without a name continues the previous speaker
+        if not speaker and turns:  # a caption without a name continues the previous speaker
+            speaker = next((name for name, _ in reversed(turns) if name is not None), "")
         if turns and turns[-1][0] == speaker:
             turns[-1][1] += " " + said
         else:
             turns.append([speaker, said])
 
-    for line in text.lstrip("\ufeff").splitlines():
+    def beside_tags(match: re.Match) -> str:  # a mark typed beside a caption's tags gets a line of its own
+        alone = text[:match.start()].rstrip(" \t").endswith("</v>") or text[match.end():].lstrip(" \t").startswith("<v")
+        return f"\n{match[0]}\n" if alone else match[0]
+
+    lines = MARKS.sub(beside_tags, text).lstrip("\ufeff").splitlines()
+    for i, line in enumerate(lines):
+        timing = next((b for b in block if _CUE_TIME.match(b)), None)
+        voices = re.findall(r"<v[ .][^>]*>.*?(?=<v[ .]|$)", line)
+        if timing and len(voices) > 1:  # two people can speak in one caption
+            for voice in voices:
+                block.append(voice)
+                flush_block()
+                block.append(timing)
+            continue
+        if timing and line.lstrip().startswith(("<v ", "<v.")) and any("<v" in b for b in block):
+            flush_block()
+            block.append(timing)
+        if is_mark(line):
+            # It can be typed anywhere: between captions, or between the lines of one. The rest of that one still counts.
+            follows = lines[i + 1] if i + 1 < len(lines) else ""
+            is_next = _CUE_TIME.match(follows) or (follows.strip().isdigit() and i + 2 < len(lines)
+                                                   and _CUE_TIME.match(lines[i + 2]))
+            if timing:
+                flush_block()
+            turns.append([None, line.strip()])
+            if timing and follows.strip() and not is_next:
+                block.append(timing)
+            continue
         if _CUE_TIME.match(line) and any(_CUE_TIME.match(b) for b in block):
             flush_block()  # no blank line between cues (Word documents lose them)
         if line.strip():
@@ -123,14 +152,42 @@ def strip_timestamps(text: str) -> str:
     return "\n".join(out)
 
 
+# "Helen Park [00:00:10]: Welcome."
+_NAME_THEN_STAMP = re.compile(rf"^\s*([^\W\d_][^:\n\[(]{{0,60}}?)\s*(?:\[\s*{_STAMP}\s*\]|\(\s*{_STAMP}\s*\))\s*:[ \t]+(?=\S)", re.M)
+_STAMP_CELL = re.compile(rf"^\s*(?:{_ANY_STAMP}|{_TIME})\s*$")
+
+
+def _table_to_lines(text: str) -> str:
+    """A table in Word with a column for the speaker: "Helen Park | I move that..." or "0:03 | Helen Park | ..."."""
+    lines = text.split("\n")
+    rows = [line.split(" | ") for line in lines]
+    rows = [row[1:] if len(row) > 1 and _STAMP_CELL.match(row[0]) else row for row in rows]
+
+    def is_row(row: list[str]) -> bool:
+        return (len(row) > 1 and len(row[0]) <= 60 and len(row[0].split()) <= 5 and row[0][:1].isalpha()
+                and row[0][-1] not in ".!?:")
+    count = sum(map(is_row, rows))
+    if count < 3 or count < sum(bool(line.strip()) for line in lines) * 0.6:
+        return text
+    out = []
+    for line, row in zip(lines, rows):
+        if not is_row(row):
+            out.append(line)
+        elif row[0].lower() not in ("speaker", "name", "who", "participant"):
+            said = " ".join(cell for cell in row[1:] if not _STAMP_CELL.match(cell))
+            out.append(re.sub(r"\s*\([^)]*\)$", "", row[0]) + ": " + said)
+    return "\n".join(out)
+
+
 def normalize_transcript(text: str) -> str:
+    text = tidy_marks(text)
     if is_caption_file(text):
         return captions_to_turns(text)
     lines = text.split("\n")
     headers = [i for i, line in enumerate(lines) if _is_header(line)]
     # Only treat the file as header-style if this pattern clearly repeats.
-    if len(headers) < 3:
-        return strip_timestamps(text)
+    if len(headers) < 3 or len(headers) < sum(bool(line.strip()) for line in lines) / 20:
+        return strip_timestamps(_table_to_lines(_NAME_THEN_STAMP.sub(r"\1: ", text)))
 
     out: list[str] = []
     speaker: str | None = None
@@ -146,8 +203,7 @@ def normalize_transcript(text: str) -> str:
     for i, line in enumerate(lines):
         if i in header_set:
             flush()
-            match = _HEADER.match(line)
-            speaker = (match.group("name") or match.group("name2")).strip()
+            speaker = _header_name(line)
             continue
         stripped = line.strip()
         if not stripped or _ONLY_TIME.match(stripped):
@@ -160,14 +216,25 @@ def normalize_transcript(text: str) -> str:
     return strip_timestamps("\n".join(out))
 
 
-def _is_header(line: str) -> bool:
+_NOT_IN_NAMES = set("at by until till to from for is it it's its was the around about before after and or we i a an on in of "
+                    "time now back start started end ends ended adjourned".split())
+
+
+def _header_name(line: str) -> str:
+    """The speaker's name in a line with only a name and a recording time, or ""."""
     match = _HEADER.match(line)
     if not match:
-        return False
-    name = (match.group("name") or match.group("name2") or "").strip()
+        return ""
+    name = re.sub(r"^\[|\]$", "", match.group("name") or match.group("name2") or "")
+    name = re.sub(r",.*$", "", re.sub(r"\s*\([^)]*\)?\s*$", "", name)).strip()
     words = name.split()
-    # Speaker names are short and capitalised ("Maria Lopez", "Speaker 2", "Unknown Speaker").
-    return 1 <= len(words) <= 4 and all(w[0].isupper() or w[0].isdigit() for w in words)
+    # "Let's meet at 7:30" ends in a time too.
+    is_name = 1 <= len(words) <= 7 and not any(w.lower().rstrip(",.") in _NOT_IN_NAMES for w in words)
+    return name if is_name else ""
+
+
+def _is_header(line: str) -> bool:
+    return bool(_header_name(line))
 
 
 # ------------------------------------------------------------ transcripts without names

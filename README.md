@@ -130,6 +130,8 @@ If the recording was paused during the session, the times are still recorded. Th
 [In camera ends]
 ```
 
+Everything between your marks stays private. If what was said shows a longer private part, the app keeps that private too, and adds a note to check.
+
 ### How it is written
 
 Choose under **More options...**, *In-camera sessions*:

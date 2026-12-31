@@ -19,14 +19,16 @@ import re
 from dataclasses import dataclass, field, replace
 
 from . import transcripts
+from .marks import MARKS, has_unread, tidy_marks
 
 LEVELS = ("normal", "brief", "motions")
 LEVEL_LABELS = {"normal": "Normal", "brief": "Brief", "motions": "Motions only"}
 TITLE = "In-Camera Session"
 UNCLEAR_NOTE = "[to be confirmed: an in-camera session may have occurred here; check what is included]"
 TIME_TBC = "[time to be confirmed]"
-NONE_FOUND = ("[check: no in-camera session was found in the transcript. If the board talked privately, take those "
-              "details out of these minutes. Delete this note once you've checked]")
+NONE_FOUND = ("[check: no in-camera session was found in the transcript. If the board talked privately at "
+              "any point, don't share these minutes: mark that part in the transcript, as the README shows, and make "
+              "them again. If it didn't, delete this note]")
 
 def _any(*patterns: str) -> re.Pattern:
     return re.compile("|".join(f"(?:{pattern})" for pattern in patterns), re.I)
@@ -542,14 +544,7 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
 class Sentences(str):
     """A transcript with one sentence per line, which remembers what each line says about going in and coming back."""
     lines: list[_Line]
-    marks: list[tuple[bool, int]]  # typed marks: whether it's a start, and the line that follows it
-
-
-# Typed into the transcript by hand, in square brackets, so it can't be something that was said.
-_IN_CAMERA_WORDS = r"(?:the\s+)?in[- ]?camera(?:\s+(?:part|session|portion))?"
-_MARK = re.compile(r"\[\s*(?:" + _IN_CAMERA_WORDS + r"\s+(start|begin|end|finish|stop)(?:s|ed|ing|es)?(?:\s+here)?"
-                   r"|(start|begin(?:ning)?|end)\s+(?:of\s+)?" + _IN_CAMERA_WORDS + r")\s*\][ \t]*[.:]?", re.I)
-_MARK_START, _MARK_END = "\0start", "\0end"
+    marks: list[tuple[str, int]]  # typed marks: "starts", "ends" or "?", and the line that follows
 
 
 def by_sentence(transcript: str) -> Sentences:
@@ -558,17 +553,25 @@ def by_sentence(transcript: str) -> Sentences:
     "Ana: We're in camera now. The complaint about..." holds open and private words in one turn, so the
     sessions are looked for in this version. A sentence with both is parted too: only plain words such as
     "Okay, it's 7:32 and" may stay with the open part."""
-    originals = _MARK.sub(lambda m: "\n" + (_MARK_START if (m[1] or m[2]).lower().startswith(("start", "begin"))
-                                            else _MARK_END) + "\n", transcript).split("\n")
-    marks: list[tuple[bool, int]] = []
+    originals: list[str] = []
+    typed: dict[int, list[str]] = {}  # by the number of the line that follows
+    for line in tidy_marks(transcript).split("\n"):
+        label = line[:len(line) - len(_said(line))] if line.endswith(_said(line)) else ""
+        if has_unread(line):
+            typed.setdefault(len(originals), []).append("?")
+        # The words after a mark in the middle of a turn are still that person's.
+        for i, piece in enumerate(MARKS.split(line)):
+            if i % 2:
+                typed.setdefault(len(originals), []).append(piece)
+            elif piece.strip() and _said(piece).strip() and piece.strip() != label.strip():
+                originals.append(label + piece.strip() if i and label else piece)
+    marks: list[tuple[str, int]] = []
     parted = [(line[:len(line) - len(said)] if said != line and line.endswith(said) else "", said)
               for line in originals for said in [_said(line)]]
     first_speaker = next((i for i, (label, _) in enumerate(parted) if label), -1)
     lines: list[_Line] = []
     for number, (label, said) in enumerate(parted):
-        if said in (_MARK_START, _MARK_END):
-            marks.append((said == _MARK_START, len(lines)))
-            continue
+        marks.extend((kind, len(lines)) for kind in typed.get(number, []))
         if not said.strip():
             continue  # the distances in find_sessions are in lines that say something
         # In an agenda at the top of the transcript, "3. In camera" isn't where it happens.
@@ -598,32 +601,64 @@ def by_sentence(transcript: str) -> Sentences:
                     lines.append(_Line(rest, label, enter, None if goes_in else leave))
                 break
     out = Sentences("\n".join(line.label + line.said for line in lines))
+    marks.extend((kind, len(lines)) for kind in typed.get(len(originals), []))
     out.lines = lines
     out.marks = marks
     return out
 
 
-def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[bool, int]]) -> Detection:
-    """The marks decide where the parts they touch start and end. Other parts are still found by what was said."""
+def _time_beside(lines: list[_Line]) -> str:
+    """The time said just before or after a mark, but not the time of something else: "The gala starts at 6:30"."""
+    return _time_in([x for x in lines if any(sign.search(x.said) for sign in (_STATES_TIME, _ONLY_TIME, _BARE_TIME))
+                     or (_NAMES_IT.search(x.said) and not _ANOTHER_DAY.search(x.said))])
+
+
+def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[str, int]]) -> Detection:
+    """The marks say where a private part starts and ends. They can make more private than what was said shows, never
+    less: the one exception is where the board never says it's back, and a mark shows it."""
     if not marks:
         return found
     marked: list[Session] = []
-    is_open = is_broken = False
-    for is_start, place in marks:
-        if is_start and not is_open:  # two starts in a row are one part
-            marked.append(Session(start=place, end=len(lines), start_time=_time_in(lines[max(0, place - 4):place]),
+    is_open = unclear = False
+    for kind, place in marks:
+        if kind == "starts" and not is_open:
+            marked.append(Session(start=place, end=len(lines), start_time=_time_beside(lines[max(0, place - 4):place]),
                                   clear=False, no_return=True))
             is_open = True
-        elif not is_start and is_open:
+        elif kind == "ends" and is_open:
             last = marked[-1]
             last.end, last.clear, last.no_return, is_open = place, True, False, False
-            last.end_time = _time_in(lines[place:place + 3])
-        else:
-            is_broken = True  # an end without a start could have started anywhere
-    marked = [s for s in marked if s.start < s.end]
-    others = [s for s in found.sessions if not any(s.start < m.end + 5 and s.end > m.start - 15 for m in marked)]
-    return Detection(sessions=sorted(marked + others, key=lambda s: s.start),
-                     unclear=is_broken or (bool(others) and found.unclear))
+            last.end_time = _time_beside(lines[place:place + 3])
+        elif kind != "?" or not any(s.start - 15 <= place <= s.end + 5 for s in marked + found.sessions):
+            unclear = True  # an end without a start could have started anywhere; two starts in a row are one part
+    unclear = unclear or any(s.start >= s.end for s in marked)
+
+    parts = [s for s in marked if s.start < s.end]
+    for session in found.sessions:
+        touching = [s for s in parts if session.start < s.end and session.end > s.start]
+        if not touching:
+            parts.append(session)
+            continue
+        first, last = touching[0], touching[-1]
+        first.open_lines += [i for i in session.open_lines if not any(s.start <= i < s.end for s in touching)]
+        if session.start < first.start:
+            unclear = unclear or session.start < first.start - 4
+            first.start, first.start_time = session.start, session.start_time or first.start_time
+        if not session.no_return and session.end > last.end:
+            unclear = unclear or session.end > last.end + 4
+            last.end, last.end_time = session.end, session.end_time or last.end_time
+        if len(touching) > 1:
+            # One part by what was said, and two by the marks: what's between them stays private.
+            first.end, first.end_time, first.clear, first.no_return = last.end, last.end_time, last.clear, last.no_return
+            parts = [s for s in parts if s is first or not any(s is each for each in touching)]
+            unclear = True
+    parts.sort(key=lambda s: s.start)
+    # Good marks in one place say nothing about another private part that nobody marked.
+    rest = Sentences("")
+    rest.lines = [replace(line) for i, line in enumerate(lines) if not any(s.start - 15 <= i < s.end + 5 for s in parts)]
+    rest.marks = []
+    missed = find_sessions(rest) if rest.lines else Detection([])
+    return Detection(sessions=parts, unclear=unclear or missed.unclear or bool(missed.sessions))
 
 
 def _read_lines(transcript: str) -> list[_Line]:
