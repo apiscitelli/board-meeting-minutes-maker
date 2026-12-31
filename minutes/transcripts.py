@@ -24,7 +24,7 @@ from .marks import MARKS, is_mark, tidy_marks
 from .names import clean_name
 
 _TIME = r"\(?\[?(?:\d{1,2}:)?\d{1,2}:\d{2}(?:\s*[AaPp]\.?[Mm]\.?)?\]?\)?:?"
-_HEADER_NAME = r"\[?[^\W\d_][\w.,'\u2019()\- ]{0,60}?\]?"
+_HEADER_NAME = r"\[?[^\W\d_][\w.,'\u2019()/|&@#\- ]{0,60}?\]?"
 # A line with just a speaker name and a timestamp, in either order.
 _HEADER = re.compile(
     rf"^\s*(?:(?P<name>{_HEADER_NAME})\s+{_TIME}|{_TIME}\s+(?P<name2>{_HEADER_NAME}))\s*$"
@@ -153,7 +153,7 @@ def strip_timestamps(text: str) -> str:
 
 
 # "Helen Park [00:00:10]: Welcome."
-_NAME_THEN_STAMP = re.compile(rf"^\s*([^\W\d_][^:\n\[(]{{0,60}}?)\s*(?:\[\s*{_STAMP}\s*\]|\(\s*{_STAMP}\s*\))\s*:[ \t]+(?=\S)", re.M)
+_NAME_THEN_STAMP = re.compile(rf"^\s*([^\W\d_][^:\n]{{0,60}}?)\s*(?:\[\s*{_STAMP}\s*\]|\(\s*{_STAMP}\s*\))\s*:[ \t]+(?=\S)", re.M)
 _STAMP_CELL = re.compile(rf"^\s*(?:{_ANY_STAMP}|{_TIME})\s*$")
 
 
@@ -161,11 +161,14 @@ def _table_to_lines(text: str) -> str:
     """A table in Word with a column for the speaker: "Helen Park | I move that..." or "0:03 | Helen Park | ..."."""
     lines = text.split("\n")
     rows = [line.split(" | ") for line in lines]
-    rows = [row[1:] if len(row) > 1 and _STAMP_CELL.match(row[0]) else row for row in rows]
+    for row in rows:
+        while len(row) > 2 and (_STAMP_CELL.match(row[0]) or re.fullmatch(r"\d{1,4}\.?", row[0])):
+            row.pop(0)
+        row[0] = re.sub(r"\s*:$", "", row[0]) if len(row) > 1 else row[0]
 
     def is_row(row: list[str]) -> bool:
         return (len(row) > 1 and len(row[0]) <= 60 and len(row[0].split()) <= 5 and row[0][:1].isalpha()
-                and row[0][-1] not in ".!?:")
+                and (row[0][-1] not in ".!?:" or bool(re.search(r"(?:^|\s)(?:Jr|Sr|[A-Z])\.$", row[0]))))
     count = sum(map(is_row, rows))
     if count < 3 or count < sum(bool(line.strip()) for line in lines) * 0.6:
         return text
@@ -181,6 +184,39 @@ def _table_to_lines(text: str) -> str:
 
 def normalize_transcript(text: str) -> str:
     text = tidy_marks(text)
+    lines = _without_layout(text)
+    # A mark that got lost on the way would let private words through, so it must at least be pointed out.
+    return lines + "\n[In camera?]" if len(MARKS.findall(lines)) < len(MARKS.findall(text)) else lines
+
+
+def _find_headers(lines: list[str]) -> dict[int, str]:
+    """Which lines are headers, and whose. The times in a recording only go up, so a line such as "Dinner 7:15" in the
+    middle of someone's words stands out, unless that name is a header elsewhere too."""
+    found = []
+    for i, line in enumerate(lines):
+        name = _header_name(line)
+        if name:
+            seconds = 0
+            for part in re.search(r"\d{1,2}(?::\d{2}){1,2}", line)[0].split(":"):
+                seconds = seconds * 60 + int(part)
+            found.append((i, name, seconds))
+    # The longest run of times that never go down
+    ends: list[int] = []
+    before: list[int | None] = []
+    for n, (_, _, time) in enumerate(found):
+        at = next((k for k, each in enumerate(ends) if found[each][2] > time), len(ends))
+        before.append(ends[at - 1] if at else None)
+        ends[at:at + 1] = [n]
+    in_order, n = [], ends[-1] if ends else None
+    while n is not None:
+        in_order.append(n)
+        n = before[n]
+    names = {found[n][1] for n in in_order}
+    steady = len(in_order) >= len(found) * 0.6
+    return {i: name for i, name, _ in found if not steady or name in names}
+
+
+def _without_layout(text: str) -> str:
     if is_caption_file(text):
         return captions_to_turns(text)
     lines = text.split("\n")
@@ -199,11 +235,15 @@ def normalize_transcript(text: str) -> str:
             out.append(f"{speaker}: {spoken}" if speaker else spoken)
             buffer.clear()
 
-    header_set = set(headers)
+    named = _find_headers(lines)
     for i, line in enumerate(lines):
-        if i in header_set:
+        if i in named:
             flush()
-            speaker = _header_name(line)
+            speaker = named[i]
+            continue
+        if is_mark(line):
+            flush()
+            out.append(line.strip())
             continue
         stripped = line.strip()
         if not stripped or _ONLY_TIME.match(stripped):
@@ -216,8 +256,12 @@ def normalize_transcript(text: str) -> str:
     return strip_timestamps("\n".join(out))
 
 
-_NOT_IN_NAMES = set("at by until till to from for is it it's its was the around about before after and or we i a an on in of "
+# "An Nguyen" and "A. Patel" are names; "meet at" isn't.
+_NOT_IN_NAMES = set("at by until till to from for is it it's its was the around about before after and or we i a an on in "
                     "time now back start started end ends ended adjourned".split())
+_NOT_A_NAME = re.compile(r"^(?:(?:time|now|until|till|by|from|about|around|started?|starts|ends?|ended|adjourned|resumed|"
+                         r"recess|break|lunch|dinner|doors?|call(?:ed)? to order)|(?:jan|feb|mar|apr|may|june?|july?|aug|"
+                         r"sept?|oct|nov|dec)[a-z]*\.? \d.*)$", re.I)
 
 
 def _header_name(line: str) -> str:
@@ -226,10 +270,10 @@ def _header_name(line: str) -> str:
     if not match:
         return ""
     name = re.sub(r"^\[|\]$", "", match.group("name") or match.group("name2") or "")
-    name = re.sub(r",.*$", "", re.sub(r"\s*\([^)]*\)?\s*$", "", name)).strip()
+    name = re.sub(r"\s*[,|].*$", "", re.sub(r"\s*\([^)]*\)?\s*$", "", name)).strip()
     words = name.split()
     # "Let's meet at 7:30" ends in a time too.
-    is_name = 1 <= len(words) <= 7 and not any(w.lower().rstrip(",.") in _NOT_IN_NAMES for w in words)
+    is_name = 1 <= len(words) <= 7 and not _NOT_A_NAME.match(name) and not any(w.rstrip(",.") in _NOT_IN_NAMES for w in words)
     return name if is_name else ""
 
 

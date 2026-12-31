@@ -621,6 +621,7 @@ def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[str, int
     marked: list[Session] = []
     is_open = unclear = False
     for kind, place in marks:
+        spoken = next((s for s in found.sessions if s.start < place <= s.end + 5), None)
         if kind == "starts" and not is_open:
             marked.append(Session(start=place, end=len(lines), start_time=_time_beside(lines[max(0, place - 4):place]),
                                   clear=False, no_return=True))
@@ -629,36 +630,58 @@ def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[str, int
             last = marked[-1]
             last.end, last.clear, last.no_return, is_open = place, True, False, False
             last.end_time = _time_beside(lines[place:place + 3])
-        elif kind != "?" or not any(s.start - 15 <= place <= s.end + 5 for s in marked + found.sessions):
+        elif kind == "ends" and spoken:
+            # It was said when the private part started, and a mark shows where it stops.
+            if spoken.no_return:
+                spoken.end, spoken.clear, spoken.no_return = place, True, False
+                spoken.end_time = _time_beside(lines[place:place + 3])
+            elif spoken.end > place + 4:
+                unclear = True
+        elif kind != "?" or not any(s.start - 15 <= place <= s.end for s in marked + found.sessions):
             unclear = True  # an end without a start could have started anywhere; two starts in a row are one part
     unclear = unclear or any(s.start >= s.end for s in marked)
 
     parts = [s for s in marked if s.start < s.end]
-    for session in found.sessions:
+
+    def add(session: Session) -> None:
+        nonlocal unclear
         touching = [s for s in parts if session.start < s.end and session.end > s.start]
         if not touching:
             parts.append(session)
-            continue
+            return
         first, last = touching[0], touching[-1]
         first.open_lines += [i for i in session.open_lines if not any(s.start <= i < s.end for s in touching)]
         if session.start < first.start:
             unclear = unclear or session.start < first.start - 4
             first.start, first.start_time = session.start, session.start_time or first.start_time
-        if not session.no_return and session.end > last.end:
+        if session.no_return:
+            return  # The marks show where it ends
+        if session.end > last.end:
             unclear = unclear or session.end > last.end + 4
             last.end, last.end_time = session.end, session.end_time or last.end_time
         if len(touching) > 1:
             # One part by what was said, and two by the marks: what's between them stays private.
             first.end, first.end_time, first.clear, first.no_return = last.end, last.end_time, last.clear, last.no_return
-            parts = [s for s in parts if s is first or not any(s is each for each in touching)]
+            for each in touching[1:]:
+                parts.remove(each)
             unclear = True
+
+    for session in found.sessions:
+        add(session)
     parts.sort(key=lambda s: s.start)
     # Good marks in one place say nothing about another private part that nobody marked.
+    places = [i for i in range(len(lines)) if not any(s.start - 15 <= i < s.end + 5 for s in parts)]
     rest = Sentences("")
-    rest.lines = [replace(line) for i, line in enumerate(lines) if not any(s.start - 15 <= i < s.end + 5 for s in parts)]
+    rest.lines = [replace(lines[i]) for i in places]
     rest.marks = []
-    missed = find_sessions(rest) if rest.lines else Detection([])
-    return Detection(sessions=parts, unclear=unclear or missed.unclear or bool(missed.sessions))
+    missed = find_sessions(rest) if places else Detection([])
+    for session in missed.sessions:
+        session.open_lines = [places[i] for i in session.open_lines if i < len(places)]
+        session.start = places[session.start] if session.start < len(places) else len(lines)
+        session.end = places[session.end] if not session.no_return and session.end < len(places) else len(lines)
+        add(session)
+    parts.sort(key=lambda s: s.start)
+    return Detection(sessions=parts, unclear=unclear or missed.unclear)
 
 
 def _read_lines(transcript: str) -> list[_Line]:

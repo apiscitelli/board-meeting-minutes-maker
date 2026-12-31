@@ -134,3 +134,55 @@ def test_text_files_from_notepad_and_word_files_with_a_changed_name(tmp_path):
         (tmp_path / "a.txt").write_bytes(start + b"anything")
         with pytest.raises(ReadError, match="isn't a text file"):
             read_document(tmp_path / "a.txt")
+
+
+OTTER = ("Ann Lee  0:01\nWelcome.\n\nBob Roy  0:03\nHello.\n\n[In camera starts]\nCy Orr  0:30\nSECRET lease.\n\n"
+         "Dee Fox  1:10\n{}\n\nAnn Lee  1:20\nNot yet.\n\nCy Orr  1:30\nSECRET more.\n\n[In camera ends]\n"
+         "Ann Lee  2:10\nThe gala.")
+
+
+@pytest.mark.parametrize("words", ["Is the closed session over?", "Finish the in camera part.", "the end of the closed session",
+                                   "Stop. This is a private discussion.", "He wrote (closed session over) in his email."])
+def test_something_said_about_a_private_part_is_not_a_mark(words):
+    found, still_open, _ = parted(OTTER.format(words))
+    assert "SECRET" not in still_open and "gala" in still_open and not found.unclear
+
+
+@pytest.mark.parametrize("start, end", [
+    ("[Start private]", "[End private]"), ("IN CAMERA: START", "IN CAMERA: END"), ("[IC starts]", "[IC ends]"),
+    ("In camera starts 7:45", "In camera ends 8:05 pm"), ("[In camera again]", "[Return to open session]"),
+    ("[In camera resumes]", "[out of camera]"), ("[In camera begins]", "[In camera concluded]")])
+def test_other_ways_to_write_a_mark_after_a_good_pair(start, end):
+    found, still_open, _ = parted(f"{report('a', 6)}\n{PAIR}\n{report('b', 20)}\n{start}\nBob Roy: SECRET.\n{end}\n{report('c', 8)}")
+    assert "SECRET" not in still_open and "Report b number 19" in still_open and "Report c number 0" in still_open
+    assert len(found.sessions) == 2 and not found.unclear
+
+
+@pytest.mark.parametrize("mark", ["[In camera - lease]", "[Private]", "[Off the record]"])
+def test_a_mark_nobody_can_read_after_a_good_pair_asks_for_a_check(mark):
+    assert parted(f"{report('a', 6)}\n{PAIR}\n{report('b', 2)}\n{mark}\nBob Roy: SECRET.\n{report('c', 8)}")[0].unclear
+
+
+@pytest.mark.parametrize("text", [
+    "[00:01:01] Ann Lee: Hi.\n[00:01:14] [In camera starts] Bob Roy: SECRET.\n[00:01:20] [In camera ends] Ann Lee: Gala.",
+    "Ann Lee  0:03\nHi.\n\nBob Roy  0:10 [In camera starts]\nSECRET.\n\nAnn Lee  0:30 [In camera ends]\nGala.",
+    "WEBVTT\n\n00:01.000 --> 00:02.000\nAnn Lee: Hi.\n\nNOTE [In camera starts]\n\n00:02.000 --> 00:03.000\nBob Roy: SECRET."
+    "\n\n00:03.000 --> 00:04.000 [In camera ends]\nAnn Lee: Gala."])
+def test_a_mark_beside_a_recording_time(text):
+    _, still_open, private = parted(text)
+    assert still_open == "Ann Lee: Hi.\nAnn Lee: Gala." and private == ["Bob Roy: SECRET."]
+
+
+@pytest.mark.parametrize("second", [f"{PAIR}\n{report('c', 6)}", "Ann Lee: We are now in camera again.\nBob Roy: SECRET lease price."])
+def test_two_parts_when_nobody_said_they_were_back_from_the_first(second):
+    found, still_open, _ = parted(f"{report('a', 6)}\n{GOES}\n{PAIR}\n{report('b', 20)}\n{second}")
+    assert "SECRET" not in still_open and "private two" not in still_open and "Report b number 19" in still_open
+    assert len(found.sessions) == 2
+
+
+def test_speakers_with_unusual_names_and_lines_that_only_look_like_one():
+    text = "Ann Lee  0:03\nHi.\n\n{}  0:10\nI move it.\nSoup 7:15\n\nDee Fox  0:20\nSecond.\n\nAnn Lee  0:25\nCarried."
+    for name in ("A. Patel", "An Nguyen", "Andrew To", "Sam & Jo Park"):
+        assert f"{name}: I move it. Soup 7:15\nDee Fox: Second." in normalize_transcript(text.format(name))
+    table = "1 | Ann Lee: | Hi.\n2 | Bob Roy Jr. | I move it.\n3 | Cy Orr | Second."
+    assert normalize_transcript(table) == "Ann Lee: Hi.\nBob Roy Jr.: I move it.\nCy Orr: Second."
