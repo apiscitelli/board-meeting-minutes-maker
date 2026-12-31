@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field, replace
 
 from . import transcripts
-from .marks import MARKS, has_unread, tidy_marks
+from .marks import MARKS, MAYBE, UNREAD, has_unread, is_plan, tidy_marks
 
 LEVELS = ("normal", "brief", "motions")
 LEVEL_LABELS = {"normal": "Normal", "brief": "Brief", "motions": "Motions only"}
@@ -380,16 +380,24 @@ _BEFORE_WERE = (r"(^\W*|[.,!?]\s|\b(?:so|okay|ok|and|now|um|uh|alright|right|cau
     r"session|"
                 r"camera)\s)")
 # Speech-to-text often leaves out apostrophes: "so were back in open session", "ill second it".
+_PRIVATELY = r"(?:closed|private|executive|confidential)\s+(?:session|meeting|part|portion)\b"
 _NO_APOSTROPHE = [(re.compile(pattern, re.I), new) for pattern, new in (
-    (_BEFORE_WERE + r"were(?=\s+(?:now|back|gonna|going|out|in|at|on|done|finished|moving|not|all|open|officially)\b)",
+    (_BEFORE_WERE + r"were(?=\s+(?:now|back|gonna|going|out|in|at|on|done|finished|moving|not|all|officially)\b)",
      r"\1we're"),
+    # "The washrooms were locked and were open again by noon"
+    (r"(^\W*|\b(?:so|okay|ok|now|alright|right)\s)were(?=\s+open\b)", r"\1we're"),
     (_BEFORE_WERE + r"well(?=\s+(?:go|take|move|come|do|have|be|need|end|resume)\b)", r"\1we'll"),
-    (r"\blets(?=\s+(?:go|come|move|take|do|end|get|not|have|start|resume|let)\b)", "let's"),
+    (r"(^\W*|[.,!?]\s|\b(?:so|okay|ok|and|now|then|um|uh|alright|right|well|good|great|but|yeah|yes|no|seven|eight|o'clock)\s)"
+     r"lets(?=\s+(?:go|come|move|take|do|end|get|not|have|start|resume|let)\b)", r"\1let's"),
     (r"\bill(?=\s+(?:so\s+)?(?:move|second|make|ask|end|take|let|call|do)\b)", "I'll"),
     (r"\bthats\b", "that's"),
     (r"\bits(?=\s+(?:now|just|only|board|directors|trustees|\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|"
      r"twelve|half|quarter)\b)", "it's"), (r"\bim\b", "I'm"), (r"\bweve\b", "we've"), (r"\btheres\b", "there's"),
-    (r"\b(do|does|did|is|are|was|have|has|should|would|could|ca|wo)nt\b", r"\1n't"))]
+    (r"\b(do|does|did|is|are|was|have|has|should|would|could|ca|wo)nt\b", r"\1n't"),
+    # Going back in camera is going in.
+    (r"(?<!\bwelcome\s)(?<!\bcome\s)(?<!\bcame\s)(?<!\bcoming\s)\bback\s+(?=in(?:\s?to)?\s+(?:(?:the|our|an?)\s+)?"
+     r"(?:camera\b|" + _PRIVATELY + "))", ""),
+    (r"\breturn(?=(?:ing)?\s+(?:in)?to\s+(?:in[- ]camera\b|" + _PRIVATELY + "))", "go"))]
 # The only words that may stay in open session in the same sentence as going in or coming out.
 _PLAIN = set(
     "okay ok so and all right alright great good thanks thank you we we're we've are is it it's its the time now at can "
@@ -558,7 +566,9 @@ def by_sentence(transcript: str) -> Sentences:
     for line in tidy_marks(transcript).split("\n"):
         label = line[:len(line) - len(_said(line))] if line.endswith(_said(line)) else ""
         if has_unread(line):
-            typed.setdefault(len(originals), []).append("?")
+            typed.setdefault(len(originals), []).append(UNREAD if has_unread(line, (UNREAD,)) else MAYBE)
+        if is_plan(line):
+            continue
         # The words after a mark in the middle of a turn are still that person's.
         for i, piece in enumerate(MARKS.split(line)):
             if i % 2:
@@ -637,9 +647,14 @@ def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[str, int
                 spoken.end_time = _time_beside(lines[place:place + 3])
             elif spoken.end > place + 4:
                 unclear = True
+        elif kind == MAYBE:
+            unclear = unclear or not any(s.start - 15 <= place <= s.end + 5 for s in marked + found.sessions)
         elif kind != "?" or not any(s.start - 15 <= place <= s.end for s in marked + found.sessions):
             unclear = True  # an end without a start could have started anywhere; two starts in a row are one part
     unclear = unclear or any(s.start >= s.end for s in marked)
+    # Somebody said the board was back well before the end mark, or nobody typed one: it all stays private, with a note.
+    unclear = unclear or any(x.leave and x.leave.firm and x.leave.kind == "said"
+                             for s in marked for x in lines[s.start:s.end if s.no_return else max(s.start, s.end - 4)])
 
     parts = [s for s in marked if s.start < s.end]
 
@@ -670,9 +685,11 @@ def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[str, int
         add(session)
     parts.sort(key=lambda s: s.start)
     # Good marks in one place say nothing about another private part that nobody marked.
-    places = [i for i in range(len(lines)) if not any(s.start - 15 <= i < s.end + 5 for s in parts)]
+    places = [i for i in range(len(lines)) if not any(s.start - 15 <= i < s.end for s in parts)]
     rest = Sentences("")
-    rest.lines = [replace(lines[i]) for i in places]
+    # Just after a part, coming back is about that part. Going in again isn't.
+    rest.lines = [replace(lines[i], leave=None) if any(s.end <= i < s.end + 5 for s in parts) else replace(lines[i])
+                  for i in places]
     rest.marks = []
     missed = find_sessions(rest) if places else Detection([])
     for session in missed.sessions:
@@ -944,7 +961,7 @@ class _Finder:
                     i = self._add(doubtful, doubtful + 1)
                     doubtful = None
                     continue
-                if leave is None or leave.meeting or not leave.firm or (self.sessions and i - self.sessions[-1].end <= 10):
+                if leave is None or leave.meeting or not leave.firm or (self.sessions and i - self.sessions[-1].end <= (5 if line.label else 10)):
                     continue
                 if leave.kind == "open" and not leave.again and not (i >= 10 and re.search(r"\bnow\b", line.said, re.I)):
                     continue

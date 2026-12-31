@@ -186,3 +186,55 @@ def test_speakers_with_unusual_names_and_lines_that_only_look_like_one():
         assert f"{name}: I move it. Soup 7:15\nDee Fox: Second." in normalize_transcript(text.format(name))
     table = "1 | Ann Lee: | Hi.\n2 | Bob Roy Jr. | I move it.\n3 | Cy Orr | Second."
     assert normalize_transcript(table) == "Ann Lee: Hi.\nBob Roy Jr.: I move it.\nCy Orr: Second."
+
+
+MOVED = "Ann Lee: I move that we go in camera.\nBob Roy: Second.\nAnn Lee: Carried. Bye, Jen."
+
+
+@pytest.mark.parametrize("line", [
+    "00:12:31 Bob Roy: SECRET has to go. [In camera ends]", "Bob Roy [00:12:31]: SECRET has to go. [In camera ends]",
+    "00:12:31 SECRET has to go. [In camera ends]", "We tell SECRET on Friday at 4:30 [In camera ends]"])
+def test_an_end_mark_comes_after_the_words_on_its_line(line):
+    _, still_open, _ = parted(f"Ann Lee: Hi.\n[In camera starts]\nBob Roy: Hello.\n{line}\nAnn Lee: The gala.")
+    assert "SECRET" not in still_open and "gala" in still_open
+
+
+@pytest.mark.parametrize("mark", [
+    "[In camera - guests out]", "[Recording stopped - in camera]", "[In camera, recording off]", "[In camera - over to Omar]",
+    "[Enter in camera]", "Enter in camera", "[In camera - Don]", "[Will return to open session at 8:30]", "[In camera until 8:15]"])
+def test_a_note_about_something_else_never_ends_a_private_part(mark):
+    assert "SECRET" not in parted(f"{MOVED}\nBob Roy: Derek is late.\n{mark}\nBob Roy: SECRET has to go.")[1]
+
+
+def test_a_second_private_part_right_after_an_end_mark():
+    assert "SECRET" not in parted(f"{MOVED}\nBob Roy: Derek is late.\n[In camera ends]\nAnn Lee: Now the picnic.\n{MOVED}\nBob Roy: SECRET.")[1]
+
+
+@pytest.mark.parametrize("words", ["Let's go back in camera for a minute.", "We're back in camera.",
+                                   "I move that we go back in camera.\nBob Roy: Second.\nAnn Lee: Carried."])
+def test_going_back_in_camera(words):
+    found, still_open, _ = parted(f"{MOVED}\nBob Roy: Derek is late.\n{BACK}\n{report('a', 8)}\nAnn Lee: {words}\nBob Roy: SECRET.")
+    assert "SECRET" not in still_open and "Report a number 7" in still_open and len(found.sessions) == 2
+
+
+@pytest.mark.parametrize("mark", ["PRIVATE", "Private discussion", "In camera: personnel", "[Off record]", "[Board only]", "[Guests leave]"])
+def test_marks_about_privacy_ask_for_a_check(mark):
+    assert parted(f"{report('a', 6)}\n{mark}\nBob Roy: SECRET.")[0].unclear
+
+
+def test_a_forgotten_end_mark_keeps_everything_private_with_a_note():
+    found, still_open, _ = parted(f"Ann Lee: Hi.\n[In camera starts]\nBob Roy: SECRET.\n{BACK}\nAnn Lee: The picnic.")
+    assert "SECRET" not in still_open and found.unclear
+
+
+def test_words_that_only_look_like_going_in_or_coming_back():
+    assert "SECRET" not in parted(f"{MOVED}\nDee Fox: the washrooms were locked and were open again by noon but SECRET had the key")[1]
+    assert not parted(f"{report('a', 6)}\nAnn Lee: the policy lets us go in camera for staff matters and we have none\n{report('b', 6)}")[0].sessions
+
+
+def test_two_people_on_one_screen_and_short_first_lines_in_captions():
+    pair = "Ann Lee  0:03\nAny motion?\n\nJim and Barb Olsen  0:12\nI move it.\n\nDee Fox  0:20\nSecond.\n\nAnn Lee  0:25\nCarried."
+    assert "Jim and Barb Olsen: I move it.\n" in normalize_transcript(pair)
+    words = ["Ann Lee: Any motion?", "Bob Roy: I have one.", "Okay\nI move it.", "Ann Lee: Second?"]
+    captions = "\n\n".join(f"{n}\n00:00:0{n},000 --> 00:00:0{n},900\n{said}" for n, said in enumerate(words, 1))
+    assert "Bob Roy: I have one. Okay I move it.\n" in normalize_transcript(captions)

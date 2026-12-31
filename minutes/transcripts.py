@@ -52,6 +52,9 @@ def captions_to_turns(text: str) -> str:
     """Turn a WebVTT/SRT caption file into 'Name: text' lines, one per speaker turn."""
     turns: list[list[str]] = []  # [speaker, text]
     block: list[str] = []
+    # When captions give names as "Name: words", a short first line isn't a name: "Okay" / "I move we hire Apex".
+    each = text.splitlines()
+    has_colons = sum(bool(_CUE_TIME.match(a) and _SPEAKER.match(b)) for a, b in zip(each, each[1:])) >= 3
 
     def flush_block():
         if not block:
@@ -63,7 +66,7 @@ def captions_to_turns(text: str) -> str:
         body = [line.strip() for line in block[timing + 1:] if line.strip()]
         block.clear()
         named = ""
-        if len(body) >= 2 and _NAME_LINE.match(body[0]) and not _SPEAKER.match(body[0]):
+        if len(body) >= 2 and not has_colons and _NAME_LINE.match(body[0]) and not _SPEAKER.match(body[0]):
             named, body = body[0], body[1:]  # Teams Word transcript: the name on its own line
         caption = " ".join(body)
         if not caption:
@@ -213,7 +216,9 @@ def _find_headers(lines: list[str]) -> dict[int, str]:
         n = before[n]
     names = {found[n][1] for n in in_order}
     steady = len(in_order) >= len(found) * 0.6
-    return {i: name for i, name, _ in found if not steady or name in names}
+    # Two recordings in one file: the times start again. A full name below an empty line is still a header.
+    return {i: name for i, name, _ in found if not steady or name in names or (
+        re.fullmatch(r"[A-Z]\S*(?: [A-Z]\S*)+", name) and (i == 0 or not lines[i - 1].strip()))}
 
 
 def _without_layout(text: str) -> str:
@@ -257,7 +262,7 @@ def _without_layout(text: str) -> str:
 
 
 # "An Nguyen" and "A. Patel" are names; "meet at" isn't.
-_NOT_IN_NAMES = set("at by until till to from for is it it's its was the around about before after and or we i a an on in "
+_NOT_IN_NAMES = set("at by until till to from for is it it's its was the around about before after or we i a an on in "
                     "time now back start started end ends ended adjourned".split())
 _NOT_A_NAME = re.compile(r"^(?:(?:time|now|until|till|by|from|about|around|started?|starts|ends?|ended|adjourned|resumed|"
                          r"recess|break|lunch|dinner|doors?|call(?:ed)? to order)|(?:jan|feb|mar|apr|may|june?|july?|aug|"
@@ -273,7 +278,9 @@ def _header_name(line: str) -> str:
     name = re.sub(r"\s*[,|].*$", "", re.sub(r"\s*\([^)]*\)?\s*$", "", name)).strip()
     words = name.split()
     # "Let's meet at 7:30" ends in a time too.
-    is_name = 1 <= len(words) <= 7 and not _NOT_A_NAME.match(name) and not any(w.rstrip(",.") in _NOT_IN_NAMES for w in words)
+    # "Jim and Barb Olsen"
+    is_pair = "and" not in words or (words[0] != "and" and all(w == "and" or w[0].isupper() for w in words))
+    is_name = is_pair and 1 <= len(words) <= 7 and not _NOT_A_NAME.match(name) and not any(w.rstrip(",.") in _NOT_IN_NAMES for w in words)
     return name if is_name else ""
 
 
