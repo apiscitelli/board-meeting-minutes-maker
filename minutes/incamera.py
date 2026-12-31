@@ -44,7 +44,10 @@ _TERM = (r"(?:in[- ]?camera|(?:closed|private|confidential|executive|secret|non[
          r"(?:session|meeting|portion)|session\s+in\s+camera|huis[- ]clos|" + _ONLY + "|" + _P_SESSION + ")")
 _INTO = r"(?:(?:in)?to\s+|in\s+)?(?:(?:an?|the|our)\s+)?"
 # What a board calls it, and what can just as well be something else: "a private meeting with the landlord".
-_CORE = (r"(?:in[- ]?cam(?:era)?\b|independent\s+(?:directors?'?\s+)?session|(?:closed(?:[- ]door)?|private|"
+# The last ones are how speech-to-text can write "in camera", "executive", "closed" and "confidential".
+_MISHEARD = (r"in[- ]?(?:cam(?:ra|mera|ara)|comma\s+session)\b|execut(?:e|ed|of)?(?:\s+(?:of|if|off))?\s+session|"
+             r"closet\s+session|confiden(?:ce|t|tial)\s+shell\s+session")
+_CORE = (r"(?:in[- ]?cam(?:era)?\b|in-committee\b|closed\s+(?:council|committee|business)\b|" + _MISHEARD + r"|independent\s+(?:directors?'?\s+)?session|(?:closed(?:[- ]door)?|private|"
          r"confidential|exec(?:utive)?|secret|non[- ]?public)\s+(?:session|portion|part\s+of\s+the\s+meeting"
          r"|part\b(?!\s+of\b))|session\s+in\s+camera|huis[- ]clos|(?:board|directors?|trustees?)[- ]only\s+("
          r"?:session|meeting|portion|time|part|discussion|thing|bit)|private\s+private(?:\s+private)?(?:\s+("
@@ -71,7 +74,8 @@ _GO = (r"(?:get(?:ting)?(?=\s+in)|move|moving|go|going|proceed(?:ing)?|recess(?:
 _GOES_IN = _any(
     rf"\b{_GO}\s+(?:(?:now|us|the\s+meeting|this)\s+)?(?:{_INTO}{_CLOSED}|in\s?to\s+camera\b){_NOT_THE_THING}",
     rf"\b(?:motion|mover)\s+for\s+(?:the\s+|an?\s+)?{_CORE}{_NOT_THE_THING}",
-    rf"\b(?:begin|start|open|call)\w*\s+(?:the\s+|our\s+)?{_CORE}{_NOT_THE_THING}",
+    rf"\b{_GO}\s+in(?:to)?\s+cameron(?=\W*$|\s+(?:all|now|um|uh|at|for|please|so)\b)",
+    rf"\b(?:begin|start|open|call)\w*\s+(?:the\s+|our\s+|an?\s+)?{_CORE}{_NOT_THE_THING}",
     r"\bclos(?:e|ing)\s+(?:the|this|our)\s+(?:meeting|session)\s+to\s+(?:the\s+)?(?:public|members|guests|vi"
     r"sitors)\b",
     r"\bclose\s+(?:the|this|our)\s+meeting\s+(?:to|so\s+(?:that\s+)?we\s+can)\s+(?:discuss|consider|deal|tal"
@@ -211,11 +215,17 @@ _ONLY_A_RULE = re.compile(r"\b(?:by-?laws?|policy|act|rules?|legislation)\b[^.?!
 _REFUSES = re.compile(r"^\W*(?:very funny|no|nope|nah|not (?:now|tonight|really|yet))\b|\bdon't think so\b|\bno need\b", re.I)
 _DEFEATED = re.compile(r"\b(?:defeated|not carried|have to do (?:it|this|that) in (?:public|the open)|(?:doesn't|does not|didn't) (?:carry|pass)|(?:motion|it) (?:fails|"
     r"failed|dies)|(?:is|it's|that's) lost|(?:stay|remain|stick) (?:\w+ )?in (?:the )?(?:open|public))\b", re.I)
-_OPEN_SESSION = (r"(?:the\s+)?(?:open|public|regular)\s+(?:session\b|portion\b|part\b(?!\s+of\b)|part\s+of\s+(?:the|"
+_OPEN_SESSION = (r"(?:the\s+)?(?:open|public|regular)\s+"
+                 r"(?:session\b|portion\b|council\b|business\b|part\b(?!\s+of\b)|part\s+of\s+(?:the|"
                  r"our)\s+meeting\b)")
 _OPEN_MEETING = (r"(?:the\s+)?(?:open|public|regular)\s+meeting\b(?!\s+(?:schedule|room|times?|dates?|format|"
                  r"at|on|every|where|that|which|in)\b)")
 _RETURNS = _any(
+    r"\bout\s+of\s+(?:in\s+)?cameron\b(?=\W*$|\s+(?:thanks|now|um|uh|at|so|it's|its)\b)",
+    r"\bopen\s+(?:business|council)\s+(?:resumes|is\s+(?:now\s+)?(?:back|resumed))\b",
+    r"(?:^\W*(?:(?:okay|ok|so|and)\W+)*|\b(?:that's|that\s+is|that's\s+us|thats|thats\s+us)\s+(?:the\s+)?)"
+    rf"(?:end|finished|done)\s+(?:of\s+|with\s+)?(?:the\s+|our\s+)?{_CORE}",
+    rf"\bthat\s+wraps\s+up\s+(?:the\s+|our\s+)?{_CORE}",
     r"\bcommittee\s+of\s+the\s+whole\s+(?:has\s+)?(?:risen|rises|is\s+(?:done|over|finished))\b",
     r"\bdeclare\s+(?:the|this)\s+meeting\s+open\s+to\s+the\s+public\b",
     r"\b(?:private|closed|confidential)\s+part\s+(?:is\s+)?(?:now\s+)?(?:done|over|finished)\b",
