@@ -13,6 +13,7 @@ import unicodedata
 START, END = "[In camera starts]", "[In camera ends]"
 UNREAD = "?"
 MAYBE = "~"  # "[Guests leave]": it can be about a private part, so it gets a note
+LOST = "[In camera?]"  # stands where a mark got lost on the way
 MARKS = re.compile(r"\[In camera (starts|ends)\][ \t]*[.:]?")
 
 _BRACKETED = re.compile("[\\[(<{\uff3b\u3010]([^\\[\\](){}<>\uff3b\uff3d\u3010\u3011\n]{1,200})(?:[\\])>}\uff3d\u3011]|$)", re.M)
@@ -24,13 +25,14 @@ _CLOSED_WORD = re.compile(r"closed|private|exec\w*|confidential|back")
 _SMALL_WORDS = set(("the a an in of to into our this sessions here now at is was has mark item door am pm "
                     + _PART.replace("|", " ")).split())
 _STARTS = ("start starts started starting begin begins began beginning begun opens opened on again resume resumes "
-           "resumed continue continues continued enter enters entered entering went commence commences commenced go goes going gone "
-           "move moves moved moving").split()
+           "resumed continue continues continued enter enters entered entering went commence commences commenced go "
+           "goes going gone move moves moved moving").split()
 _ENDS = ("end ends ended ending finish finishes finished stop stops stopped over closes off out concluded concludes "
          "done complete completed adjourned").split()
 _PLAIN = re.compile(r"start|beg|end|finish|stop")
 _JOINED_IN = re.compile("\\bin[\\s\\-\u2010-\u2015_]*(?=[ck][^\\W\\d_]{3,6}(?![^\\W\\d_]))")
-_BACK_IN_OPEN = re.compile(r"\b(?:return\w*|back|resum\w*)\b.*\bopen\s+(?:session|meeting)\b", re.I)
+_BACK_IN_OPEN = re.compile(r"\b(?:return\w*|back|resum\w*)\b.*\bopen\s+(?:session|meeting)\b"
+                           r"|^\W*(?:open|regular)\s+(?:session|meeting)\s+(?:resum\w+|again|continues)\W*$", re.I)
 # "[Recording stopped - in camera]" and "[In camera - guests out]" are about something else that stops.
 _LATER = re.compile(r"\b(?:will|shall|should|expect\w*|until|till|before|hopes?|plans?)\b", re.I)
 _ROOM = re.compile(r"\brecording (?:is )?paused\b|\b(?:board|directors?|trustees?|members?) only\b"
@@ -38,7 +40,17 @@ _ROOM = re.compile(r"\brecording (?:is )?paused\b|\b(?:board|directors?|trustees
                    r"|\b(?:guests?|staff|visitors?|public|observers?|everyone else|non-?members)\b.{0,12}"
                    r"\b(?:leaves?|leaving|left|out|exits?|exited|excused|removed)\b", re.I)
 _MAY_BE_PRIVATE = re.compile(r"\bprivate\b|\bconfidential\b|\b(?:off|on) (?:the )?record\b|\bopen session\b"
-                             r"|\b(?:do not|don't|not to be) (?:minute|record)", re.I)
+                             r"|\b(?:do not|don't|not to be) (?:minute|record|include)"
+                             r"|\bnot (?:for|in) (?:the )?minutes\b|\bsensitive\b", re.I)
+_ABOUT_FILE = re.compile(r"\b(?:record\w*|meeting|transcri\w*|music|video|audio|call|presentation|slides?|slideshow|screen\w*"
+                         r"|shar\w*|applause|laughter|break|recess|side|page|part|tape|file|webinar|session|reports?|agenda|pause|silence|vote|motion)\b", re.I)
+_RETURNED = re.compile(r"returned|rejoin\w*|return")
+_ONLY_RETURNED = re.compile(r"guests?|staff|visitors|returned|rejoin\w*|return|and|ends?|ended|over|finished")
+# Dictation and French: "[I'm camera starts]", "[Camera starts]", "[Début du huis clos]"
+_OTHER_WORDS = [(re.compile(pattern, re.I), new) for pattern, new in (
+    (r"\bhuis[\s-]clos\b", "in camera"), (r"\bd[ée]but(?:e|er)?(?![^\W\d_])", "start"),
+    (r"\b(?:fin|termin[ée]e?)(?![^\W\d_])", "end"), (r"\b(?:du|le|de)\b", " "),
+    (r"^\s*(?:(?:i'?m|and|an|on)\s+)?camera\s+(?=(?:start|begin|end)\w*\W*$)", "in camera "))]
 
 
 def _distance(a: str, b: str) -> int:
@@ -75,6 +87,8 @@ def _words_of(text: str) -> list[str]:
 
 def _read_mark(text: str) -> str:
     """What's typed in square brackets: START, END, UNREAD, or "" if it isn't about a private part."""
+    for i, (pattern, new) in enumerate(_OTHER_WORDS):
+        text = pattern.sub(new, text, count=0 if i == 3 else 1)
     words = _words_of(text)
     camera = next((i for i, w in enumerate(words) if _is_camera(w) or (w == "ic" and i < 2)), -1)
     before = words[camera - 1] if camera > 0 else ""
@@ -90,6 +104,9 @@ def _read_mark(text: str) -> str:
             return UNREAD
         if _ROOM.search(text):
             return MAYBE
+        # "[HR matter starts]", "[Starts]", but not "[Recording starts]"
+        if words and len(words) <= 6 and re.fullmatch(r"starts?|begins?|ends?|again", words[-1]) and not _ABOUT_FILE.search(text):
+            return MAYBE
         is_near = any(min(_far_from(w, _STARTS), _far_from(w, _ENDS)) < float("inf") for w in words)
         return UNREAD if camera >= 0 and not {"on", "off"} & set(words) and len(words) <= 14 and is_near else ""
     others = [w for i, w in enumerate(words) if i != camera and not (short and i == camera - 1)
@@ -100,7 +117,8 @@ def _read_mark(text: str) -> str:
     if starts and not ends and extra <= 1:
         return START
     # An end lets everything after it into the open part, so nothing else may be in the way.
-    if ends and not starts and not extra and not _LATER.search(text):
+    is_back = any(map(_RETURNED.fullmatch, others)) and all(map(_ONLY_RETURNED.fullmatch, others))
+    if ends and not starts and (not extra or is_back) and not _LATER.search(text):
         return END
     if not others and before == "into":
         return START
@@ -110,7 +128,7 @@ def _read_mark(text: str) -> str:
 _LETTER = r"[^\W\d_]"
 _CLOCK = r"(?:\s*(?:at\s+)?\d{1,2}[:.]\d{2}(?:\s*[ap]\.?m\.?)?)?"
 _NAMED = (rf"(?:in[\s\-\u2010-\u2015_]*[ck]{_LETTER}{{2,6}}|(?:{_PRIVATE})\s+(?:{_PART}))(?:\s+(?:{_PART}))?")
-_NAME_FIRST = re.compile(rf"^\W*{_NAMED}\s*[:\-\u2010-\u2015]?\s*({_LETTER}+){_CLOCK}\W*$", re.I)
+_NAME_FIRST = re.compile(rf"^\W*(?:\d{{1,2}}:\d{{2}}\s+)?{_NAMED}\s*[:\-\u2010-\u2015]?\s*({_LETTER}+){_CLOCK}\W*$", re.I)
 _NAME_LAST = re.compile(rf"^[\W\d_]*({_LETTER}+)\s+(?:of\s+)?{_NAMED}{_CLOCK}(?:(?![.?!])[\W\d_])*$", re.I)
 
 
@@ -130,7 +148,7 @@ def _read_plain(text: str) -> str:
 
 # Beside a name or a recording time, a mark would be taken for part of it.
 _MARK = r"\[In camera (?:starts|ends)\]"
-_TIME = r"[\[(]?\d{1,2}(?::\d{2}){1,2}(?:[.,]\d{1,3})?(?:\s*[ap]\.?m\.?)?[\])]?"
+_TIME = r"[\[(]?\d{1,2}(?::\d{1,2}){1,2}(?:[.,]\d{1,3})?(?:\s*[ap]\.?m\.?)?[\])]?"
 _BEFORE_NAME = re.compile(rf"^((?:{_TIME}|[\s*#>|\-\u2022\d.)])*)({_MARK})[ \t.:]*(?=\S)", re.I)
 _IN_NAME = re.compile(rf"^(\s*)([^:\[\]\n]{{1,60}}?(?:\s*{_TIME})?)\s*({_MARK})\s*:\s*", re.I)
 # Only a name and a time, or the timing line of a caption: anything else on the line was said before the mark.
@@ -140,8 +158,11 @@ _CLOCK_TIME = _TIME.replace("[ap]", "[AaPp]").replace("m\\.?", "[Mm]\\.?")
 _AFTER_TIME = re.compile(rf"^(\s*(?:{_PERSON}\s+{_CLOCK_TIME}|{_CLOCK_TIME}\s+{_PERSON}"
                          rf"|{_CLOCK_TIME}(?:\s*-->\s*{_CLOCK_TIME}[^\n\[]{{0,40}}?)?))\s*({_MARK})\s*$")
 # Typed on a line by itself without brackets: "PRIVATE", "Start private", "Private discussion", "In camera: personnel"
-_BARE = re.compile(rf"^\s*\(?(?:(?:start|begin|end|finish)\w*\s+(?:of\s+)?)?(?:private|confidential|in[- ]camera)"
-                   rf"(?:\s+(?:{_PART}|item))?(?:\s*[:\-\u2013]\s*[^?.!:]{{1,40}})?\)?\s*$", re.I)
+_BARE = re.compile(rf"^[\s*#=_\-]*\(?(?:(?:start|begin|end|finish)\w*\s+(?:of\s+)?)?(?:private|confidential|in[- ]camera)"
+                   rf"(?:\s+(?:{_PART}|item))?(?:\s+(?:start|begin|end|finish|stop)\w*|\s*[:\-\u2013]\s*[^?.!:]{{1,40}})?\)?"
+                   r"[\s*#=_\-]*$", re.I)
+# The closing bracket, or both, left out before a name: "[In camera starts Omar Haddad: ..."
+_NO_BRACKET = re.compile(r"^(\s*)[\[({]?\s*[Ii][Nn][\s-][Cc]amera\s+([Ss]tart|[Ee]nd)s?\s+(?=[^\W\d_a-zß-öø-ÿ][^:\]\n]{0,40}:)")
 _IN_NOTE = re.compile(rf"^\s*NOTE\b[^\n]*?({_MARK})[^\n]*$")
 
 
@@ -153,11 +174,13 @@ def tidy_marks(text: str) -> str:
         # In a caption file, a line below another one is part of what was said.
         is_said, before = captions and bool(before.strip()), line
         if not is_said and _BARE.match(line):
-            line = "[" + re.sub(r"[()]", "", line).strip() + "]"
+            line = "[" + re.sub(r"[()*#=_]", "", line).strip() + "]"
         alone = "" if is_said else _read_plain(line)
         if alone:
             lines.append(alone)
             continue
+
+        line = _NO_BRACKET.sub(lambda m: f"{m[1]}[In camera {m[2].lower()}s] ", line, count=1)
 
         def tidy(match: re.Match) -> str:
             # Other brackets can be ordinary punctuation, unless there's nothing else on the line.

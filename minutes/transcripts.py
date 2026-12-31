@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 
-from .marks import MARKS, is_mark, tidy_marks
+from .marks import LOST, MARKS, is_mark, tidy_marks
 from .names import clean_name
 
 _TIME = r"\(?\[?(?:\d{1,2}:)?\d{1,2}:\d{2}(?:\s*[AaPp]\.?[Mm]\.?)?\]?\)?:?"
@@ -180,6 +180,8 @@ def _table_to_lines(text: str) -> str:
         if not is_row(row):
             out.append(line)
         elif row[0].lower() not in ("speaker", "name", "who", "participant"):
+            out += [mark[0] for mark in MARKS.finditer(row[0])]  # typed beside the name
+            row[0] = MARKS.sub("", row[0]).strip()
             said = " ".join(cell for cell in row[1:] if not _STAMP_CELL.match(cell))
             out.append(re.sub(r"\s*\([^)]*\)$", "", row[0]) + ": " + said)
     return "\n".join(out)
@@ -189,7 +191,7 @@ def normalize_transcript(text: str) -> str:
     text = tidy_marks(text)
     lines = _without_layout(text)
     # A mark that got lost on the way would let private words through, so it must at least be pointed out.
-    return lines + "\n[In camera?]" if len(MARKS.findall(lines)) < len(MARKS.findall(text)) else lines
+    return lines + "\n" + LOST if len(MARKS.findall(lines)) < len(MARKS.findall(text)) else lines
 
 
 def _find_headers(lines: list[str]) -> dict[int, str]:

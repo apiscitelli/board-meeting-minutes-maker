@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field, replace
 
 from . import transcripts
-from .marks import MARKS, MAYBE, UNREAD, has_unread, is_plan, tidy_marks
+from .marks import LOST, MARKS, MAYBE, UNREAD, has_unread, is_plan, tidy_marks
 
 LEVELS = ("normal", "brief", "motions")
 LEVEL_LABELS = {"normal": "Normal", "brief": "Brief", "motions": "Motions only"}
@@ -122,10 +122,16 @@ _WENT_IN = _any(
     rf"\b(?:went|met|meet|moved|gone)\s+{_INTO}{_CORE}{_NOT_THE_THING}")
 # "Could I ask everyone who isn't a director to leave?" By itself it can also be the end of a visit.
 _SENDS_OUT = _any(
+    r"\b(?:can|could|would|will|may)\s+(?:(?:i\s+(?:ask|have)|we\s+(?:ask|have))\s+)?(?:(?:our|the|all|any|you)\s+)*"
+    r"(?:staff|guests?|visitors?|observers?|parents|public|members|presenters?)\b[^.?!]{0,20}?\b(?:leave|withdraw|"
+    r"step\s+(?:out|outside)|wait\s+(?:out|outside|in\s+the\s+\w+)|log\s+off|drop\s+off)\b"
+    r"(?!\s+(?:their|your|the|a|an|it|early)\b)",
+    r"^\W*(?:(?:okay|all|our|and|so|staff|the)\s+)*(?:staff|guests|visitors|observers|parents),?\s+(?:please\s+|you\s+can\s+)?"
+    r"(?:leave|step\s+(?:out|outside)|wait\s+outside|log\s+off)\b(?!\s+(?:their|your|a|an|it|early)\b)",
     rf"\b(?:ask|need|want|invite|get|have)\w*\s+(?:(?:our|the|all|any|you)\s+)*(?:{_OTHERS}|[\w ]{{0,30}}?"
     rf"{_OTHERS}\s+\w+|(?:everyone|everybody|anyone|those|people)\s+(?:else|who(?:'s|\s+is|\s+are)?\s*(?:n't|"
     r"\s?not|isn't|aren't)|not|except|other\s+than)\b)[^.?!]{0,40}?\b(?:to\s+)?(?:leave|withdraw|step\s+(?:o"
-    r"ut|outside)|wait\s+outside|excuse)\b",
+    r"ut|outside)|wait\s+outside|log\s+off|excuse)\b",
     r"\bask(?:ing)?\s+(?:our\s+|the\s+|all\s+)*[\w ]{0,30}?\b(?:staff|guests|visitors|governors|observers)\s"
     r"+to\s+(?:leave|withdraw|step\s+(?:out|outside))\b",
     r"\b(?:give|let)\s+(?:us|the\s+(?:board|directors|trustees))\s+(?:have\s+)?(?:the\s+room|(?:about\s+)?(?"
@@ -564,6 +570,9 @@ def by_sentence(transcript: str) -> Sentences:
     originals: list[str] = []
     typed: dict[int, list[str]] = {}  # by the number of the line that follows
     for line in tidy_marks(transcript).split("\n"):
+        if line.strip() == LOST:
+            typed.setdefault(len(originals), []).append(LOST)
+            continue
         label = line[:len(line) - len(_said(line))] if line.endswith(_said(line)) else ""
         if has_unread(line):
             typed.setdefault(len(originals), []).append(UNREAD if has_unread(line, (UNREAD,)) else MAYBE)
@@ -623,6 +632,15 @@ def _time_beside(lines: list[_Line]) -> str:
                      or (_NAMES_IT.search(x.said) and not _ANOTHER_DAY.search(x.said))])
 
 
+_WELCOME_BACK = re.compile(r"\b(?:welcome back|thanks? (?:you )?for waiting)\b", re.I)
+_WELCOMES = re.compile(r"\b(?:welcome|come (?:on )?(?:back )?in|let\b.{0,30}\b(?:back )?in|bring\b.{0,30}\bback|"
+                       r"thanks? (?:you )?for waiting|joined us|rejoin\w*)\b", re.I)
+
+
+def _is_return(line: _Line) -> bool:
+    return line.leave is not None and line.leave.firm and line.leave.kind == "said"
+
+
 def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[str, int]]) -> Detection:
     """The marks say where a private part starts and ends. They can make more private than what was said shows, never
     less: the one exception is where the board never says it's back, and a mark shows it."""
@@ -642,7 +660,9 @@ def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[str, int
             last.end_time = _time_beside(lines[place:place + 3])
         elif kind == "ends" and spoken:
             # It was said when the private part started, and a mark shows where it stops.
-            if spoken.no_return:
+            is_more = not spoken.no_return and any(not _is_plain(x.said) for x in lines[spoken.end + 1:place])
+            unclear = unclear or is_more  # Private words went on after "we're back", or the mark is late: they stay private.
+            if spoken.no_return or is_more:
                 spoken.end, spoken.clear, spoken.no_return = place, True, False
                 spoken.end_time = _time_beside(lines[place:place + 3])
             elif spoken.end > place + 4:
@@ -652,6 +672,19 @@ def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[str, int
         elif kind != "?" or not any(s.start - 15 <= place <= s.end for s in marked + found.sessions):
             unclear = True  # an end without a start could have started anywhere; two starts in a row are one part
     unclear = unclear or any(s.start >= s.end for s in marked)
+    for part in marked:
+        # The end mark is a little early: the board is said to be back a few lines later.
+        back = 0 if part.no_return else next((i for i, x in enumerate(lines[part.end:part.end + 6]) if _is_return(x) or (
+            x.leave and x.leave.kind == "people") or _WELCOME_BACK.search(x.said)), 0)
+        between = lines[part.end:part.end + back]
+        if not any(x.enter for x in between) and any(not _is_plain(x.said) and not _WELCOMES.search(x.said) for x in between):
+            part.end += back
+            unclear = True
+        # Before the start mark, people were sent out some time ago, or the board came back from a part nobody marked.
+        earlier = [i for i in range(max(0, part.start - 15), min(part.start, len(lines)))
+                   if not any(s.start <= i <= s.end + 5 for s in found.sessions + marked)]
+        unclear = unclear or any(_is_return(lines[i]) or (
+            i < part.start - 4 and lines[i].enter is not None and lines[i].enter.sends_out) for i in earlier)
     # Somebody said the board was back well before the end mark, or nobody typed one: it all stays private, with a note.
     unclear = unclear or any(x.leave and x.leave.firm and x.leave.kind == "said"
                              for s in marked for x in lines[s.start:s.end if s.no_return else max(s.start, s.end - 4)])

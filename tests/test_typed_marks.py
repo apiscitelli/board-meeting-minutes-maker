@@ -238,3 +238,58 @@ def test_two_people_on_one_screen_and_short_first_lines_in_captions():
     words = ["Ann Lee: Any motion?", "Bob Roy: I have one.", "Okay\nI move it.", "Ann Lee: Second?"]
     captions = "\n\n".join(f"{n}\n00:00:0{n},000 --> 00:00:0{n},900\n{said}" for n, said in enumerate(words, 1))
     assert "Bob Roy: I have one. Okay I move it.\n" in normalize_transcript(captions)
+
+
+OUT = "Ann Lee: Could staff please step out?\nJen Ode: Sure."
+
+
+def secret(count):
+    return "\n".join(f"Bob Roy: SECRET about Derek {i}." for i in range(count))
+
+
+@pytest.mark.parametrize("back", [BACK, "Ann Lee: Welcome back, everyone."])
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_an_end_mark_a_little_early_keeps_what_follows_private(back, count):
+    found, still_open, _ = parted(f"{report('a', 6)}\n{OUT}\n[In camera starts]\nBob Roy: He is late.\n[In camera ends]\n"
+                                  f"{secret(count)}\n{back}\n{report('c', 6)}")
+    assert "SECRET" not in still_open and found.unclear and "Report c number 0" in still_open
+
+
+def test_an_end_mark_after_the_board_said_it_was_back():
+    found, still_open, _ = parted(f"{MOVED}\nBob Roy: He is suing.\n{BACK}\n{secret(1)}\n[In camera ends]\n{report('c', 6)}")
+    assert "SECRET" not in still_open and found.unclear
+
+
+GOOD = f"{OUT}\n[In camera starts]\n{secret(3)}\n[In camera ends]\nAnn Lee: Welcome back."
+
+
+@pytest.mark.parametrize("start", ["*** PRIVATE ***", "[Not for minutes]", "[HR matter starts]", "[Starts]",
+                                   "Ann Lee: Guests, please leave the room now."])
+def test_a_second_part_that_nobody_marked_asks_for_a_check(start):
+    assert not parted(f"{report('a', 6)}\n{GOOD}\n{report('b', 20)}")[0].unclear
+    assert parted(f"{report('a', 6)}\n{GOOD}\n{report('b', 20)}\n{start}\n{secret(3)}")[0].unclear
+
+
+def test_a_late_start_and_an_unmarked_part_just_before_a_marked_one():
+    assert parted(f"{report('a', 6)}\n{OUT}\n{secret(5)}\n[In camera starts]\n{secret(1)}\n[In camera ends]\n{report('b', 6)}")[0].unclear
+    assert parted(f"{report('a', 6)}\n{secret(4)}\n{BACK}\n{report('b', 3)}\n{GOOD}")[0].unclear
+
+
+@pytest.mark.parametrize("start, end", [
+    ("[Début du huis clos]", "[Fin du huis clos]"), ("[Camera starts]", "[Camera ends]"), ("PRIVATE STARTS", "PRIVATE ENDS"),
+    ("[In camera starts]", "[In camera ends, guests returned]"), ("[In camera starts]", "[Open session resumes]"),
+    ("[In camera starts]", "8:05 In camera ends"), ("[In camera starts", "In camera ends]")])
+def test_more_ways_to_type_a_mark(start, end):
+    still_open = parted(f"{report('a', 6)}\n{start}\n{secret(3)}\n{end}\n{report('c', 6)}")[1]
+    assert "SECRET" not in still_open and "Report c number 0" in still_open
+
+
+@pytest.mark.parametrize("mark", ["[Recording starts]", "[Music starts]", "[Meeting ends]", "[laughter]"])
+def test_notes_about_the_recording_are_left_alone(mark):
+    assert not parted(f"{report('a', 6)}\n{mark}\n{report('b', 6)}")[0].unclear
+
+
+def test_a_mark_in_the_name_cell_of_a_table():
+    rows = f"{report('a', 6)}\nBob Roy [In camera starts]: SECRET.\nAnn Lee [In camera ends]: The gala.\n{report('c', 6)}"
+    still_open = parted(normalize_transcript(rows.replace(": ", " | ")))[1]
+    assert "SECRET" not in still_open and "gala" in still_open
