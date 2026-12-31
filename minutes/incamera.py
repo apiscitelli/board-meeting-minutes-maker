@@ -47,7 +47,7 @@ _INTO = r"(?:(?:in)?to\s+|in\s+)?(?:(?:an?|the|our)\s+)?"
 # The last ones are how speech-to-text can write "in camera", "executive", "closed" and "confidential".
 _MISHEARD = (r"in[- ]?(?:cam(?:ra|mera|ara)|comma\s+session)\b|execut(?:e|ed|of)?(?:\s+(?:of|if|off))?\s+session|"
              r"closet\s+session|confiden(?:ce|t|tial)\s+shell\s+session")
-_CORE = (r"(?:in[- ]?cam(?:era)?\b|in-committee\b|closed\s+(?:council|committee|business)\b|" + _MISHEARD + r"|independent\s+(?:directors?'?\s+)?session|(?:closed(?:[- ]door)?|private|"
+_CORE = (r"(?:in[- ]?cam(?:era)?\b|in-committee\b|(?<!\ba\s)closed\s+(?:council|committee|business)\b(?!\s+(?:on|at|down|that|which|has|hours|owners?)\b)|" + _MISHEARD + r"|independent\s+(?:directors?'?\s+)?session|(?:closed(?:[- ]door)?|private|"
          r"confidential|exec(?:utive)?|secret|non[- ]?public)\s+(?:session|portion|part\s+of\s+the\s+meeting"
          r"|part\b(?!\s+of\b))|session\s+in\s+camera|huis[- ]clos|(?:board|directors?|trustees?)[- ]only\s+("
          r"?:session|meeting|portion|time|part|discussion|thing|bit)|private\s+private(?:\s+private)?(?:\s+("
@@ -74,8 +74,10 @@ _GO = (r"(?:get(?:ting)?(?=\s+in)|move|moving|go|going|proceed(?:ing)?|recess(?:
 _GOES_IN = _any(
     rf"\b{_GO}\s+(?:(?:now|us|the\s+meeting|this)\s+)?(?:{_INTO}{_CLOSED}|in\s?to\s+camera\b){_NOT_THE_THING}",
     rf"\b(?:motion|mover)\s+for\s+(?:the\s+|an?\s+)?{_CORE}{_NOT_THE_THING}",
-    rf"\b{_GO}\s+in(?:to)?\s+cameron(?=\W*$|\s+(?:all|now|um|uh|at|for|please|so)\b)",
-    rf"\b(?:begin|start|open|call)\w*\s+(?:the\s+|our\s+|an?\s+)?{_CORE}{_NOT_THE_THING}",
+    rf"\b(?:go|going|gone|move|moved|moving)\s+in(?:to)?\s+cameron"
+    r"(?=\W*$|,?\s+(?:all|now|um|uh|at|for|please|so|to\s+(?:discuss|talk|consider|deal))\b)",
+    rf"\b(?:begin|start|open|call)\w*\s+(?:the\s+|our\s+|an?\s+)?{_CORE}"
+    rf"(?!\s+(?:for\s+(?:[\w'-]+\s+){{1,3}}?)?(?:on|every)\b){_NOT_THE_THING}",
     r"\bclos(?:e|ing)\s+(?:the|this|our)\s+(?:meeting|session)\s+to\s+(?:the\s+)?(?:public|members|guests|vi"
     r"sitors)\b",
     r"\bclose\s+(?:the|this|our)\s+meeting\s+(?:to|so\s+(?:that\s+)?we\s+can)\s+(?:discuss|consider|deal|tal"
@@ -216,13 +218,14 @@ _REFUSES = re.compile(r"^\W*(?:very funny|no|nope|nah|not (?:now|tonight|really|
 _DEFEATED = re.compile(r"\b(?:defeated|not carried|have to do (?:it|this|that) in (?:public|the open)|(?:doesn't|does not|didn't) (?:carry|pass)|(?:motion|it) (?:fails|"
     r"failed|dies)|(?:is|it's|that's) lost|(?:stay|remain|stick) (?:\w+ )?in (?:the )?(?:open|public))\b", re.I)
 _OPEN_SESSION = (r"(?:the\s+)?(?:open|public|regular)\s+"
-                 r"(?:session\b|portion\b|council\b|business\b|part\b(?!\s+of\b)|part\s+of\s+(?:the|"
-                 r"our)\s+meeting\b)")
+                 r"(?:session\b|portion\b|part\b(?!\s+of\b)|part\s+of\s+(?:the|our)\s+meeting\b)|"
+                 r"(?:the\s+)?open\s+(?:council|business)\b")
 _OPEN_MEETING = (r"(?:the\s+)?(?:open|public|regular)\s+meeting\b(?!\s+(?:schedule|room|times?|dates?|format|"
                  r"at|on|every|where|that|which|in)\b)")
 _RETURNS = _any(
-    r"\bnotes\s+(?:are|is)\s+(?:back\s+)?on(?:\s+again)?\b|\bstart\s+(?:writing|taking\s+notes|the\s+notes)\s+again\b",
-    r"\bout\s+of\s+(?:in\s+)?cameron\b(?=\W*$|\s+(?:thanks|now|um|uh|at|so|it's|its)\b)",
+    r"\bnotes\s+(?:are|is)\s+(?:back\s+on|on\s+again)\b(?!\s+(?:the|page|file|your|my|his|her)\b)|"
+    r"\b(?:you\s+(?:can|may)|let's|please|we\s+can|we'll)\s+start\s+(?:writing|taking\s+notes|the\s+notes)\s+again(?=\W*$)",
+    r"\bout\s+of\s+(?:in\s+)?cameron\b(?=\W*$|\s+(?:thanks|now)\W*$|\s+(?:um|uh|at|so|it's|its)\b)",
     r"\bopen\s+(?:business|council)\s+(?:resumes|is\s+(?:now\s+)?(?:back|resumed))\b",
     r"(?:^\W*(?:(?:okay|ok|so|and)\W+)*|\b(?:that's|that\s+is|that's\s+us|thats|thats\s+us)\s+(?:the\s+)?)"
     rf"(?:end|finished|done)\s+(?:of\s+|with\s+)?(?:the\s+|our\s+)?{_CORE}",
@@ -1092,7 +1095,8 @@ class _Finder:
             _time_in(lines[end:end + 1])
             # "Dee's back with us, it's nineteen minutes after eight, and Bob, | notes are on again."
             or (_time_in(lines[end - 1:end]) if start < end and lines[end - 1].label == lines[end].label
-                and lines[end - 1].said.rstrip().endswith(",") else "")
+                and lines[end - 1].said.rstrip().endswith(",")
+                and _STATES_TIME.search(lines[end - 1].said) else "")
             or _time_in([x for x in lines[end + 1:end + 10] if x.leave or _STATES_TIME.search(x.said)]))
         # "We'll adjourn to in camera", or the regular meeting adjourned just before: not coming back is expected.
         ends_meeting = found is None and any(_ADJOURN.search(x.said) for x in lines[max(0, enter - 12):enter + 1])
