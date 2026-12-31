@@ -47,7 +47,9 @@ _INTO = r"(?:(?:in)?to\s+|in\s+)?(?:(?:an?|the|our)\s+)?"
 # The last ones are how speech-to-text can write "in camera", "executive", "closed" and "confidential".
 _MISHEARD = (r"in[- ]?(?:cam(?:ra|mera|ara)|comma\s+session)\b|execut(?:e|ed|of)?(?:\s+(?:of|if|off))?\s+session|"
              r"closet\s+session|confiden(?:ce|t|tial)\s+shell\s+session")
-_CORE = (r"(?:in[- ]?cam(?:era)?\b|in-committee\b|(?<!\ba\s)closed\s+(?:council|committee|business)\b(?!\s+(?:on|at|down|that|which|has|hours|owners?)\b)|" + _MISHEARD + r"|independent\s+(?:directors?'?\s+)?session|(?:closed(?:[- ]door)?|private|"
+_CORE = (r"(?:in[- ]?cam(?:era)?\b|in-committee\b|closed\s+council\b|"
+         r"(?<!\ba\s)closed\s+(?:committee|business)\b(?!\s+(?:on\s+(?:[\w'-]+\s+){1,2}(?:street|st|avenue|ave|road|rd|drive|"
+         r"lane|boulevard|corner)|down|next\s+door|in\s+the|which|has|hours|owners?)\b)|" + _MISHEARD + r"|independent\s+(?:directors?'?\s+)?session|(?:closed(?:[- ]door)?|private|"
          r"confidential|exec(?:utive)?|secret|non[- ]?public)\s+(?:session|portion|part\s+of\s+the\s+meeting"
          r"|part\b(?!\s+of\b))|session\s+in\s+camera|huis[- ]clos|(?:board|directors?|trustees?)[- ]only\s+("
          r"?:session|meeting|portion|time|part|discussion|thing|bit)|private\s+private(?:\s+private)?(?:\s+("
@@ -75,9 +77,11 @@ _GOES_IN = _any(
     rf"\b{_GO}\s+(?:(?:now|us|the\s+meeting|this)\s+)?(?:{_INTO}{_CLOSED}|in\s?to\s+camera\b){_NOT_THE_THING}",
     rf"\b(?:motion|mover)\s+for\s+(?:the\s+|an?\s+)?{_CORE}{_NOT_THE_THING}",
     rf"\b(?:go|going|gone|move|moved|moving)\s+in(?:to)?\s+cameron"
-    r"(?=\W*$|,?\s+(?:all|now|um|uh|at|for|please|so|to\s+(?:discuss|talk|consider|deal))\b)",
+    r"(?=\W*$|,?\s+(?:all|now|um|uh|at|for\s+(?:an?\s+(?:few|minute|moment|bit|item)|this|the\s+next)|"
+    r"please|so|to\s+(?:discuss|talk|consider|deal))\b)",
     rf"\b(?:begin|start|open|call)\w*\s+(?:the\s+|our\s+|an?\s+)?{_CORE}"
-    rf"(?!\s+(?:for\s+(?:[\w'-]+\s+){{1,3}}?)?(?:on|every)\b){_NOT_THE_THING}",
+    rf"(?!\s+(?:(?:for|at)\s+(?:[\w'-]+\s+){{1,4}}?)?(?:on\s+(?:\w+day)s?|every)\b|"
+    rf"\s+for\s+(?:the\s+)?(?:beginners|seniors|kids|children|women|men|teens|youth|families|parents|students|swimmers)\b){_NOT_THE_THING}",
     r"\bclos(?:e|ing)\s+(?:the|this|our)\s+(?:meeting|session)\s+to\s+(?:the\s+)?(?:public|members|guests|vi"
     r"sitors)\b",
     r"\bclose\s+(?:the|this|our)\s+meeting\s+(?:to|so\s+(?:that\s+)?we\s+can)\s+(?:discuss|consider|deal|tal"
@@ -175,7 +179,8 @@ _PEOPLE_BACK = re.compile(r"\b(?:re-?join(?:ed|ing)?\s+us|have\s+re-?joined|re-?
     r"\s+in|(?:is|are|'s|'re)\s+(?:all\s+|both\s+)?(?:back(?:\s+(?:in|on|with\s+us))?|with\s+us\s+again)(?="
     r"\W|$)|(?:invite|bring|have|let|call|get|ask)\s+(?:[\w']+\s+){1,5}?back(?:\s+(?:in|on|up))?|(?:go\s+)?("
     r"?:fetch|get)\s+(?:management|staff|the\s+(?:others|guests|visitors|staff|public)|[A-ZÀ-Þ][\w'-]+)(?=\W"
-    r"*$|\s+(?:now|back))|come\s+(?:on\s+|back\s+)in|open\s+the\s+doors?)", re.I)
+    r"*$|\s+(?:now|back))|come\s+(?:on\s+|back\s+)in(?!\s+(?:the\s+)?(?:January|"
+    r"February|March|April|May|June|July|August|September|October|November|December|spring|summer|fall|autumn|winter|\d))|open\s+the\s+doors?)", re.I)
 # "Bob, could you step out for this one, since it's your conflict?" The rest of the board carries on in the open.
 _ONE_ITEM = re.compile(r"\bconflicts?\b|\brecus\w*|\bdeclar\w+", re.I)
 _NOT_ASKED_NOW = re.compile(r"\b(?:if|had to|have to|used to)\b", re.I)
@@ -217,19 +222,21 @@ _ONLY_A_RULE = re.compile(r"\b(?:by-?laws?|policy|act|rules?|legislation)\b[^.?!
 _REFUSES = re.compile(r"^\W*(?:very funny|no|nope|nah|not (?:now|tonight|really|yet))\b|\bdon't think so\b|\bno need\b", re.I)
 _DEFEATED = re.compile(r"\b(?:defeated|not carried|have to do (?:it|this|that) in (?:public|the open)|(?:doesn't|does not|didn't) (?:carry|pass)|(?:motion|it) (?:fails|"
     r"failed|dies)|(?:is|it's|that's) lost|(?:stay|remain|stick) (?:\w+ )?in (?:the )?(?:open|public))\b", re.I)
-_OPEN_SESSION = (r"(?:the\s+)?(?:open|public|regular)\s+"
+_OPEN_SESSION = (r"(?:(?:the\s+)?(?:open|public|regular)\s+"
                  r"(?:session\b|portion\b|part\b(?!\s+of\b)|part\s+of\s+(?:the|our)\s+meeting\b)|"
-                 r"(?:the\s+)?open\s+(?:council|business)\b")
+                 r"(?:the\s+)?open\s+(?:council|business)\b(?!\s+(?:hours|accounts?|with|on)\b))")
 _OPEN_MEETING = (r"(?:the\s+)?(?:open|public|regular)\s+meeting\b(?!\s+(?:schedule|room|times?|dates?|format|"
                  r"at|on|every|where|that|which|in)\b)")
 _RETURNS = _any(
-    r"\bnotes\s+(?:are|is)\s+(?:back\s+on|on\s+again)\b(?!\s+(?:the|page|file|your|my|his|her)\b)|"
-    r"\b(?:you\s+(?:can|may)|let's|please|we\s+can|we'll)\s+start\s+(?:writing|taking\s+notes|the\s+notes)\s+again(?=\W*$)",
-    r"\bout\s+of\s+(?:in\s+)?cameron\b(?=\W*$|\s+(?:thanks|now)\W*$|\s+(?:um|uh|at|so|it's|its)\b)",
+    r"\bnotes\s+(?:are|is)\s+(?:back\s+on|on\s+again)(?=\s*(?:$|[,.;!])|\s+now\W*$)|"
+    r"(?:^\W*(?:[\w'-]+,\s*)?|\b(?:you\s+(?:can|may)|let's|please)\s+)start\s+(?:writing|taking\s+notes|the\s+notes)\s+again"
+    r"(?=\W*$|,\s*[\w'-]+\W*$)|\bwe(?:'re|\s+are)\s+back\s+to\s+regular\s+business(?=\W*$)",
+    r"\b(?:we(?:'re|\s+are)|we've\s+come|com(?:e|ing))\s+(?:now\s+)?out\s+of\s+(?:in\s+)?cameron\b"
+    r"(?=\W*$|,?\s+(?:thanks|now)\W*$|\s+(?:now\s+)?(?:um|uh|at|so|it's|its)\b)",
     r"\bopen\s+(?:business|council)\s+(?:resumes|is\s+(?:now\s+)?(?:back|resumed))\b",
     r"(?:^\W*(?:(?:okay|ok|so|and)\W+)*|\b(?:that's|that\s+is|that's\s+us|thats|thats\s+us)\s+(?:the\s+)?)"
     rf"(?:end|finished|done)\s+(?:of\s+|with\s+)?(?:the\s+|our\s+)?{_CORE}",
-    rf"\bthat\s+wraps\s+up\s+(?:the\s+|our\s+)?{_CORE}",
+    rf"\bthat\s+wraps\s+up\s+(?:the\s+|our\s+)?{_CORE}(?!\s+(?:item|number|topic|matter)\b)",
     r"\bcommittee\s+of\s+the\s+whole\s+(?:has\s+)?(?:risen|rises|is\s+(?:done|over|finished))\b",
     r"\bdeclare\s+(?:the|this)\s+meeting\s+open\s+to\s+the\s+public\b",
     r"\b(?:private|closed|confidential)\s+part\s+(?:is\s+)?(?:now\s+)?(?:done|over|finished)\b",
@@ -360,7 +367,10 @@ _BARE_TIME = re.compile(r"^\W*(?:one|two|three|four|five|six|seven|eight|nine|te
     r"five|six|seven|eight|nine))?)(?:\s+[ap]\.?m)?\W*$", re.I)
 _THANKS_ONLY = re.compile(r"^\W*(?:(?:thank\s+you|thanks|okay|ok|great|alright|all\s+right|good|"
     r"perfect)\W*)+(?:[\w'-]+\W*)?$", re.I)
-_ONLY_TIME = re.compile(r"^\W*(?:(?:the )?door(?:'s| is) (?:shut|closed),?\s+(?:and\s+)?)?(?:it's|it is|the time is|at)\s+(?:now\s+)?[\w:.' -]{1,25}$", re.I)
+_ONLY_TIME = re.compile(r"^\W*(?:(?:the )?door(?:'s| is) (?:shut|closed),?\s+(?:and\s+)?)?(?:it's|it is|the time is|at)\s+"
+    r"(?:(?:\d{1,2}(?::\d{2})?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|"
+    r"nine)teen|twenty|thirty|forty|fifty|oh|quarter|half|past|after|to|till|minutes?|o'?\s?clock|[ap]\.?\s?m\b\.?|now|just|"
+    r"about|around|exactly|almost|nearly|by my (?:watch|phone|clock))[\s.-]*)+\W*$", re.I)
 _STATES_TIME = re.compile(r"\b(?:it's|it is|time is)\s+(?:now\s+)?(?:\w+\s+){0,2}?(?:\d{1,2}:\d{2}|(?:one|two|three|"
     r"four|"
     r"five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|"
