@@ -96,7 +96,17 @@ _IS_IN = _any(
     r"\bmeeting\s+is\s+(?:now\s+)?closed\s+to\s+the\s+public\b",
     r"\bwe(?:'re|\s+are)\s+(?:now\s+)?in\s+(?:closed(?=\W*$|\s+(?:now|at)\b)|committee\b(?!\s+(?:room|meetin"
     r"gs?)))",
-    r"\bpart\s+(?:two|2|ii|b)\s+(?:begins|starts)\b",
+    r"\b(?:board|council|committee|trustees|directors)(?:'s|\s+is|\s+are)?\s+(?:now\s+)?(?:conven\w+|meets?|"
+    r"meeting|going\s+to\s+(?:meet|hold|have))\s+(?:now\s+)?(?:in\s+private\b|an?\s+closed[- ]door\s+\w+\s+now\b)",
+    r"\bdeclare\s+(?:the|this)\s+meeting\s+(?:now\s+)?closed\s+to\s+the\s+public\b",
+    rf"\bstands?\s+adjourned\s+to\s+(?:an?\s+|the\s+)?{_CORE}",
+    rf"\b(?:call\s+this|this\s+is)\s+the\s+(?:start|beginning)\s+of\s+(?:the\s+|our\s+)?{_CORE}",
+    r"\bclosed\s+meeting,?\s+which\s+I'm\s+(?:starting|opening)\s+now\b",
+    r"\b(?:motion|mover)\s+to\s+(?:take|move|go)\s+(?:us\s+)?behind\s+closed\s+doors\b",
+    r"\bpart\s+(?:two|2|ii|b)\s+(?:begins|starts|has\s+(?:now\s+)?begun)\b",
+    rf"\b{_CORE}\s+is\s+(?:now\s+)?in\s+(?:order|effect|progress)\s+(?:now\b|as\s+of\b)",
+    r"(?<!\bcity\s)(?<!\btown\s)(?<!\bschool\s)(?<!\bexecutive\s)(?<!\btheir\s)"
+    rf"\b(?:council|committee|society|chamber|assembly)\s+is\s+(?:now\s+)?in\s+{_CORE}{_NOT_THE_THING}",
     rf"\b{_OURS}\s+only\s+(?:now\b|from\s+(?:here|now|this\s+point)\b)",
     rf"\bit(?:'s|\s+is)\s+(?:now\s+)?(?:(?:just|only)\s+(?:(?:the\s+)?(?:\w+\s+)?{_OURS}|us)(?:\s+(?:in\s+the"
     rf"\s+room|here|left))?(?:\s+now\b|(?=\W*$))|{_OURS}\s+only\b)",
@@ -206,6 +216,11 @@ _OPEN_SESSION = (r"(?:the\s+)?(?:open|public|regular)\s+(?:session\b|portion\b|p
 _OPEN_MEETING = (r"(?:the\s+)?(?:open|public|regular)\s+meeting\b(?!\s+(?:schedule|room|times?|dates?|format|"
                  r"at|on|every|where|that|which|in)\b)")
 _RETURNS = _any(
+    r"\bcommittee\s+of\s+the\s+whole\s+(?:has\s+)?(?:risen|rises|is\s+(?:done|over|finished))\b",
+    r"\bdeclare\s+(?:the|this)\s+meeting\s+open\s+to\s+the\s+public\b",
+    r"\b(?:private|closed|confidential)\s+part\s+(?:is\s+)?(?:now\s+)?(?:done|over|finished)\b",
+    r"\bwe(?:'ve|\s+have)\s+finished\s+in\s+private\b|\bre-?opening\s+the\s+(?:public|open|regular|ordinary)\s+meeting\b",
+    r"\b(?:that's|that\s+is|this\s+is|we've\s+reached)\s+the\s+end\s+of\s+part\s+(?:two|2|ii|b)\b",
     r"\bre-?opened\s+to\s+(?:the\s+)?public\b",
     r"\bmeeting(?:'s|\s+is)\s+(?:now\s+)?open\s+again\b",
     r"\b(?:concludes?|completes?|ends?|closes?)\s+(?:the\s+|our\s+)?(?:(?:confidential|exempt|reserved)\s+(?"
@@ -404,6 +419,20 @@ _NO_APOSTROPHE = [(re.compile(pattern, re.I), new) for pattern, new in (
     (r"(?<!\bwelcome\s)(?<!\bcome\s)(?<!\bcame\s)(?<!\bcoming\s)\bback\s+(?=in(?:\s?to)?\s+(?:(?:the|our|an?)\s+)?"
      r"(?:camera\b|" + _PRIVATELY + "))", ""),
     (r"\breturn(?=(?:ing)?\s+(?:in)?to\s+(?:in[- ]camera\b|" + _PRIVATELY + "))", "go"))]
+# What speech-to-text makes of words it doesn't know.
+_MISHEARD = [(re.compile(pattern, re.I), new) for pattern, new in (
+    (r"\bclose\s+session\b(?=\W*$|\s+(?:now|over|um|uh)\b)", "closed session"),
+    (r"\b(?:in\s+camber|in\s+come\s+raw|ink\s+camera|income\s+era|in\s+camel|in\s+come\s+around)\b", "in camera"),
+    (r"\b(we're|we\s+are|go|going|move|moved)\s(?:and|an)\s+camera\b", r"\1 in camera"),
+    (r"\b((?:go|going|move|moved|moving|we're|we\s+are|the|okay|now|out\s+of)\W+)in\s+cameras\b(?!\s+(?:for|at|on|in|and)\b)",
+     r"\1in camera"),
+    (r"\b(exec(?:utive)?|private|closed)\s+(?:cession|sesh(?:\s+in\b)?)", r"\1 session"),
+    (r"\bclothes\s+(?:session|cession)\b", "closed session"),
+    (r"\bclosed?\s+section\b(?=\W*$|\s+(?:now|is|at|for|over)\b)", "closed session"),
+    (r"\bprivet\s+session\b", "private session"),
+    (r"\bin\s+caramel(?:\s+section)?\b", "in camera"),
+    (r"\bcommittee\s+of\s+the\s+hole\b", "committee of the whole"),
+    (r"\b(in|into|of|to)\sclosed?\s+station\b", r"\1 closed session"))]
 # The only words that may stay in open session in the same sentence as going in or coming out.
 _PLAIN = set(
     "okay ok so and all right alright great good thanks thank you we we're we've are is it it's its the time now at can "
@@ -423,7 +452,7 @@ _TIME = re.compile(r"\b\d{1,2}[:.]\d{2}\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)?(?=\W|$)",
 
 def _with_apostrophes(text: str) -> str:
     text = text.replace("\u2019", "'")
-    for pattern, new in _NO_APOSTROPHE:
+    for pattern, new in _NO_APOSTROPHE + _MISHEARD:
         text = pattern.sub(new, text)
     return text
 
@@ -448,6 +477,7 @@ class _Enter:
     is_move: bool = True
     heading: bool = False
     sends_out: bool = False  # people were asked to leave, or had left
+    sent_out: frozenset[str] | None = None  # who was named while people were asked to go
 
 
 @dataclass
@@ -800,6 +830,62 @@ def _is_named(line: _Line, following: _Line | None) -> bool:
     ) and not ("?" in line.said and following is not None and _REFUSES.search(following.said))
 
 
+# Boards also go private without a name for it: "Heather, could you leave us and take the laptop?" "She's gone."
+# One of these proves nothing, so it takes two kinds of them close together.
+_SIGNS_OF_PRIVACY = (
+    # Someone is asked to go.
+    re.compile(r"\b(?:step|pop) (?:out(?:side)?|away) for\b|\bleave us\b|\bgive us the room\b|\bclear the room\b|\bin"
+        r" the waiting room\b|\boff you pop\b|\btake a walk\b|\b(?:mind|please|would you|could you|ask \S+ to)"
+        r" (?:wait(?:ing)?|go(?:ing)?|head(?:ing)?|step(?:ping)?) (?:in|to|into|out|outside)\b|\b(?:isn't|not)"
+        r" on the board mind\b|\bcould we lose the\b|\bwithout (?:management|staff|the \w+) (?:in the room|her"
+        r"e|present)\b|\bno (?:observers|guests|visitors|staff|public) for this\b|\bjust the (?:elected |votin"
+        r"g )?(?:members|directors|trustees|board|governors),? please\b|\b(?:directors|trustees|members|board)"
+        r" only from here\b|\bask(?:ing)? you to step out\b|\bbreakout room\b|\b(?:like|need|ask|can|could|hav"
+        r"e)\b[^.?!]{0,40}\b(?:to )?(?:leave the (?:zoom|call|meeting|room)|hop off|sign off|sit out the next)"
+        r"\b|\byou can (?:leave the (?:meeting|call|room)|hang up)\b|\bif you could sign off\b|\bgo grab a cof"
+        r"fee\b|\b(?:excuse|drop) the (?:staff|guests|visitors)\b|\bgoing to let you go\b|\bmake myself scarce"
+        r"\b|\bgiv(?:e|ing) (?:us|the \w+) (?:the hall|(?:a few|ten|five|twenty) minutes alone)\b|\bsend(?:ing"
+        r")? you and the \w+\b|\bthe gallery will please clear\b", re.I),
+    # They've gone.
+    re.compile(r"\b(?:they've|they have|he's|he has|she's|she has|everyone's|everyone else has) (?:all |now )?(?:gone"
+        r"(?! (?:to|out the|for|and)\b)|left the (?:room|call|meeting))|\b(?:they're|he's|she's) (?:both |all "
+        r")?(?:off the (?:line|call)|out of the room)\b|\b(?:have|has) dropped off\b|\bdoor's (?:shut|closed)"
+        r"\b|\bclose the door behind you\b|\bwalk (?:her|him|them) out\b|\b(?:just|only) the (?:two|three|four"
+        r"|five|six|seven|eight|nine|ten|board|directors|trustees)(?: of us| showing)? ?(?:now|showing|here|le"
+        r"ft)?(?=[.?!]|\s*$)|\b(?:just|only|so it's) us\b|\beveryone left is (?:a|on)\b|\b(?:they're|they've|a"
+        r"ll|she's|he's) (?:all )?gone\b(?! (?:to|out the|for|and)\b)|\btiles are gone\b|\b(?:guests|visitors|"
+        r"staff) are dropped\b|\bhe's off\b|\bthat's everybody\b|\bi see (?:five|six|seven|eight|nine|ten) of "
+        r"us\b|\bleft as well\b|\block the meeting\b|\bonly us now\b|\bjust us now\b|\ball right, it's quiet\b"
+        r"|\bemptied the \w+|\bwe'll (?:text|call|fetch|get|come and get|come get) you\b", re.I),
+    # Nothing is recorded.
+    re.compile(r"\b(?:paus|stop|cut|kill|turn|switch|hit stop)\w*\b[^.?!]{0,25}\b(?:record\w*|note-?taker|feed|stream"
+        r"|livestream|zoom|transcription|mic|tape)\b(?! (?:from|of|last)\b)|\b(?:record(?:ing|er)|feed|stream|"
+        r"livestream|zoom|note-?taker)(?:'s| is) (?:now )?(?:off|paused|stopped)\b|\bpens down\b|\bno notes (?"
+        r":for|on|of) this\b|\bwithout a record of\b|\btake the (?:laptop|minute book|notes|recorder)\b|\bis t"
+        r"he (?:public )?feed still\b", re.I),
+    # Or it's said to be private.
+    re.compile(r"\b(?:directors'?|board's|trustees'?|our) ears\b|\b(?:talk|chat|speak) among ourselves\b|\bso (?:the "
+        r"(?:directors|board|trustees)|we) can (?:chat|talk)\b|\bwhile we chat\b|\bsomething the (?:directors|"
+        r"board|trustees) needs? to\b|\bneed to tell the board something\b|\babout (?:your|his|her) (?:contrac"
+        r"t|review|pay|job)\b|\bonly for (?:the )?board\b|\bpart that's only for\b|\bconcerns one of\b|\babout"
+        r" one of them\b|\bwhile we're being taped\b|\b(?:has to |must |should )?stays? (?:with|between|among)"
+        r" (?:the \w+ of )?us\b|\bnothing said (?:now |here )?leaves\b|\b(?:a|the) delicate (?:one|matter|item"
+        r")\b|\b(?:didn't|don't|did not|do not) want this (?:one )?on tape\b|\bconcerns (?:your|his|her|their)"
+        r" (?:pay|salary|job|performance)\b|\bnext one's about your\b|\btalk about (?:compensation|salaries|\w"
+        r"+'s (?:pay|salary|performance))\b", re.I),
+)
+_PRIVACY_WINDOW = 7
+# The end of such a part: the recording is on again, or the people who were sent out are back.
+_RECORDING_AGAIN = re.compile(r"\b(?:record\w*|note-?taker|feed|stream|livestream|zoom)(?:'s| is|'s| are)? (?:now )?(?:on|up|back|runnin"
+    r"g|live|rolling)\b|\b(?:hit|started?|restart\w*|resum\w*) (?:the )?record\w*\b|\bwe're rolling\b|\bpick y"
+    r"our pen up\b|\bstart typing again\b", re.I)
+_ALL_BACK = re.compile(r"\bwelcome back\b|\beveryone's (?:here|back) again\b|\b(?:is|are|'s) filling up again\b|\bhas returned\b|"
+    r"\bhere's the staff\b", re.I)
+_COMES_BACK = re.compile(r"\b(?:re-?joined|dialled back|dialed back|back (?:in|with us|on)|(?:is|are|'s) back|come (?:on )?in|down "
+    r"you come|here's|letting|let)\b|\bgot my text\b", re.I)
+_NAMES = re.compile(r"\b[A-ZÀ-Þ][\w'-]{2,}")
+
+
 class _Finder:
     """Finds the in-camera sessions in the lines of a transcript. When nobody says that the board is back in open
     session, the session runs to the end."""
@@ -869,18 +955,60 @@ class _Finder:
             clear = next((k for k in range(i, min(len(lines), i + 8))
                           if (k > i and lines[k].starts) or _ROOM_IS_CLEAR.search(lines[k].said)), None)
             if clear is not None and not lines[clear].starts:
-                lines[clear].enter = _Enter(True, 0, len(lines[clear].said), is_move=False, sends_out=True)
+                lines[clear].enter = _Enter(True, 0, len(lines[clear].said), is_move=False, sends_out=True,
+                                            sent_out=self._names_near(i, clear))
+
+    def _names_near(self, first: int, last: int) -> frozenset[str]:
+        """Whoever was named while people were asked to go is one of those who come back."""
+        names = set()
+        for line in self.lines[max(0, first - 3):last + 1]:
+            for match in _NAMES.finditer(line.said):
+                # The first word has a capital anyway, unless it's someone spoken to: "Heather, could you..."
+                if line.said[:match.start()].strip("\"'([ ") or line.said[match.end():match.end() + 1] == ",":
+                    names.add(match[0])
+        return frozenset(names)
+
+    def _settle_privacy(self) -> None:
+        """Two signs of privacy, with nothing that names it. Where it starts and ends is always worth a second look."""
+        lines = self.lines
+        starts = [i for i, line in enumerate(lines) if line.starts]
+        found, last = [], -1
+        for i, line in enumerate(lines):
+            if i <= last:
+                continue
+            kinds: set[int] = set()
+            for at in range(i, min(len(lines), i + _PRIVACY_WINDOW)):
+                kinds |= {kind for kind, sign in enumerate(_SIGNS_OF_PRIVACY) if sign.search(lines[at].said)}
+                if not kinds:
+                    break
+                # Someone going, with nothing about leaving or recording before it, can be anybody's errand.
+                if len(kinds) < 2 or not kinds & {0, 2}:
+                    continue
+                if not any(_ONE_ITEM.search(x.said) for x in lines[max(0, i - 6):at + 3]):
+                    found.append((i, at))
+                    last = at + 3
+                break
+            if line.starts:
+                last = max(last, i)
+        for first, at in found:
+            if any(first - 12 <= i < at + 12 for i in starts):
+                continue
+            lines[at].enter = _Enter(True, 0, len(lines[at].said), is_move=False, sends_out=True,
+                                     sent_out=self._names_near(first, at))
+
+    def _whole_at(self, at: int) -> str:
+        """"Sam and Leila | have rejoined us": the start of the sentence can be a piece of its own."""
+        said, before = self.lines[at].said, self.lines[at - 1] if at else None
+        if before and before.label == self.lines[at].label and not re.search(r"[.!?]\W*$", before.said):
+            return before.said + " " + said
+        return said
 
     def _are_back(self, start: int, at: int) -> bool:
         """"So let Volkov come back to us" is private talk. Someone who was out speaks again, or it's about the public or
         staff."""
         lines, label = self.lines, self.lines[at].label
         inside = {line.label for line in lines[start:at]}
-        before = lines[at - 1] if at else None
-        # "Staff may now | rejoin us": the start of the sentence can be a piece of its own.
-        said = lines[at].said
-        if before and before.label == label and not re.search(r"[.!?]\W*$", before.said):
-            said = before.said + " " + said
+        said = self._whole_at(at)
         back = [line.label for line in lines[at:at + 5] if line.label and line.label not in inside]
         names = [re.sub(r"[^\w'-]", "", re.split(r"[\s:]", each)[0]) for each in back]
         following = lines[at + 1].label if at + 1 < len(lines) else ""
@@ -889,10 +1017,16 @@ class _Finder:
             or (label in back and re.search(r"\b(?:I'm|we're) (?:all )?back\b", said, re.I))
             or (following in back and re.search(r"\b(?:them|everyone|everybody|the others)\b", said, re.I)))
 
-    def _find_end(self, start: int, sent_out: bool = False) -> int | None:
+    def _find_end(self, start: int, sent_out: bool = False, named: frozenset[str] | None = None) -> int | None:
         """The line where the board is back in open session."""
         lines = self.lines
         for i in range(start, len(lines)):
+            if named is not None and i > start:
+                said = self._whole_at(i)
+                if (_RECORDING_AGAIN.search(said) or _ALL_BACK.search(said) or (
+                        _COMES_BACK.search(said) and (_IS_OTHERS.search(said) or any(name in said for name in named)))):
+                    self.unclear = True
+                    return i
             leave = lines[i].leave
             if leave is None or (leave.kind == "asked" and not self._is_agreed(i)):
                 continue
@@ -918,7 +1052,10 @@ class _Finder:
         lines = self.lines
         sent_out = any(line.enter and (line.enter.sends_out or re.search(r"\b(?:only|just|without|excluded?)\b", line.said, re.I))
                        for line in lines[max(0, enter - 8):start + 6])
-        found = self._find_end(start, sent_out)
+        named = lines[enter].enter.sent_out if lines[enter].enter else None
+        if named is not None:
+            self.unclear = True
+        found = self._find_end(start, sent_out, named)
         end = len(lines) if found is None else found
         # A second start inside it: a return was probably missed, or this one was only a plan.
         if any(line.starts and not line.is_vote and not (found is not None and _REMINDS.search(line.said)) and (
@@ -979,6 +1116,7 @@ class _Finder:
         lines = self.lines
         self._settle_moved()
         self._settle_sent_out()
+        self._settle_privacy()
         doubtful: int | None = None
         i = -1
         while i + 1 < len(lines):
