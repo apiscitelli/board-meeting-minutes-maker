@@ -105,6 +105,8 @@ class MeetingInfo:
     conflicts: list[Conflict] = field(default_factory=list)
     conflicts_asked: bool = False
     conflicts_unclear: bool = False
+    # Said when no in-camera session was found, so that a missed one is never silent.
+    in_camera_note: str = ""
 
 
 @dataclass
@@ -238,6 +240,8 @@ def generate_minutes(
 
     # Rough share of the progress bar: extraction 70%, summaries 25%.
     info = MeetingInfo()
+    if not detection.sessions and not detection.unclear:
+        info.in_camera_note = incamera.NONE_FOUND
     raw_sections: list[tuple[str, dict]] = []  # (agenda_item reference, section dict)
     previous = ""
     agenda_list = "\n".join(f"{s.number}. {s.title}" for s in agenda_sections)

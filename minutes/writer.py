@@ -150,6 +150,8 @@ def write_docx(minutes: Minutes, path: str | Path, confidential: bool = False) -
         else:
             sections[spot] = replace(sections[spot], paragraphs=conflicts, key_points=[], decisions=[],
                                      check_no_motion=False, check_sensitive=False)
+    if info.in_camera_note and not confidential:
+        _labelled(doc, "In camera", info.in_camera_note)
     numbered_by_us = not minutes.used_agenda
 
     call_sentence = _call_to_order_sentence(minutes)

@@ -25,6 +25,8 @@ LEVEL_LABELS = {"normal": "Normal", "brief": "Brief", "motions": "Motions only"}
 TITLE = "In-Camera Session"
 UNCLEAR_NOTE = "[to be confirmed: an in-camera session may have occurred here; check what is included]"
 TIME_TBC = "[time to be confirmed]"
+NONE_FOUND = ("[check: no in-camera session was found in the transcript. If the board talked privately, take those "
+              "details out of these minutes. Delete this note once you've checked]")
 
 def _any(*patterns: str) -> re.Pattern:
     return re.compile("|".join(f"(?:{pattern})" for pattern in patterns), re.I)
@@ -540,6 +542,14 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
 class Sentences(str):
     """A transcript with one sentence per line, which remembers what each line says about going in and coming back."""
     lines: list[_Line]
+    marks: list[tuple[bool, int]]  # typed marks: whether it's a start, and the line that follows it
+
+
+# Typed into the transcript by hand, in square brackets, so it can't be something that was said.
+_IN_CAMERA_WORDS = r"(?:the\s+)?in[- ]?camera(?:\s+(?:part|session|portion))?"
+_MARK = re.compile(r"\[\s*(?:" + _IN_CAMERA_WORDS + r"\s+(start|begin|end|finish|stop)(?:s|ed|ing|es)?(?:\s+here)?"
+                   r"|(start|begin(?:ning)?|end)\s+(?:of\s+)?" + _IN_CAMERA_WORDS + r")\s*\][ \t]*[.:]?", re.I)
+_MARK_START, _MARK_END = "\0start", "\0end"
 
 
 def by_sentence(transcript: str) -> Sentences:
@@ -548,12 +558,17 @@ def by_sentence(transcript: str) -> Sentences:
     "Ana: We're in camera now. The complaint about..." holds open and private words in one turn, so the
     sessions are looked for in this version. A sentence with both is parted too: only plain words such as
     "Okay, it's 7:32 and" may stay with the open part."""
-    originals = transcript.split("\n")
+    originals = _MARK.sub(lambda m: "\n" + (_MARK_START if (m[1] or m[2]).lower().startswith(("start", "begin"))
+                                            else _MARK_END) + "\n", transcript).split("\n")
+    marks: list[tuple[bool, int]] = []
     parted = [(line[:len(line) - len(said)] if said != line and line.endswith(said) else "", said)
               for line in originals for said in [_said(line)]]
     first_speaker = next((i for i, (label, _) in enumerate(parted) if label), -1)
     lines: list[_Line] = []
     for number, (label, said) in enumerate(parted):
+        if said in (_MARK_START, _MARK_END):
+            marks.append((said == _MARK_START, len(lines)))
+            continue
         if not said.strip():
             continue  # the distances in find_sessions are in lines that say something
         # In an agenda at the top of the transcript, "3. In camera" isn't where it happens.
@@ -584,7 +599,31 @@ def by_sentence(transcript: str) -> Sentences:
                 break
     out = Sentences("\n".join(line.label + line.said for line in lines))
     out.lines = lines
+    out.marks = marks
     return out
+
+
+def _with_marks(found: Detection, lines: list[_Line], marks: list[tuple[bool, int]]) -> Detection:
+    """The marks decide where the parts they touch start and end. Other parts are still found by what was said."""
+    if not marks:
+        return found
+    marked: list[Session] = []
+    is_open = is_broken = False
+    for is_start, place in marks:
+        if is_start and not is_open:  # two starts in a row are one part
+            marked.append(Session(start=place, end=len(lines), start_time=_time_in(lines[max(0, place - 4):place]),
+                                  clear=False, no_return=True))
+            is_open = True
+        elif not is_start and is_open:
+            last = marked[-1]
+            last.end, last.clear, last.no_return, is_open = place, True, False, False
+            last.end_time = _time_in(lines[place:place + 3])
+        else:
+            is_broken = True  # an end without a start could have started anywhere
+    marked = [s for s in marked if s.start < s.end]
+    others = [s for s in found.sessions if not any(s.start < m.end + 5 and s.end > m.start - 15 for m in marked)]
+    return Detection(sessions=sorted(marked + others, key=lambda s: s.start),
+                     unclear=is_broken or (bool(others) and found.unclear))
 
 
 def _read_lines(transcript: str) -> list[_Line]:
@@ -969,7 +1008,7 @@ def find_sessions(transcript: str, agenda_titles: list[str] | None = None,
     if any(line.enter and line.enter.sends_out and not line.is_refused
            and not any(s.start - 15 <= i <= s.end + 5 for s in sessions) for i, line in enumerate(lines)):
         finder.unclear = True
-    return Detection(sessions=sessions, unclear=finder.unclear)
+    return _with_marks(Detection(sessions=sessions, unclear=finder.unclear), lines, getattr(transcript, "marks", []))
 
 
 def split(transcript: str, sessions: list[Session]) -> tuple[str, list[str]]:

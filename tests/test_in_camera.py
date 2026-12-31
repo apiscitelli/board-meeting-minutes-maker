@@ -425,3 +425,13 @@ def test_minutes_say_whether_an_in_camera_session_was_found():
                           if "camera" not in line.lower() and "open session" not in line.lower())
     minutes = generate_minutes(FakeClient(), open_only, None, Settings())
     assert minutes.had_in_camera is False
+
+
+def test_the_word_file_says_when_no_session_was_found(tmp_path):
+    def text_of(transcript):
+        write_docx(generate_minutes(FakeClient(), transcript, None, Settings()), tmp_path / "m.docx")
+        return "\n".join(p.text for p in docx.Document(str(tmp_path / "m.docx")).paragraphs)
+    open_only = "\n".join(line for line in TRANSCRIPT.splitlines()
+                          if "camera" not in line.lower() and "open session" not in line.lower())
+    assert incamera.NONE_FOUND in text_of(open_only)
+    assert incamera.NONE_FOUND not in text_of(TRANSCRIPT)

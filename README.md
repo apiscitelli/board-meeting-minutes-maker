@@ -121,6 +121,15 @@ When the agenda has an in-camera item, its sub-items (for example 5.1 and 5.2 un
 
 If the recording was paused during the session, the times are still recorded. The activity log says when a session was found; if you asked for a separate document and none was found, it says that too.
 
+**The app can miss a session that nobody names**, for example when the chair only asks people to step out. In a hard test with 50 made-up examples, private words got into the open part 33 times. When no session is found, the minutes say so in a note under the attendance: if your board did talk privately, take those details out.
+
+**The sure way is to mark it yourself.** In the transcript, type these on lines of their own, with the square brackets, where the private part starts and ends:
+
+```
+[In camera starts]
+[In camera ends]
+```
+
 ### How it is written
 
 Choose under **More options...**, *In-camera sessions*:
