@@ -56,7 +56,8 @@ _NOT_THE_THING = (r"(?![\s-]+(?:minutes|polic\w+|agenda|notes?|room|binder|mode|
 _INTO = (r"(?:(?:in\s?)?to\s+|in\s+)?(?:(?:an?|the|our)\s+)?")
 _PART = (r"(?:session|meeting|portion|part|item|discussion|stuff|bit)")
 _GO = (r"(?:get(?:ting)?(?=\s+in)|move|moving|go|going|proceed(?:ing)?|recess(?:ing)?|enter(?:ing)?|"
-       r"convene|retire|retiring|break|adjourn|switch|shift|resolve|turn|step|be|(?:we've|"
+       r"convene|retire|retiring|break|adjourn|switch|shift|resolve(?:\s+itself)?|turn|step|meet|"
+       r"continue|stand|be|(?:we've|"
        r"we\s+have)\s+(?:now\s+)?(?:moved|"
        r"gone))")
 # Ways of going in camera that need "we", "let's", a motion or "now" beside them.
@@ -64,7 +65,8 @@ _GOES_IN = _any(
     rf"\b{_GO}\s+(?:(?:now|us|the\s+meeting|this)\s+)?(?:{_INTO}{_CLOSED}|in\s?to\s+camera\b){_NOT_THE_THING}",
     rf"\b(?:motion|mover)\s+for\s+(?:the\s+|an?\s+)?{_CORE}{_NOT_THE_THING}",
     rf"\b(?:begin|start|open|call)\w*\s+(?:the\s+|our\s+)?{_CORE}{_NOT_THE_THING}",
-    r"\b(?:be|is\s+now|are\s+now)\s+closed\s+to\s+(?:the\s+)?(?:public|members|guests|visitors)\b")
+    r"\bclos(?:e|ing)\s+(?:the|this|our)\s+(?:meeting|session)\s+to\s+(?:the\s+)?(?:public|members|guests|visitors)\b",
+    r"\b(?:be|is\s+now|are\s+now|(?<=\bmeeting\s)is)\s+closed\s+to\s+(?:the\s+)?(?:public|members|guests|visitors)\b")
 # "I'd like to take this in camera", "let's do the in-camera part", "I declare the meeting in camera"
 _TAKES_IN = _any(
     r"\b(?:take|deal\s+with|discuss|handle|do|cover|hear|address|talk|hold|have|continue|put|like|"
@@ -72,7 +74,7 @@ _TAKES_IN = _any(
     rf"anything)\b)[\w'-]+){{0,5}}?\s+{_CORE}{_NOT_THE_THING}")
 # Clear by themselves.
 _IS_IN = _any(
-    r"\b(?:à|a|en)\s+huis[- ]clos\b",
+    r"(?:à|\ba|\ben)\s+huis[- ]clos\b",
     r"\b(?:we|this|this\s+next\s+(?:one|item)|meeting|board|part|part\s+of\s+the\s+meeting|portion|"
     r"session)(?:'re|'s|\s+is|\s+are|'ll\s+be|\s+will\s+be|\s+will\s+now\s+be)\s+(?:now\s+)?(?:(?:in|"
     rf"on|due\s+for)\s+)?(?:(?:an?|the|our)\s+)?{_CORE}{_NOT_THE_THING}",
@@ -89,11 +91,15 @@ _ONLY_THAT = re.compile(rf"^\W*(?:(?:please|now|okay|and|then|this\s+is|going)\s
     rf"then))*\W*$", re.I)
 # Past or somebody else's: it counts only if the board is later said to be back.
 _WENT_IN = _any(
+    rf"\b(?:means|calls\s+for|needs|requires)\s+(?:an?\s+|the\s+)?{_CORE}{_NOT_THE_THING}",
     rf"\b(?:we|we've|i've)\s+(?:have|got|do\s+have)\s+(?:an?|one|the|our|some)\s+(?:\w+\s+)?{_CORE}{_NOT_THE_THING}",
     rf"\b(?:went|met|meet|moved|gone)\s+{_INTO}{_CORE}{_NOT_THE_THING}")
 _NOW = re.compile(r"\b(?:let's|let us|now|motion|mover|in favou?r of|i(?:'d| would)? move|shall we|(?:can|could|"
     r"should) we|we(?:'re|'ve| are) (?:now )?(?:moving|going|moved|gone|in))\b", re.I)
-_WISH = re.compile(r"\b(?:i(?:'d| would) (?:like|ask|suggest|prefer)|i want|we(?:'ll| will) (?!be\b)|we (?:need|"
+_WISH = re.compile(r"\b(?:i(?:'d| would) (?:like|ask|suggest|prefer)|i(?:'ll| will)? need (?:a (?:motion|mover)|"
+    r"some(?:one|body)|\w[\w'-]+) to|(?:can|could|would|will) (?:some(?:one|body)|any(?:one|body)|\w[\w'-]+)"
+    r"(?: please)? (?:take|put|move)|who(?:'ll| will| wants to| can| would like to)|(?:take|put|get) us|"
+    r"i want|we(?:'ll| will) (?!be\b)|we (?:need|"
     r"have) to|i think we)", re.I)
 _SUBJECT = re.compile(r"\b(?:we|let's|let us|us|motion|mover|(?:the|this) (?:board|meeting)|i(?:'d|"
     r" would)? move)\b", re.I)
@@ -105,6 +111,8 @@ _LATER = re.compile(r"\b(?:(?:at|towards?) the (?:very )?end|later|afterwards?|a
 _PLANNED = re.compile(r"\buntil we\b|\b(?:right )?after the\b|\bfirst\b|\bas soon as\b|\bthen (?:\w+ ){0,4}(?:go|"
     r"going|move|moving|in)\b|\blater\b|\b(?:stuff|item|part|session|camera|that|it) last\b|\bat the (?:very )?end\b|"
     r"\bwe(?:'ll| will) be (?:going|moving)\b.*\bat\b", re.I)
+# "Reports, then the picnic, then in camera": the order of the evening.
+_ORDER = re.compile(r"\bthen\b[^.?!]*\bthen\b", re.I)
 _IF_NEEDED = re.compile(r"^\W*(?:\w+\W+)?if\b.*\b(?:should|could|would|might|may)\b", re.I)
 _REFUSED = re.compile(r"\blet's not\b|\bnot (?:go|going|be|do)\b", re.I)
 _RULE_LETS_US = re.compile(r"\b(?:by-?laws?|policy|act|rules?|legislation) (?:\w+ )?let us\b", re.I)
@@ -120,8 +128,8 @@ _NEXT_TIME_AFTER = re.compile(r"^\s*(?:session\s+)?(?:at|in|during|for)?\s*(?:th
     r"year)\b", re.I)
 _ONLY_A_RULE = re.compile(r"\b(?:by-?laws?|policy|act|rules?|legislation)\b[^.?!]*\b(?:say\w*|may|can|allow\w*|let\w*|"
     r"permit\w*|require\w*)\b|\bboards?\s+(?:may|can)\b", re.I)
-_REFUSES = re.compile(r"^\W*(?:no|nope|nah|not (?:now|tonight|really|yet))\b|\bdon't think so\b|\bno need\b", re.I)
-_DEFEATED = re.compile(r"\b(?:defeated|not carried|(?:doesn't|does not|didn't) (?:carry|pass)|(?:motion|it) (?:fails|"
+_REFUSES = re.compile(r"^\W*(?:very funny|no|nope|nah|not (?:now|tonight|really|yet))\b|\bdon't think so\b|\bno need\b", re.I)
+_DEFEATED = re.compile(r"\b(?:defeated|not carried|have to do (?:it|this|that) in (?:public|the open)|(?:doesn't|does not|didn't) (?:carry|pass)|(?:motion|it) (?:fails|"
     r"failed|dies)|(?:is|it's|that's) lost|(?:stay|remain|stick) (?:\w+ )?in (?:the )?(?:open|public))\b", re.I)
 _OPEN_SESSION = (r"(?:the\s+)?(?:open|public|regular)\s+(?:session\b|portion\b|part\b(?!\s+of\b)|part\s+of\s+(?:the|"
                  r"our)\s+meeting\b)")
@@ -154,6 +162,11 @@ _RETURNS = _any(
     r"\bno\s+longer\s+in[- ]?camera\b|\bnot\s+in[- ]?camera\s+any\s?more\b",
     r"\bwe\s+(?:can\s+)?(?:come|go)\s+back\s+out\W*$",
     r"\bback\s+on\s+the\s+(?:public\s+)?record\b",
+    r"\b(?:return|returned|go(?:ne)?\s+back)\s+to\s+(?:the\s+|our\s+)?(?:regular|public|open)\s+meeting\b",
+    r"\bmeeting\s+in\s+(?:public|the\s+open)\s+again\b",
+    r"\bcall(?:ing)?\s+(?:the\s+|our\s+)?(?:open|public|regular)\s+meeting\s+back\s+to\s+order\b",
+    rf"\b{_CORE}(?:\s+(?:session|portion|part|discussion))?(?:\s+is|\s+has)?\s+(?:now\s+)?complete\b",
+    r"\bwe(?:'re|\s+are)\s+back\s+in\s+(?:the\s+)?open\s+(?:um|uh|now|and|so)\b",
     r"^\W*open\s+session\W*$")
 # Only with "we" beside it: "he'd come back to the regular meeting" isn't the board's return.
 _RETURNS_TO_MEETING = re.compile(rf"\b(?:we|let's|us|motion)(?:'re|'ll|\s+[\w']+){{0,5}}?\s+(?:back|return|"
@@ -164,13 +177,15 @@ _RETURNS_TO_MEETING = re.compile(rf"\b(?:we|let's|us|motion)(?:'re|'ll|\s+[\w']+
     r"our)\s+(?:regular\s+)?agenda\b|\b(?:we're|we\s+are|to\s+go)\s+back\s+in(?:to)?\s+session\W*$|"
     r"\bwe(?:'re|\s+are)\s+(?:now\s+)?back\s+in\s+(?:the\s+)?(?:open|public)\W*$", re.I)
 # This can also be said in an ordinary meeting, so by itself it only ends a part that has started.
-_IN_THE_OPEN = re.compile(r"\bwe(?:'re|\s+are)\s+(?:now\s+)?in\s+(?:the\s+)?(?:open|public)\s+(?:session|"
+_IN_THE_OPEN = re.compile(r"\b(?:we(?:'re|\s+are)\s+(?:now\s+)?in|(?:this|it)(?:'s|\s+is)\s+(?:now\s+)?)\s*"
+    r"(?:the\s+|an?\s+|our\s+)?(?:open|public)\s+(?:session|"
     r"meeting)\b(?:\s+(?:again|"
     r"now))?", re.I)
 _NAMES_IT = re.compile(rf"\b{_CLOSED}\b", re.I)
 _NOTHING_ELSE = re.compile(r"\bif (?:there(?:'s| is| are)\s+|we have\s+)?(?:nothing|no\w*)\b[^,;]{0,25}?\b(?:else|"
     r"further|"
-    r"more|objections?|questions?)\b", re.I)
+    r"more|objections?|questions?)\b|\b(?:unless|if)\s+(?:any(?:one|body)(?:\s+(?:here|else))?|no(?:\s?one|body)|"
+    r"there(?:'s| is| are)\s+(?:an?\s+|any\s+|no\s+)?)\s*(?:objects?|objections?|minds?|disagrees?)\b", re.I)
 _NOT_LEAVING = re.compile(r"\b(?:before|once|when|until|till|unless|if|nobody|no one|never|not|don't|won't|can't|"
     r"aren't|"
     r"isn't|after we)\b", re.I)
@@ -194,17 +209,35 @@ _IN_FAVOUR = re.compile(r"\bin favou?r\b", re.I)
 _AGREES = re.compile(r"^\W*(?:(?:yes|yep|yeah|sure|agreed|please|of course|absolutely|go ahead|i think so)\W*)+$", re.I)
 # Only plain voting words: "the complaint against Ann" mustn't count, because it would stay in open session.
 _VOTING = re.compile(r"^\W*(?:(?:okay|ok|great|thanks|thank you|and|all right|alright|yes|yep|yeah|sure|"
-    r"well),?\s+)*(?:second(?:ed|"
+    r"well),?\s+)*(?:again|second(?:ed|"
     r"er)?(?:\s+(?:by\s+)?\S+(?:\s+\S+)?)?|you\s+do|i(?:'ll|\s+will|\s+can)\s+make\s+(?:that|the|"
     r"a)\s+motion|i(?:'ll|\s+will)?\s+(?:so\s+)?(?:move|second)(?:\s+(?:it|that|the motion))?|"
     r"(?:so\s+)?moved(?:\s+(?:by\s+)?\S+)?|"
     r"moved\s+by\s+\S+\s+\S+|(?:that's\s+|that\s+is\s+|motion\s+(?:is\s+)?|the\s+motion\s+is\s+)?(?:carried|"
     r"passed|agreed)(?:\s+unanimously)?|(?:(?:any(?:one|body)?|all|those)\s+)*(?:in\s+favou?r|opposed|"
-    r"against|abstain\w*|abstentions?|objections?|discussion)|(?:is\s+there\s+|do\s+i\s+have\s+)?a\s+(?:mover|"
+    r"against|abstain\w*|abstentions?|objections?|discussion)|(?:all|everyone)\s+agreed|(?:is\s+there\s+|do\s+i\s+have\s+)?a\s+(?:mover|"
     r"seconder))\W*$", re.I)
+_MOVED = re.compile(r"^\W*(?:(?:okay|ok|sure|yes|yep|yeah)\W+)*(?:so\s+moved|moved|i(?:'ll|\s+will|'d)?\s+(?:so\s+)?"
+    r"move(?:\s+(?:it|that))?|i(?:'ll|\s+will)\s+make\s+(?:it|that(?:\s+motion)?))\W*$", re.I)
+_SECONDED = re.compile(r"^\W*(?:(?:okay|ok|sure|yes|yep|yeah|and|happy to|me too)\W+)*(?:i(?:'ll|\s+will|'d|"
+    r"\s+can)?\s+)?second(?:ed)?\b", re.I)
+# "Second, and then I've got to run." No names or figures: these words are read as open business.
+_SECONDS_AND_LEAVES = re.compile(r"^\W*(?:i(?:'ll|\s+will)?\s+)?second(?:ed)?,?\s+(?:and|but)\s+(?:then\s+)?i(?:'ve|"
+    r"'ll|\s+have|'m)?\s+(?:got\s+to|gotta|have\s+to|need\s+to|must|will|going\s+to)?\s*(?:run|go|leave|"
+    r"head\s+out)\W*$", re.I)
+_MOVES = re.compile(r"\bi(?:'ll|\s+will|'d|\s+would)?\s+(?:so\s+)?move\b|^\W*(?:\w+\W+){0,2}?moved?\s+(?:that|to|we|"
+    r"by)\b", re.I)
+_AT_ANOTHER_TIME = re.compile(r"\b(?:be moved|after|later|at the end|once|when|until|next (?:month|meeting|time)|"
+    r"last (?:month|meeting|time))\b", re.I)
+_REMINDS = re.compile(r"\bwe(?:'re|\s+are)\s+(?:still\s+|already\s+)?in[- ]camera\b(?!\s+(?:now|as\s+of))", re.I)
+_ITS_SUBJECT = re.compile(r"^(?:for|to|on|about|over|because|regarding)\s", re.I)
+_NO_SECONDER = re.compile(r"\bmotion (?:fails|dies|falls)\b|\bno seconder\b|\bfor (?:lack|want) of a seconder\b", re.I)
+_BARE_TIME = re.compile(r"^\W*(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[- ](?:oh[- ]\w+|"
+    r"(?:thir|four|fif|six|seven|eigh|nine)teen|ten|eleven|twelve|(?:twen|thir|for|fif)ty(?:[- ](?:one|two|three|four|"
+    r"five|six|seven|eight|nine))?)(?:\s+[ap]\.?m)?\W*$", re.I)
 _THANKS_ONLY = re.compile(r"^\W*(?:(?:thank\s+you|thanks|okay|ok|great|alright|all\s+right|good|"
     r"perfect)\W*)+(?:[\w'-]+\W*)?$", re.I)
-_ONLY_TIME = re.compile(r"^\W*(?:it's|it is|the time is|at)\s+(?:now\s+)?[\w:.' -]{1,25}$", re.I)
+_ONLY_TIME = re.compile(r"^\W*(?:(?:the )?door(?:'s| is) (?:shut|closed),?\s+(?:and\s+)?)?(?:it's|it is|the time is|at)\s+(?:now\s+)?[\w:.' -]{1,25}$", re.I)
 _STATES_TIME = re.compile(r"\b(?:it's|it is|time is)\s+(?:now\s+)?(?:\w+\s+){0,2}?(?:\d{1,2}:\d{2}|(?:one|two|three|"
     r"four|"
     r"five|six|seven|eight|nine|ten|eleven|twelve|quarter|twenty|half)\b)|\badjourn\w*\b", re.I)
@@ -214,14 +247,15 @@ _TIME_WORD = re.compile(r"\b(?:it's|it is|time is|at)\s+(?:now\s+)?(?=(?:one|two
 _TELLS_TIME = re.compile(r"\b(?:it's|it is|time is|at|as of|o'clock)\b|\d:\d\d", re.I)
 _AMOUNT = re.compile(r"[$%]|\b(?:hundred|thousand|million|dollars?|percent)\b", re.I)
 _NAMED = re.compile(rf"\b{_CORE}\b{_NOT_THE_THING}", re.I)
-_NOT_THIS_ONE = re.compile(r"\b(?:nothing|no|none|any|anything|not|isn't|don't|doesn't|never|pulled|defer\w*|cancel\w*|"
+_NOT_THIS_ONE = re.compile(r"\b(?:nothing|no|none|any|anything|not|isn't|don't|doesn't|never|pulled|defer\w*|"
+    r"table the|attendance|that's off|had planned|we'd planned|cancel\w*|"
     r"city|council|school board|they|their|committee|clinic|kids|family|mayor|means?|public swim|"
     r"minutes|policy|(?:matters|items) (?:have|need) to)\b", re.I)
 # Speech-to-text often leaves out apostrophes: "so were back in open session", "ill second it".
 _LISTED = re.compile(r"^\W*(?:item\s+)?\d+(?:\.\d+)*[.)]?\s", re.I)
 _REPORTS_OUT = re.compile(r"\breport(?:ing|ed)?\s+(?:back\s+)?out\b|\brise\s+and\s+report\b|\b(?:from|while|"
     r"during)\s+(?:we\s+were\s+)?(?:the\s+)?(?:in[- ]camera|"
-    r"closed|private)\b", re.I)
+    r"closed|private)\b|\b(?:board|committee|we)\s+met\s+in[- ]camera\b.*\band\s+gave\b", re.I)
 _ASKS_WHO = re.compile(r"\b(?:mover|seconder|moved\s+by|seconded\s+by|who(?:'ll|\s+will)?\s+(?:move|"
     r"second)s?)\W*$", re.I)
 _FULL_NAME = re.compile(r"^\W*(?:(?:Mr|Mrs|Ms|Dr)\.?\s+)?[A-Z][\w'-]+(?:\s+[A-Z][\w'-]+)?\W*$")
@@ -327,6 +361,7 @@ class _Line:
     label: str = ""
     enter: _Enter | None = None
     leave: _Leave | None = None
+    is_refused: bool = False  # going in camera was only asked about, or voted down
     is_vote: bool = False  # part of the motion to go in camera, so it stays in open session
 
     @property
@@ -347,13 +382,16 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
 
     def goes_in(match, is_clear, is_move=True):
         nonlocal enter
-        _, near, clause, after = around(match)
+        before, near, clause, after = around(match)
+        if re.search(r"\bbe moved to\b", before[-4:] + match.group(0), re.I):
+            return  # "that the legal update be moved to the in-camera section"
         now = bool(_NOW.search(_RULE_LETS_US.sub(" ", clause)))
         if _REFUSED.search(clause) or (_NOT_NEEDED.search(clause) and not re.search(r"\blet's\b", clause, re.I)):
             return
         if _NEXT_TIME_AFTER.search(after) or (not now and (_ONLY_A_RULE.search(near) or _ANOTHER_DAY.search(near))):
             return
-        is_plan = not re.search(r"\bnow\b", clause, re.I) and (_PLANNED.search(near) or _IF_NEEDED.search(clause))
+        is_plan = not re.search(r"\bnow\b", clause, re.I) and (
+            _ORDER.search(sentence) or _PLANNED.search(near) or _IF_NEEDED.search(clause))
         clear = bool(is_clear(clause, now) and not is_plan and (now or not _LATER.search(near)))
         noun = re.match(rf"\s+{_PART}\b", sentence[match.end():], re.I)
         if enter is None or (clear and not enter.clear):
@@ -375,7 +413,7 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
         enter = _Enter(True, 0, len(sentence), is_move=False, heading=True)
     if enter is None:
         for match in re.finditer(_CORE, sentence, re.I):
-            if _ONLY_THAT.search(around(match)[2]):
+            if _ONLY_THAT.search(around(match)[2]) and not _ORDER.search(sentence):
                 enter = _Enter(True, match.start(), match.end(), is_move=False)
 
     leave: _Leave | None = None
@@ -485,7 +523,7 @@ def _said(line: str) -> str:
 
 
 def _open_talk(line: _Line) -> bool:
-    return any(sign.search(line.said) for sign in (_THANKS_ONLY, _ONLY_TIME, _VOTING))
+    return any(sign.search(line.said) for sign in (_THANKS_ONLY, _ONLY_TIME, _BARE_TIME, _VOTING))
 
 
 def _is_open_talk(said: str, before: str) -> bool:
@@ -553,9 +591,28 @@ class _Finder:
             voted = voted or bool(_IN_FAVOUR.search(said))
             if _A_NAME.search(said) and leave is None:
                 continue  # who moved or seconded: "Cy."
-            if not _open_talk(lines[i]) and not _is_plain(said):
+            if not _open_talk(lines[i]) and not _SECONDS_AND_LEAVES.search(said) and not _is_plain(said):
                 return False
         return False
+
+    def _settle_moved(self) -> None:
+        """Somebody moves it and it's seconded or carried: they did go in camera, however it was worded."""
+        lines = self.lines
+        for i, line in enumerate(lines):
+            if line.enter is None or line.enter.clear:
+                continue
+            following = [x.said for x in lines[i + 1:i + 8]]
+
+            def is_voting(said):
+                return _is_plain(said) or any(x.search(said) for x in (_VOTING, _THANKS_ONLY, _MOVED, _SECONDED))
+            if _MOVES.search(line.said) and not _AT_ANOTHER_TIME.search(line.said):
+                moved = 0
+            else:
+                moved = next((k + 1 for k, said in enumerate(following[:3]) if _MOVED.search(said)), None)
+                if moved is None or not all(is_voting(said) for said in following[:moved]):
+                    continue
+            if any(_SECONDED.search(said) or _CARRIED.search(said) for said in following[moved:moved + 4]):
+                line.enter = replace(line.enter, clear=True, is_move=True)
 
     def _find_end(self, start: int) -> int | None:
         """The line where the board is back in open session."""
@@ -582,17 +639,20 @@ class _Finder:
         found = self._find_end(start)
         end = len(lines) if found is None else found
         # A second start inside it: a return was probably missed, or this one was only a plan.
-        if any(line.starts and not line.is_vote and (i >= 10 or line.enter.is_move)
+        if any(line.starts and not line.is_vote and not (found is not None and _REMINDS.search(line.said)) and (
+                i >= 10 or line.enter.is_move)
                for i, line in enumerate(lines[start:end])):
             self.unclear = True
         # Only a plain statement of the time: "he left at 3:40" is private, and isn't when the board went in.
         start_time = (_time_in(lines[enter:max(start, enter + 1)]) or _time_in([x for x in lines[start:end] if x.is_vote])
                       or _time_in([x for x in lines[max(0, enter - 2):enter] + lines[start:start + 4]
-                                   if _ONLY_TIME.search(x.said)]))
+                                   if _ONLY_TIME.search(x.said) or _BARE_TIME.search(x.said)]))
 
         def stated(some):
             return _time_in([x for x in some if _STATES_TIME.search(x.said)])
-        end_time = stated(lines[-6:]) if found is None else _time_in(lines[end:end + 1]) or stated(lines[end + 1:end + 10])
+        end_time = stated(lines[-6:]) if found is None else (
+            _time_in(lines[end:end + 1])
+            or _time_in([x for x in lines[end + 1:end + 10] if x.leave or _STATES_TIME.search(x.said)]))
         # "We'll adjourn to in camera", or the regular meeting adjourned just before: not coming back is expected.
         ends_meeting = found is None and any(_ADJOURN.search(x.said) for x in lines[max(0, enter - 12):enter + 1])
         self.sessions.append(Session(
@@ -604,15 +664,18 @@ class _Finder:
     def _dropped_at(self, at: int) -> int | None:
         """Was going in camera only asked about, or voted down? Gives the line to go on from."""
         lines = self.lines
-        said = lines[at].said
-        if (re.search(r"\?\W*$", said) and not re.search(r"\bmotion\b", said, re.I)
-                and any(_REFUSES.search(x.said) for x in lines[at + 1:at + 3])):
+        # "…go in camera | for the fence item."
+        tail = 1 if at + 1 < len(lines) and _ITS_SUBJECT.search(lines[at + 1].said) else 0
+        if (re.search(r"\?\W*$", lines[at + tail].said) and not re.search(r"\bmotion\b", lines[at].said, re.I)
+                and any(_REFUSES.search(x.said) for x in lines[at + 1 + tail:at + 3 + tail])):
             return at + 1
         for i in range(at + 1, min(len(lines), at + 13)):
             said = lines[i].said
-            if _DEFEATED.search(said):
+            if i == at + 1 and tail:
+                continue
+            if _DEFEATED.search(said) or _NO_SECONDER.search(said):
                 return i
-            if _CARRIED.search(said) or not (_open_talk(lines[i]) or _is_plain(said) or _NONE.search(said)):
+            if _CARRIED.search(said) or not (_open_talk(lines[i]) or _SECONDED.search(said) or _is_plain(said) or _NONE.search(said)):
                 return None
         return None
 
@@ -632,6 +695,7 @@ class _Finder:
 
     def find(self) -> None:
         lines = self.lines
+        self._settle_moved()
         doubtful: int | None = None
         i = -1
         while i + 1 < len(lines):
@@ -653,15 +717,26 @@ class _Finder:
                     i = self._add(doubtful, doubtful + 1)
                 doubtful = None
                 continue
+            # "Sit down, Garnet. We're in camera": it had started before, so the start wasn't recognised.
+            if (not line.enter.is_move and not line.enter.heading and _REMINDS.search(line.said)
+                    and not any(_VOTING.search(x.said) or x.enter for x in lines[max(0, i - 6):i])):
+                self.no_start = self.no_start or doubtful is None
+                self.unclear = True
+                i = i if doubtful is None else doubtful
             dropped = self._dropped_at(i)
             if dropped is not None:
+                for refused in lines[i:dropped + 1]:
+                    refused.is_refused = True
                 i = dropped
                 continue
             start = i + 1
             # Moving, seconding and voting on going in camera is open business, and so is who does it: "A seconder?" "Ben."
             while start < len(lines) and start - i <= 10:
                 line = lines[start]
-                again = line.starts and _is_plain(line.said[:line.enter.start] + " " + line.said[line.enter.end:])
+                before, after = (line.said[:line.enter.start], line.said[line.enter.end:]) if line.starts else ("", "")
+                # "The regular meeting is adjourned at 7:30. We're now in camera."
+                rest = " ".join(part for part in _SENTENCES.split(before) if not _REGULAR_ENDS.search(part))
+                again = line.starts and _is_plain(rest + " " + after)
                 if not (again or _is_open_talk(line.said, lines[start - 1].said)):
                     break
                 start += 1
@@ -745,7 +820,8 @@ def find_sessions(transcript: str, agenda_titles: list[str] | None = None,
             sessions.append(found)
         finder.unclear = not sessions
     # The safety net: it was named, and no wording above fits. Better a note too many than private words let through.
-    if not sessions and any(_is_named(line, lines[i + 1] if i + 1 < len(lines) else None) for i, line in enumerate(lines)):
+    if not sessions and any(not line.is_refused and _is_named(line, lines[i + 1] if i + 1 < len(lines) else None)
+                            for i, line in enumerate(lines)):
         finder.unclear = True
     return Detection(sessions=sessions, unclear=finder.unclear)
 

@@ -671,7 +671,7 @@ def _spoken_time(text: str) -> str:
                   text, re.I)
     if m:
         return f"{hours[m.group(1).lower()]}:{_UNITS[m.group(2).lower()]:02d}"
-    m = re.search(r"\b(" + "|".join(_CLOCK_WORDS) + r")\s+(ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty)"
+    m = re.search(r"\b(" + "|".join(_CLOCK_WORDS) + r")[-\s]+(ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty)"
                   r"(?:[- ](one|two|three|four|five|six|seven|eight|nine))?\b", text, re.I)
     if m:
         mins = _TENS.get(m.group(2).lower()) or _UNITS.get(m.group(2).lower(), 0)
