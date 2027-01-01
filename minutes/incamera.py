@@ -30,9 +30,9 @@ NONE_FOUND = ("[check: no in-camera session was found in the transcript. If the 
               "any point, don't share these minutes: mark that part in the transcript, as the README shows, and make "
               "them again. If it didn't, delete this note]")
 
-# "Exclude the public from the pool" is about a place, and "from our discussion of the lawsuit" is going in camera.
-_PLACE = (r"(?:pool|arena|gym|park|parking|lot|building|hall|beach|rink|library|trails?|playground|field|kitchen|garden|"
-          r"grounds?|property|site|beds?|shed|office|dock|lake|river|course|courts?|area)")
+# "Exclude the public from our discussion of the lawsuit" is going in camera, and "from the pool" isn't.
+_A_MEETING = (r"(?:(?:the|this|our|that|a|an|all|any)\s+)?(?:[\w'-]+\s+){0,3}?(?:meeting|room|rest|remainder|session|"
+              r"discussions?|deliberations?|debate|proceedings|consideration|items?|part|portion|matter|business|next)\b")
 
 
 def _any(*patterns: str) -> re.Pattern:
@@ -102,7 +102,7 @@ _GOES_IN = _any(
     rf"\b(?:meet|do|discuss|take|continue|talk\s+about|have)\b[^.?!]{{0,50}}?\bwithout\s+(?:the\s+)?{_OTHERS}(?"
     r"=\W*$|\s+(?:here|present|in\s+the\s+room)\b)",
     r"\b(?:exclude|excluding)\s+(?:the\s+)?(?:press\s+and\s+(?:the\s+)?)?public\b"
-    rf"(?!\s+from\s+(?:the\s+|our\s+|using\s+(?:the\s+)?)?(?:[\w'-]+\s+){{0,2}}?{_PLACE}\b)"
+    rf"(?!\s+from\s+(?!{_A_MEETING}))"
     r"|\b(?:press\s+and\s+)?publi"
     r"c\s+(?:be|is|are)\s+(?:now\s+)?excluded\b",
     r"\b(?:be|is\s+now|are\s+now|(?<=\bmeeting\s)is)\s+closed\s+to\s+(?:the\s+)?(?:public|members|guests|vis"
@@ -337,7 +337,7 @@ _SAYS_ENDED = re.compile(r"\b(?:it|all)\s+for\s+the\b|\b(?:finished|done|over)\W
     r"|\bfinished\s+with\s+the\s+\w+\s+reports?\b|\bex[- ]camera\b|"
     r"\b(?:press|public)\b.*\b(?:now|back\s+in)\b", re.I)
 _MOVES_ON = re.compile(r"\bitem\s+(?:number\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-    r"thirteen|fourteen|fifteen)\b|\bnext\s+item\b|\b(?:move|moving)\s+on\b|"
+    r"thirteen|fourteen|fifteen)\b|\bnext\s+item\b|"
     r"\bback\s+to\s+(?:the\s+|our\s+)?agenda\b|\bcome\s+(?:on\s+)?back\s+in\b", re.I)
 # Only with "we" beside it: "he'd come back to the regular meeting" isn't the board's return.
 _RETURNS_TO_MEETING = re.compile(rf"\b(?:we|let's|us|motion)(?:'re|'ll|\s+[\w']+){{0,5}}?\s+(?:back|return|"
@@ -646,7 +646,8 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
                 signs is not _RETURNS or bool(_BOARD_SAYS.search(own)) or _is_plain(before))
             leave = _Leave(kind, firm, bool(re.search(r"\bagain\b", sentence, re.I)), signs is _RETURNS_TO_MEETING,
                            match.start(), match.end(), signs is _WEAK_RETURNS,
-                           bool(_SAYS_ENDED.search(re.sub(r"[.,;!].*$", "", sentence[match.start():match.end() + 8]))))
+                           not re.search(r"\b(?:then|once|after|before|when|until)\b", sentence[:match.start()], re.I) and bool(
+                               _SAYS_ENDED.search(re.sub(r"[.,;!].*$", "", sentence[match.start():match.end() + 8]))))
     # "Move out of camera and back to the open session" isn't going in.
     if leave is None and enter is None and not re.search(r"\b(?:if|when|until|before|unless|not|won't|never)\b", sentence, re.I):
         back = _PEOPLE_BACK.search(sentence)
@@ -1122,13 +1123,11 @@ class _Finder:
                     lines[k].leave and lines[k].leave.firm and lines[k].leave.kind != "asked")), None)
                 if plain is not None and lines[plain].starts:
                     plain = None
-                if plain is not None and lines[plain].leave.kind != "open":
+                if plain is not None:
                     return plain
                 following = " ".join([lines[i].said[leave.end:]] + [line.said for line in lines[i + 1:i + 3]])
                 if leave.ended or _MOVES_ON.search(following):
                     return i
-                if plain is not None:
-                    return plain
                 continue
             # Someone else's return, perhaps. When the board's own comes later, that's the one.
             again = next((k for k in range(i + 1, len(lines)) if lines[k].starts or (

@@ -66,3 +66,37 @@ def test_the_public_is_excluded_from_a_discussion_or_from_the_pool(what, is_priv
 def test_ordinary_business_stays_open(said):
     _, found = _open_part(f"Ann Lee: {said}\nOmar Diaz: The fair is on the ninth.\nAnn Lee: We're adjourned.")
     assert not found.sessions
+
+
+@pytest.mark.parametrize("what", [
+    "the discussion of property matters", "the discussion on parking", "the session on property",
+    "the discussion of office staffing", "the building discussion", "this property item", "the rest of the meeting",
+])
+def test_the_public_can_be_excluded_from_a_discussion_about_a_place(what):
+    shown, _ = _open_part(f"Ann Lee: Can I have a motion to exclude the public from {what}?\nBob Roy: So moved.\n"
+                          "Omar Diaz: Second.\nAnn Lee: Carried.\nDee Fox: SECRET offer.\nAnn Lee: We're adjourned.")
+    assert "SECRET" not in shown
+
+
+@pytest.mark.parametrize("said", [
+    "We can't exclude the public from the fair.", "Should we exclude the public from voting on the mural?",
+    "I think we should exclude the public from the volunteer dinner.",
+    "I move that we exclude the public from the members' sale.",
+])
+def test_excluding_the_public_from_an_event_is_not_going_in_camera(said):
+    shown, found = _open_part(f"Ann Lee: {said}\nDee Fox: Second.\nAnn Lee: Carried.\nBob Roy: The fair is on the ninth.")
+    assert "ninth" in shown and not found.sessions
+
+
+@pytest.mark.parametrize("weak", [
+    "That's the confidential part.\nBob Roy: I didn't know that.\nDee Fox: The cook wants to move on.",
+    "We've finished with the confidential report on the complaint. Now the salary.",
+    "That's it for the private stuff, now the lawyer's letter.",
+    "We'll vote on this and then the press and public can come back in.",
+    "I'm calling the meeting back to order. Let's move on to her salary.",
+])
+def test_a_plain_return_later_always_counts_for_more(weak):
+    shown, found = _open_part(f"Ann Lee: Let's go in camera.\nDee Fox: {weak}\nOmar Diaz: SECRET settlement.\n"
+                              "Ann Lee: Okay, we're in open session now. The fair is on the ninth.")
+    assert "SECRET" not in shown and "ninth" in shown
+    assert found.unclear
