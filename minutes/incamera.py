@@ -82,6 +82,10 @@ _GOES_IN = _any(
     rf"\b(?:begin|start|open|call)\w*\s+(?:the\s+|our\s+|an?\s+)?{_CORE}"
     rf"(?!\s+(?:(?:for|at)\s+(?:[\w'-]+\s+){{1,4}}?)?(?:on\s+(?:\w+day)s?|every)\b|"
     rf"\s+for\s+(?:the\s+)?(?:beginners|seniors|kids|children|women|men|teens|youth|families|parents|students|swimmers)\b){_NOT_THE_THING}",
+    r"\b(?:passed|adopted|motion|move\w*|resolution|resolved|like)\b[^.?!]{0,30}?\bto\s+close\s+(?:this|that)\s+part"
+    r"\s+of\s+(?:the|our)\s+meeting\b",
+    r"\b(?:rest|remainder|remaining\s+part)\s+of\s+(?:the|this|our)\s+meeting\b[^.?!]{0,40}?\b(?:be|is|will\s+be)\s+"
+    rf"(?:held\s+|taken\s+|conducted\s+)?(?:in\s+)?{_CORE}",
     r"\bclos(?:e|ing)\s+(?:the|this|our)\s+(?:meeting|session)\s+to\s+(?:the\s+)?(?:public|members|guests|vi"
     r"sitors)\b",
     r"\bclose\s+(?:the|this|our)\s+meeting\s+(?:to|so\s+(?:that\s+)?we\s+can)\s+(?:discuss|consider|deal|tal"
@@ -128,6 +132,10 @@ _IS_IN = _any(
     r")|starts|now)\b",
     rf"\b(?:now\s+for|just\s+the\s+(?:board|directors))\s+(?:the\s+|our\s+|an?\s+)?{_CORE}{_NOT_THE_THING}",
     rf"\b{_CORE}\s+time\b",
+    r"\b(?:members|councillors|committee|trustees|governors|board|everyone)\s+(?:is\s+|are\s+)?"
+    r"(?:content|happy|agreed|minded|willing)\s+to\s+exclude\s+(?:the\s+)?(?:press|public)\b",
+    rf"\bpart\s+(?:two|2|ii|b),?\s+(?:so\s+)?{_OURS}\s+only\b",
+    r"\b(?:its|it's|this\s+is|now)\s+(?:(?:now|uh|um|the)\s+)*(?:confidential|private|closed)\s+(?:bit|part|stuff)\s+(?:so|now)\b",
     rf"^\W*recording\s+(?:paused|stopped|off)\W+{_CORE}",
     r"\b(?:on\s+to|over\s+to|(?<!have\s)time\s+for|next\s+(?:up\s+)?is|brings\s+us\s+to)\s+(?:the\s+|our\s+|"
     rf"an?\s+)?{_CORE}{_NOT_THE_THING}")
@@ -197,7 +205,7 @@ _SUBJECT = re.compile(r"\b(?:we|let's|let us|us|motion|mover|(?:the|this) (?:boa
 _LATER = re.compile(r"\b(?:(?:at|towards?) the (?:very )?end|later|afterwards?|after (?:that|the|this|we)|"
     r"before we (?:adjourn|"
     r"finish|leave|close|go|wrap)|once|when|tonight|eventually|to finish|finally|last(?:ly)? (?:item|"
-    r"thing)|then we|to add|agenda (?:has|is|includes)|item (?:number )?\S+ (?:will|is))\b", re.I)
+    r"thing)|then we|to add|agenda (?:has|is|includes)|item (?:number )?[^\s,]+ (?:will|is))\b", re.I)
 # "Let's do the roof first and then go in camera": a plan, even with "let's".
 _PLANNED = re.compile(r"\buntil we\b|\b(?:right )?after the\b|\bfirst\b|\bas soon as\b|\bthen (?:\w+ ){0,4}(?:go|"
     r"going|move|moving|in)\b|\blater\b|\b(?:stuff|item|part|session|camera|that|it) last\b|\bat the (?:very )?end\b|"
@@ -297,7 +305,15 @@ _RETURNS = _any(
     r"\bcall(?:ing)?\s+(?:the\s+|our\s+)?(?:open|public|regular)\s+meeting\s+back\s+to\s+order\b",
     rf"\b{_CORE}(?:\s+(?:session|portion|part|discussion))?(?:\s+is|\s+has)?\s+(?:now\s+)?complete\b",
     r"\bwe(?:'re|\s+are)\s+back\s+in\s+(?:the\s+)?open\s+(?:um|uh|now|and|so)\b",
-    r"^\W*open\s+session\W*$")
+    r"^\W*open\s+session\W*$",
+    r"^\W*(?:(?:okay|ok|alright|so|and|now)\W+)*ex[- ]camera\b",
+    r"\b(?:that's|thats|that\s+is)\s+(?:(?:it|all)\s+for\s+)?the\s+(?:confidential|private|closed|exempt|board-only)\s+"
+    r"(?:items?|stuff|bit|part|papers?|business)(?:\s+(?:finished|done|over))?(?=\W*$|[,.;])",
+    r"\b(?:committee|council|board|we|we've|have|has)\s+(?:have\s+|has\s+)?(?:now\s+)?finished\s+(?:with\s+)?the\s+"
+    r"(?:confidential|private|exempt)\s+(?:items?|reports?|papers?|business)\b",
+    r"\b(?:the\s+)?press\s+and\s+(?:the\s+)?public\s+(?:may|can)\s+(?:now\s+)?(?:come\s+back|return|re-?enter)\b",
+    r"\bcall(?:ing)?\s+(?:the\s+|this\s+|our\s+)?meeting\s+back\s+to\s+order\b",
+    r"\bboard\s+has\s+(?:now\s+)?reconvened\b(?=\W*$|[.,])")
 # Only with "we" beside it: "he'd come back to the regular meeting" isn't the board's return.
 _RETURNS_TO_MEETING = re.compile(rf"\b(?:we|let's|us|motion)(?:'re|'ll|\s+[\w']+){{0,5}}?\s+(?:back|return|"
     rf"resume)\s+(?:to|in|into)\s+{_OPEN_MEETING}|"
@@ -329,7 +345,7 @@ _PLANS_TO_LEAVE = re.compile(r"\b(?:let's|we'll|we will|we can|we should|we coul
 _OBJECTS = re.compile(r"^\W*(?:(?:oh|sorry|actually|well|yes|yeah|sure|okay)\W+)*(?:wait|hold on|hang on|not yet|"
     r"no|before|just|but|first|while we)\b|\b(?:one|a) (?:more|last|final|quick) (?:thing|word|"
     r"question|point|item)\b", re.I)
-_CARRIED = re.compile(r"\b(?:carried|carries|passed|passes)\b", re.I)
+_CARRIED = re.compile(r"\b(?:carried|carries|passed|passes|all ayes|ayes have it)\b", re.I)
 # Without punctuation: "all in favour good hi jen come on back", "carried okay so item thirteen is the picnic"
 _VOTED_AND_ON = re.compile(r"^\W*(?:(?:okay|ok|and|so|"
     r"alright)\s+)*(?:(?:all\s+)?(?:those\s+)?in\s+favou?r(?:\s+(?:any\s+)?(?:opposed|"
@@ -371,6 +387,7 @@ _ONLY_TIME = re.compile(r"^\W*(?:(?:the )?door(?:'s| is) (?:shut|closed),?\s+(?:
     r"(?:(?:\d{1,2}(?::\d{2})?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|"
     r"nine)teen|twenty|thirty|forty|fifty|oh|quarter|half|past|after|to|till|minutes?|o'?\s?clock|[ap]\.?\s?m\b\.?|now|just|"
     r"about|around|exactly|almost|nearly|by my (?:watch|phone|clock))[\s.-]*)+\W*$", re.I)
+_ADJOURNS = re.compile(r"\badjourn", re.I)
 _STATES_TIME = re.compile(r"\b(?:it's|it is|time is)\s+(?:now\s+)?(?:\w+\s+){0,2}?(?:\d{1,2}:\d{2}|(?:one|two|three|"
     r"four|"
     r"five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|"
@@ -1107,7 +1124,8 @@ class _Finder:
             or (_time_in(lines[end - 1:end]) if start < end and lines[end - 1].label == lines[end].label
                 and lines[end - 1].said.rstrip().endswith(",")
                 and _STATES_TIME.search(lines[end - 1].said) else "")
-            or _time_in([x for x in lines[end + 1:end + 10] if x.leave or _STATES_TIME.search(x.said)]))
+            or _time_in([x for x in lines[end + 1:end + 10] if x.leave or (_STATES_TIME.search(x.said)
+                                                                             and not _ADJOURNS.search(x.said))]))
         # "We'll adjourn to in camera", or the regular meeting adjourned just before: not coming back is expected.
         ends_meeting = found is None and any(_ADJOURN.search(x.said) for x in lines[max(0, enter - 12):enter + 1])
         self.sessions.append(Session(
