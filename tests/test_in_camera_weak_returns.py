@@ -31,11 +31,31 @@ def test_a_plain_return_later_counts_for_more(said):
     assert "ninth" in shown
 
 
-def test_without_a_plain_return_the_part_ends_there_and_is_flagged():
-    shown, found = _open_part("Ann Lee: Let's go in camera.\nOmar Diaz: SECRET salary.\n"
-                              "Ann Lee: The board has reconvened.\nBob Roy: The fair is on the ninth.")
-    assert "SECRET" not in shown and "ninth" in shown
+@pytest.mark.parametrize("said, is_over", [
+    ("Ann Lee: The board has reconvened.", False),
+    ("Ann Lee: One at a time. I'm calling the meeting back to order.", False),
+    ("Bob Roy: That's the confidential part.", False),
+    ("Ann Lee: That's it for the confidential items.", True),
+    ("Ann Lee: Okay, that's the confidential stuff. Item nine, the fair.", True),
+    ("Ann Lee: We've finished the confidential report. Next, item nine.", True),
+    ("Ann Lee: The press and public may now return.", True),
+])
+def test_without_a_plain_return_it_ends_only_when_the_words_or_the_next_item_say_so(said, is_over):
+    shown, found = _open_part(f"Ann Lee: Let's go in camera.\nOmar Diaz: The salary is settled.\n{said}\n"
+                              "Bob Roy: The fair is on the ninth.")
+    assert ("ninth" in shown) is is_over
+    assert "salary" not in shown
     assert found.unclear
+
+
+@pytest.mark.parametrize("what, is_private", [
+    ("our discussion of the staff matter", True), ("this item", True),
+    ("the following part of the meeting", True), ("the meeting", True), ("the pool", False),
+])
+def test_the_public_is_excluded_from_a_discussion_or_from_the_pool(what, is_private):
+    shown, _ = _open_part(f"Ann Lee: Can I have a motion to exclude the public from {what}?\nBob Roy: So moved.\n"
+                          "Omar Diaz: Second.\nAnn Lee: Carried.\nOmar Diaz: SECRET salary.\nAnn Lee: We're adjourned.")
+    assert ("SECRET" not in shown) is is_private
 
 
 @pytest.mark.parametrize("said", [

@@ -30,6 +30,11 @@ NONE_FOUND = ("[check: no in-camera session was found in the transcript. If the 
               "any point, don't share these minutes: mark that part in the transcript, as the README shows, and make "
               "them again. If it didn't, delete this note]")
 
+# "Exclude the public from the pool" is about a place, and "from our discussion of the lawsuit" is going in camera.
+_PLACE = (r"(?:pool|arena|gym|park|parking|lot|building|hall|beach|rink|library|trails?|playground|field|kitchen|garden|"
+          r"grounds?|property|site|beds?|shed|office|dock|lake|river|course|courts?|area)")
+
+
 def _any(*patterns: str) -> re.Pattern:
     return re.compile("|".join(f"(?:{pattern})" for pattern in patterns), re.I)
 
@@ -97,7 +102,7 @@ _GOES_IN = _any(
     rf"\b(?:meet|do|discuss|take|continue|talk\s+about|have)\b[^.?!]{{0,50}}?\bwithout\s+(?:the\s+)?{_OTHERS}(?"
     r"=\W*$|\s+(?:here|present|in\s+the\s+room)\b)",
     r"\b(?:exclude|excluding)\s+(?:the\s+)?(?:press\s+and\s+(?:the\s+)?)?public\b"
-    r"(?!\s+from\s+(?!the\s+(?:meeting|room|rest|remainder|session|next|discussion)))"
+    rf"(?!\s+from\s+(?:the\s+|our\s+|using\s+(?:the\s+)?)?(?:[\w'-]+\s+){{0,2}}?{_PLACE}\b)"
     r"|\b(?:press\s+and\s+)?publi"
     r"c\s+(?:be|is|are)\s+(?:now\s+)?excluded\b",
     r"\b(?:be|is\s+now|are\s+now|(?<=\bmeeting\s)is)\s+closed\s+to\s+(?:the\s+)?(?:public|members|guests|vis"
@@ -311,6 +316,9 @@ _RETURNS = _any(
 # These also come up in private talk: "I'm calling the meeting back to order". A plain "we're back in open
 # session" later counts for more.
 _WEAK_RETURNS = _any(
+    r"\b(?:that's|thats|that\s+is)\s+the\s+(?:confidential|private|closed|exempt|board-only)\s+"
+    r"(?:items?|stuff|bit|part|papers?|business)(?=\W*$|[,.;])"
+    r"|\bfinished\s+the\s+(?:confidential|private|exempt)\s+reports?\b",
     r"^\W*(?:(?:okay|ok|alright|so|and|now)\W+)*ex[- ]camera(?=\W*$|[,.;]|\s+(?:now|again)\b)",
     r"\b(?:that's|thats|that\s+is)\s+(?:(?:it|all)\s+for\s+the\s+(?:confidential|private|closed|exempt|boa"
     r"rd-only)\s+(?:items?|stuff|bit|part|papers?|business)(?:\s+(?:finished|done|over))?(?=\W*$|[,.;])|th"
@@ -323,6 +331,14 @@ _WEAK_RETURNS = _any(
     r"ter)\b(?!\s+(?:at|in\s+(?:an?|\w+\s+minutes)|when|after|once|later|tomorrow|next)\b)",
     r"\bcall(?:ing)?\s+(?:the\s+|this\s+|our\s+)?meeting\s+back\s+to\s+order\b",
     r"\bboard\s+has\s+(?:now\s+)?reconvened\b(?=\W*$|[.,])")
+# The words themselves say that the private part is over, or what comes next does. Without either it stays private.
+_SAYS_ENDED = re.compile(r"\b(?:it|all)\s+for\s+the\b|\b(?:finished|done|over)\W*$|"
+    r"\bfinished\s+(?:with\s+)?the\s+\w+\s+(?:items?|papers?|business)\b"
+    r"|\bfinished\s+with\s+the\s+\w+\s+reports?\b|\bex[- ]camera\b|"
+    r"\b(?:press|public)\b.*\b(?:now|back\s+in)\b", re.I)
+_MOVES_ON = re.compile(r"\bitem\s+(?:number\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen)\b|\bnext\s+item\b|\b(?:move|moving)\s+on\b|"
+    r"\bback\s+to\s+(?:the\s+|our\s+)?agenda\b|\bcome\s+(?:on\s+)?back\s+in\b", re.I)
 # Only with "we" beside it: "he'd come back to the regular meeting" isn't the board's return.
 _RETURNS_TO_MEETING = re.compile(rf"\b(?:we|let's|us|motion)(?:'re|'ll|\s+[\w']+){{0,5}}?\s+(?:back|return|"
     rf"resume)\s+(?:to|in|into)\s+{_OPEN_MEETING}|"
@@ -542,6 +558,7 @@ class _Leave:
     start: int
     end: int
     weak: bool = False  # words that also come up in private talk: "I'm calling the meeting back to order"
+    ended: bool = False  # with weak: the words themselves say that the private part is over
 
 
 @dataclass
@@ -628,7 +645,8 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
             firm = signs is not _WEAK_RETURNS and not someone_else and (
                 signs is not _RETURNS or bool(_BOARD_SAYS.search(own)) or _is_plain(before))
             leave = _Leave(kind, firm, bool(re.search(r"\bagain\b", sentence, re.I)), signs is _RETURNS_TO_MEETING,
-                           match.start(), match.end(), signs is _WEAK_RETURNS)
+                           match.start(), match.end(), signs is _WEAK_RETURNS,
+                           bool(_SAYS_ENDED.search(re.sub(r"[.,;!].*$", "", sentence[match.start():match.end() + 8]))))
     # "Move out of camera and back to the open session" isn't going in.
     if leave is None and enter is None and not re.search(r"\b(?:if|when|until|before|unless|not|won't|never)\b", sentence, re.I):
         back = _PEOPLE_BACK.search(sentence)
@@ -1094,12 +1112,24 @@ class _Finder:
                     continue
                 # The transcript only shows people coming back in, so somebody should check where the private part ended.
                 self.unclear = True
-            if leave.weak:
-                self.unclear = True
             if leave.kind == "planned" and self._objects(i + 1):
                 continue
             if leave.firm:
                 return i
+            if leave.weak:
+                self.unclear = True
+                plain = next((k for k in range(i + 1, len(lines)) if lines[k].starts or (
+                    lines[k].leave and lines[k].leave.firm and lines[k].leave.kind != "asked")), None)
+                if plain is not None and lines[plain].starts:
+                    plain = None
+                if plain is not None and lines[plain].leave.kind != "open":
+                    return plain
+                following = " ".join([lines[i].said[leave.end:]] + [line.said for line in lines[i + 1:i + 3]])
+                if leave.ended or _MOVES_ON.search(following):
+                    return i
+                if plain is not None:
+                    return plain
+                continue
             # Someone else's return, perhaps. When the board's own comes later, that's the one.
             again = next((k for k in range(i + 1, len(lines)) if lines[k].starts or (
                 lines[k].leave and lines[k].leave.firm and lines[k].leave.kind != "asked")), None)
@@ -1199,8 +1229,14 @@ class _Finder:
                     i = self._add(doubtful, doubtful + 1)
                     doubtful = None
                     continue
-                if leave is None or leave.meeting or not leave.firm or (self.sessions and i - self.sessions[-1].end <= (5 if line.label else 10)):
+                if leave is None or leave.meeting or not (leave.firm or (leave.weak and leave.ended)) or (
+                        self.sessions and i - self.sessions[-1].end <= (5 if line.label else 10)):
                     continue
+                # "Yes, we're in open session now", after "that's all for the private items": the same return, said plainly.
+                if leave.kind == "open" and self.sessions and self.sessions[-1].end < len(lines):
+                    last = lines[self.sessions[-1].end].leave
+                    if last is not None and last.weak:
+                        continue
                 if leave.kind == "open" and not leave.again and not (i >= 10 and re.search(r"\bnow\b", line.said, re.I)):
                     continue
                 if leave.kind == "asked" and not self._is_agreed(i):

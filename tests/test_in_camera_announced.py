@@ -16,7 +16,7 @@ ENDS = [
     "Una: No, so that's the confidential items finished. The fair is on the ninth.",
     "Una: Good evening. Committee has finished with the exempt report.",
     "Una: The press and public may come back in. The fair is on the ninth.",
-    "Una: It's 7:40 and I'm calling the meeting back to order.",
+    "Una: It's 7:40 and I'm calling the meeting back to order. Item seven is the fair.",
 ]
 
 
