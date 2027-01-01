@@ -82,8 +82,8 @@ _GOES_IN = _any(
     rf"\b(?:begin|start|open|call)\w*\s+(?:the\s+|our\s+|an?\s+)?{_CORE}"
     rf"(?!\s+(?:(?:for|at)\s+(?:[\w'-]+\s+){{1,4}}?)?(?:on\s+(?:\w+day)s?|every)\b|"
     rf"\s+for\s+(?:the\s+)?(?:beginners|seniors|kids|children|women|men|teens|youth|families|parents|students|swimmers)\b){_NOT_THE_THING}",
-    r"\b(?:passed|adopted|motion|move\w*|resolution|resolved|like)\b[^.?!]{0,30}?\bto\s+close\s+(?:this|that)\s+part"
-    r"\s+of\s+(?:the|our)\s+meeting\b",
+    r"\b(?:passed|adopted|motion|move\w*|resolution|resolved|like(?=[^.?!]{0,70}\bmeeting\s+(?:to|so|for|under)\b))\b"
+    r"[^.?!]{0,30}?\bto\s+close\s+(?:this|that)\s+part\s+of\s+(?:the|our)\s+meeting\b(?!\s+(?:by|with|on)\b)",
     r"\b(?:rest|remainder|remaining\s+part)\s+of\s+(?:the|this|our)\s+meeting\b[^.?!]{0,40}?\b(?:be|is|will\s+be)\s+"
     rf"(?:held\s+|taken\s+|conducted\s+)?(?:in\s+)?{_CORE}",
     r"\bclos(?:e|ing)\s+(?:the|this|our)\s+(?:meeting|session)\s+to\s+(?:the\s+)?(?:public|members|guests|vi"
@@ -96,7 +96,9 @@ _GOES_IN = _any(
     rf"\b(?:meet|continue|carry\s+on|proceed)\s+(?:with\s+)?(?:only\s+(?:the\s+)?)?{_OURS}\s+only\b",
     rf"\b(?:meet|do|discuss|take|continue|talk\s+about|have)\b[^.?!]{{0,50}}?\bwithout\s+(?:the\s+)?{_OTHERS}(?"
     r"=\W*$|\s+(?:here|present|in\s+the\s+room)\b)",
-    r"\b(?:exclude|excluding)\s+(?:the\s+)?(?:press\s+and\s+(?:the\s+)?)?public\b|\b(?:press\s+and\s+)?publi"
+    r"\b(?:exclude|excluding)\s+(?:the\s+)?(?:press\s+and\s+(?:the\s+)?)?public\b"
+    r"(?!\s+from\s+(?!the\s+(?:meeting|room|rest|remainder|session|next|discussion)))"
+    r"|\b(?:press\s+and\s+)?publi"
     r"c\s+(?:be|is|are)\s+(?:now\s+)?excluded\b",
     r"\b(?:be|is\s+now|are\s+now|(?<=\bmeeting\s)is)\s+closed\s+to\s+(?:the\s+)?(?:public|members|guests|vis"
     r"itors)\b")
@@ -305,13 +307,20 @@ _RETURNS = _any(
     r"\bcall(?:ing)?\s+(?:the\s+|our\s+)?(?:open|public|regular)\s+meeting\s+back\s+to\s+order\b",
     rf"\b{_CORE}(?:\s+(?:session|portion|part|discussion))?(?:\s+is|\s+has)?\s+(?:now\s+)?complete\b",
     r"\bwe(?:'re|\s+are)\s+back\s+in\s+(?:the\s+)?open\s+(?:um|uh|now|and|so)\b",
-    r"^\W*open\s+session\W*$",
-    r"^\W*(?:(?:okay|ok|alright|so|and|now)\W+)*ex[- ]camera\b",
-    r"\b(?:that's|thats|that\s+is)\s+(?:(?:it|all)\s+for\s+)?the\s+(?:confidential|private|closed|exempt|board-only)\s+"
-    r"(?:items?|stuff|bit|part|papers?|business)(?:\s+(?:finished|done|over))?(?=\W*$|[,.;])",
-    r"\b(?:committee|council|board|we|we've|have|has)\s+(?:have\s+|has\s+)?(?:now\s+)?finished\s+(?:with\s+)?the\s+"
-    r"(?:confidential|private|exempt)\s+(?:items?|reports?|papers?|business)\b",
-    r"\b(?:the\s+)?press\s+and\s+(?:the\s+)?public\s+(?:may|can)\s+(?:now\s+)?(?:come\s+back|return|re-?enter)\b",
+    r"^\W*open\s+session\W*$")
+# These also come up in private talk: "I'm calling the meeting back to order". A plain "we're back in open
+# session" later counts for more.
+_WEAK_RETURNS = _any(
+    r"^\W*(?:(?:okay|ok|alright|so|and|now)\W+)*ex[- ]camera(?=\W*$|[,.;]|\s+(?:now|again)\b)",
+    r"\b(?:that's|thats|that\s+is)\s+(?:(?:it|all)\s+for\s+the\s+(?:confidential|private|closed|exempt|boa"
+    r"rd-only)\s+(?:items?|stuff|bit|part|papers?|business)(?:\s+(?:finished|done|over))?(?=\W*$|[,.;])|th"
+    r"e\s+(?:confidential|private|closed|exempt|board-only)\s+(?:items?|stuff|bit|part|papers?|business)"
+    r"\s+(?:finished|done|over)\b)",
+    r"\b(?:committee|council|board|we|we've|have|has)\s+(?:have\s+|has\s+)?(?:now\s+)?finished\s+(?:with"
+    r"\s+the\s+(?:confidential|private|exempt)\s+(?:items?|reports?|papers?|business)\b|the\s+(?:confident"
+    r"ial|private|exempt)\s+(?:items?|papers?|business)(?=\W*$|[,.;]))",
+    r"\b(?:the\s+)?press\s+and\s+(?:the\s+)?public\s+(?:may|can)\s+(?:now\s+)?(?:come\s+back|return|re-?en"
+    r"ter)\b(?!\s+(?:at|in\s+(?:an?|\w+\s+minutes)|when|after|once|later|tomorrow|next)\b)",
     r"\bcall(?:ing)?\s+(?:the\s+|this\s+|our\s+)?meeting\s+back\s+to\s+order\b",
     r"\bboard\s+has\s+(?:now\s+)?reconvened\b(?=\W*$|[.,])")
 # Only with "we" beside it: "he'd come back to the regular meeting" isn't the board's return.
@@ -532,6 +541,7 @@ class _Leave:
     meeting: bool
     start: int
     end: int
+    weak: bool = False  # words that also come up in private talk: "I'm calling the meeting back to order"
 
 
 @dataclass
@@ -600,7 +610,7 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
                 enter = _Enter(True, match.start(), match.end(), is_move=False)
 
     leave: _Leave | None = None
-    for signs in (_RETURNS, _RETURNS_TO_MEETING, _IN_THE_OPEN):
+    for signs in (_RETURNS, _RETURNS_TO_MEETING, _IN_THE_OPEN, _WEAK_RETURNS):
         for match in signs.finditer(sentence):
             before, _, clause, _ = around(match)
             words = match.group(0)
@@ -615,9 +625,10 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
                     else "planned" if _PLANS_TO_LEAVE.search(clause) else "said")
             own = " ".join(just_before.split(" ")[-4:]) + " " + words
             someone_else = re.search(r"\b(?:he|she|they|he'd|she'd|his|her|him|them)\b", own, re.I)
-            firm = not someone_else and (signs is not _RETURNS or bool(_BOARD_SAYS.search(own)) or _is_plain(before))
+            firm = signs is not _WEAK_RETURNS and not someone_else and (
+                signs is not _RETURNS or bool(_BOARD_SAYS.search(own)) or _is_plain(before))
             leave = _Leave(kind, firm, bool(re.search(r"\bagain\b", sentence, re.I)), signs is _RETURNS_TO_MEETING,
-                           match.start(), match.end())
+                           match.start(), match.end(), signs is _WEAK_RETURNS)
     # "Move out of camera and back to the open session" isn't going in.
     if leave is None and enter is None and not re.search(r"\b(?:if|when|until|before|unless|not|won't|never)\b", sentence, re.I):
         back = _PEOPLE_BACK.search(sentence)
@@ -1082,6 +1093,8 @@ class _Finder:
                 if not (sent_out and self._are_back(start, i, asked)):
                     continue
                 # The transcript only shows people coming back in, so somebody should check where the private part ended.
+                self.unclear = True
+            if leave.weak:
                 self.unclear = True
             if leave.kind == "planned" and self._objects(i + 1):
                 continue
