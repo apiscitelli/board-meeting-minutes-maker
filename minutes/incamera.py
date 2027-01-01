@@ -30,9 +30,16 @@ NONE_FOUND = ("[check: no in-camera session was found in the transcript. If the 
               "any point, don't share these minutes: mark that part in the transcript, as the README shows, and make "
               "them again. If it didn't, delete this note]")
 
-# "Exclude the public from our discussion of the lawsuit" is going in camera, and "from the pool" isn't.
-_A_MEETING = (r"(?:(?:the|this|our|that|a|an|all|any)\s+)?(?:[\w'-]+\s+){0,3}?(?:meeting|room|rest|remainder|session|"
-              r"discussions?|deliberations?|debate|proceedings|consideration|items?|part|portion|matter|business|next)\b")
+# "Exclude the public from our discussion of the lawsuit" is going in camera. "From the pool" and "the skating session" aren't.
+_A_MEETING = (
+    r"(?:(?:the\s+|this\s+|our\s+|that\s+|a\s+|any\s+|all\s+)?(?:[\w'-]+\s+){0,3}?(?:meeting|"
+    r"discussions?|deliberations?|debate|proceedings|consideration|conversation|hearing|"
+    r"talks?\s+(?:about|on|of))\b|(?:the\s+|this\s+|our\s+|that\s+)?(?:(?:board|closed|private|next|"
+    r"following|last)\s+)?(?:session|room|presentation)\b(?!\s+on\s+\w+days?\b)|(?:this|these|that|"
+    r"the\s+(?:next|following|last|first))\s+(?:[\w'-]+\s+){0,2}?(?:items?|part|portion|matter|"
+    r"business|one|bit)\b|(?:the\s+)?(?:rest|remainder|part|portion)\s+of\s+(?:the|this|our|"
+    r"tonight's)\s+(?:meeting|session|agenda|evening|night|discussion)\b|(?:the\s+)?(?:rest|"
+    r"remainder)\b(?!\s+of)|discussing\b|what\s+follows\b|(?:this\s+point|here|now)\s+on\b)")
 
 
 def _any(*patterns: str) -> re.Pattern:
@@ -337,7 +344,9 @@ _SAYS_ENDED = re.compile(r"\b(?:it|all)\s+for\s+the\b|\b(?:finished|done|over)\W
     r"|\bfinished\s+with\s+the\s+\w+\s+reports?\b|\bex[- ]camera\b|"
     r"\b(?:press|public)\b.*\b(?:now|back\s+in)\b", re.I)
 _MOVES_ON = re.compile(r"\bitem\s+(?:number\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-    r"thirteen|fourteen|fifteen)\b|\bnext\s+item\b|"
+    r"thirteen|fourteen|fifteen)\b"
+    r"(?!\s+(?:in|on|of|from)\s+(?!(?:the|our|tonight's)\s+(?:agenda|list)\b))|"
+    r"\bnext\s+item\b(?!\s+(?:in|on|of|from)\s+(?!(?:the|our|tonight's)\s+(?:agenda|list)\b))|"
     r"\bback\s+to\s+(?:the\s+|our\s+)?agenda\b|\bcome\s+(?:on\s+)?back\s+in\b", re.I)
 # Only with "we" beside it: "he'd come back to the regular meeting" isn't the board's return.
 _RETURNS_TO_MEETING = re.compile(rf"\b(?:we|let's|us|motion)(?:'re|'ll|\s+[\w']+){{0,5}}?\s+(?:back|return|"
@@ -646,7 +655,7 @@ def _read_signs(sentence: str) -> tuple[_Enter | None, _Leave | None]:
                 signs is not _RETURNS or bool(_BOARD_SAYS.search(own)) or _is_plain(before))
             leave = _Leave(kind, firm, bool(re.search(r"\bagain\b", sentence, re.I)), signs is _RETURNS_TO_MEETING,
                            match.start(), match.end(), signs is _WEAK_RETURNS,
-                           not re.search(r"\b(?:then|once|after|before|when|until)\b", sentence[:match.start()], re.I) and bool(
+                           not re.search(r"\b(?:and then|once|after|before|when|until)\b", sentence[:match.start()], re.I) and bool(
                                _SAYS_ENDED.search(re.sub(r"[.,;!].*$", "", sentence[match.start():match.end() + 8]))))
     # "Move out of camera and back to the open session" isn't going in.
     if leave is None and enter is None and not re.search(r"\b(?:if|when|until|before|unless|not|won't|never)\b", sentence, re.I):

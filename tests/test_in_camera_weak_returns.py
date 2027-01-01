@@ -70,7 +70,8 @@ def test_ordinary_business_stays_open(said):
 
 @pytest.mark.parametrize("what", [
     "the discussion of property matters", "the discussion on parking", "the session on property",
-    "the discussion of office staffing", "the building discussion", "this property item", "the rest of the meeting",
+    "the discussion of office staffing", "the building discussion", "the conversation about the lawsuit",
+    "discussing the lawsuit", "what follows", "this point on", "the next item", "this property item", "the rest of the meeting",
 ])
 def test_the_public_can_be_excluded_from_a_discussion_about_a_place(what):
     shown, _ = _open_part(f"Ann Lee: Can I have a motion to exclude the public from {what}?\nBob Roy: So moved.\n"
@@ -81,6 +82,9 @@ def test_the_public_can_be_excluded_from_a_discussion_about_a_place(what):
 @pytest.mark.parametrize("said", [
     "We can't exclude the public from the fair.", "Should we exclude the public from voting on the mural?",
     "I think we should exclude the public from the volunteer dinner.",
+    "I think we should exclude the public from the silent auction items.",
+    "I move that we exclude the public from the Tuesday skating session.",
+    "We'd exclude the public from the craft room on Mondays.", "We exclude the public from part of the parking lot.",
     "I move that we exclude the public from the members' sale.",
 ])
 def test_excluding_the_public_from_an_event_is_not_going_in_camera(said):
